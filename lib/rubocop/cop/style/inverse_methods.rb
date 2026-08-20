@@ -75,6 +75,11 @@ module RuboCop
                                           })
         PATTERN
 
+        # @!method class_hierarchy_value_method?(node)
+        def_node_matcher :class_hierarchy_value_method?, <<~PATTERN
+          (call _ {:class :superclass :singleton_class})
+        PATTERN
+
         def on_send(node)
           return unless node.unary_operation?
 
@@ -195,10 +200,16 @@ module RuboCop
         end
 
         # When comparing classes, `!(Integer < Numeric)` is not the same as
-        # `Integer > Numeric`.
+        # `Integer > Numeric`, since the comparison is `nil` for unrelated classes.
+        # The same goes for an operand like `foo.class` or `foo.superclass`.
         def possible_class_hierarchy_check?(lhs, rhs, method)
           CLASS_COMPARISON_METHODS.include?(method) &&
-            (camel_case_constant?(lhs) || (rhs.size == 1 && camel_case_constant?(rhs.first)))
+            (class_hierarchy_operand?(lhs) ||
+              (rhs.size == 1 && class_hierarchy_operand?(rhs.first)))
+        end
+
+        def class_hierarchy_operand?(node)
+          camel_case_constant?(node) || class_hierarchy_value_method?(node)
         end
 
         def camel_case_constant?(node)
