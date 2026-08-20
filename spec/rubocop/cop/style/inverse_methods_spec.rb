@@ -319,6 +319,54 @@ RSpec.describe RuboCop::Cop::Style::InverseMethods, :config do
     RUBY
   end
 
+  it 'allows comparing the class of an object' do
+    expect_no_offenses('!(foo.class < bar)')
+  end
+
+  it 'allows comparing the class of an object with safe navigation' do
+    expect_no_offenses('!(foo&.class < bar)')
+  end
+
+  it 'allows comparing a superclass' do
+    expect_no_offenses('!(model.superclass <= included_module)')
+  end
+
+  it 'allows comparing a singleton class' do
+    expect_no_offenses('!(foo.singleton_class >= bar)')
+  end
+
+  it 'allows comparing with a superclass on the right' do
+    expect_no_offenses('!(included_module >= model.superclass)')
+  end
+
+  it 'allows comparing a superclass next to a plain comparison' do
+    expect_no_offenses(<<~RUBY)
+      model <= included_module && !(model.superclass <= included_module)
+    RUBY
+  end
+
+  it 'registers an offense for comparing the result of a `class` method with arguments' do
+    expect_offense(<<~RUBY)
+      !(foo.class(1) < bar)
+      ^^^^^^^^^^^^^^^^^^^^^ Use `>=` instead of inverting `<`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo.class(1) >= bar
+    RUBY
+  end
+
+  it 'registers an offense for an inverted `==` with a superclass' do
+    expect_offense(<<~RUBY)
+      !(model.superclass == included_module)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `!=` instead of inverting `==`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      model.superclass != included_module
+    RUBY
+  end
+
   it 'registers an offense for comparing snake case constants on the right' do
     expect_offense(<<~RUBY)
       klass = self.class
