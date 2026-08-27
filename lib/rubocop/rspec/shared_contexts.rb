@@ -239,10 +239,13 @@ RSpec.shared_context 'project index' do
   # Builds a resolved in-memory index from a `uri => source` hash, to assign
   # to `cop.project_index`. Give the source under inspection a `file://` URI
   # and pass the matching path to `expect_offense`, so that the cop can tell
-  # the inspected file from the others.
+  # the inspected file from the others. A `.rbs` URI is indexed as an RBS
+  # signature, the way Ruby's core and standard library reach the index.
   def build_index(sources)
     graph = Rubydex::Graph.new
-    sources.each { |uri, source| graph.index_source(uri, source, 'ruby') }
+    sources.each do |uri, source|
+      graph.index_source(uri, source, uri.end_with?('.rbs') ? 'rbs' : 'ruby')
+    end
     graph.resolve
     graph
   end
