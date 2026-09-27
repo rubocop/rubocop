@@ -11,6 +11,32 @@ RSpec.describe RuboCop::PathUtil do
       expect(described_class.relative_path('/foo/bar', '/foo')).to eq('bar')
     end
 
+    context 'when the path is not inside the base dir' do
+      let(:base_dir) { File.expand_path('/foo/bar') }
+
+      it 'returns `.` for the base dir itself' do
+        expect(described_class.relative_path(base_dir, base_dir)).to eq('.')
+      end
+
+      it 'does not cut off a sibling directory that starts with the name of the base dir' do
+        path = File.expand_path('/foo/barbaz')
+
+        expect(described_class.relative_path(path, base_dir)).to eq('../barbaz')
+      end
+
+      it 'does not cut off a file in a sibling directory that starts with the name of the base dir' do
+        path = File.expand_path('/foo/barbaz/qux')
+
+        expect(described_class.relative_path(path, base_dir)).to eq('../barbaz/qux')
+      end
+    end
+
+    it 'supports a base dir with a trailing separator' do
+      path = File.expand_path('/foo/bar')
+
+      expect(described_class.relative_path(path, "#{File.expand_path('/foo')}/")).to eq('bar')
+    end
+
     if RuboCop::Platform.windows?
       it 'works for different drives' do
         expect(described_class.relative_path('D:/foo/bar', 'C:/foo')).to eq('D:/foo/bar')
@@ -141,6 +167,12 @@ RSpec.describe RuboCop::PathUtil do
       let(:path) { File.join(Dir.pwd, 'relative') }
 
       it { is_expected.to eq('relative') }
+    end
+
+    context 'when given a path in a sibling directory that starts with the name of Dir.pwd' do
+      let(:path) { "#{Dir.pwd}-legacy/foo" }
+
+      it { is_expected.to eq(path) }
     end
 
     context 'when given a path that is not relative to Dir.pwd' do

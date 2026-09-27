@@ -24,9 +24,9 @@ module RuboCop
 
     def relative_path(path, base_dir = PathUtil.pwd)
       PathUtil.relative_paths_cache[base_dir][path] ||=
-        # Optimization for the common case where path begins with the base
-        # dir. Just cut off the first part.
-        if path.start_with?(base_dir)
+        # Optimization for the common case where path is a descendant of the
+        # base dir. Just cut off the first part.
+        if descendant_of?(path, base_dir)
           base_dir_length = base_dir.length
           result_length = path.length - base_dir_length - 1
           path[base_dir_length + 1, result_length]
@@ -38,6 +38,12 @@ module RuboCop
             path
           end
         end
+    end
+
+    # A common prefix is not enough: `/a/bc` starts with `/a/b`, but is not
+    # inside it.
+    def descendant_of?(path, base_dir)
+      path.start_with?(base_dir) && path[base_dir.length] == File::SEPARATOR
     end
 
     def remote_file?(uri)
@@ -55,7 +61,7 @@ module RuboCop
           # Ideally, we calculate this relative to the project root.
           base_dir = PathUtil.pwd
 
-          if path.start_with? base_dir
+          if descendant_of?(path, base_dir)
             relative_path(path, base_dir)
           else
             path
