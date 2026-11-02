@@ -1244,6 +1244,224 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
       expect_no_corrections
     end
 
+    it 'registers an offense but does not autocorrect when the `return` branch is a method receiver' do
+      expect_offense(<<~RUBY)
+        def foo
+          (return if true).bar
+                     ^^^^ Literal `true` appeared as a condition.
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not autocorrect when the `return` branch is an assigned value' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = begin
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not autocorrect when the `return` branch is the body of an `ensure` used as a value' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = begin
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          ensure
+            bar
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not autocorrect when the `return` branch is the `ensure` branch used as a value' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = begin
+            bar
+          ensure
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not autocorrect when the `return` branch is the left-hand side of `&&`' do
+      expect_offense(<<~RUBY)
+        def foo
+          (return if true) && bar
+                     ^^^^ Literal `true` appeared as a condition.
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense and corrects when the `return` branch is the right-hand side of `&&`' do
+      expect_offense(<<~RUBY)
+        def foo
+          bar && (return if true)
+                            ^^^^ Literal `true` appeared as a condition.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          bar && (return)
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the `return` branch is the body of `for`' do
+      expect_offense(<<~RUBY)
+        def foo
+          for x in bar
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          for x in bar
+            return
+          end
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the `return` branch is the body of a `begin`-`end while` loop' do
+      expect_offense(<<~RUBY)
+        def foo
+          begin
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end while bar
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          begin
+            return
+          end while bar
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the `return` branch is the body of a `begin`-`end until` loop' do
+      expect_offense(<<~RUBY)
+        def foo
+          begin
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end until bar
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          begin
+            return
+          end until bar
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the `return` branch is the last statement of a method' do
+      expect_offense(<<~RUBY)
+        def foo
+          bar
+          return if true
+                    ^^^^ Literal `true` appeared as a condition.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          bar
+          return
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the `return` branch is in a branch of an `if` used as a value' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = if bar
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          x = if bar
+            return
+          end
+        end
+      RUBY
+    end
+
+    it 'registers an offense but does not autocorrect when every branch of an `if` used as a value becomes `return`' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = if bar
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          else
+            return
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not autocorrect when every clause of a `rescue` used as a value becomes `return`' do
+      expect_offense(<<~RUBY)
+        def foo
+          x = begin
+            return if true
+                      ^^^^ Literal `true` appeared as a condition.
+          rescue
+            return
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense and corrects when the `return` branch is interpolated' do
+      expect_offense(<<~'RUBY')
+        def foo
+          "#{return if true}"
+                       ^^^^ Literal `true` appeared as a condition.
+        end
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        def foo
+          "#{return}"
+        end
+      RUBY
+    end
+
     it 'registers an offense when there is no body for `if` node' do
       expect_offense(<<~RUBY)
         if 42

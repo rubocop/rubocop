@@ -47,6 +47,8 @@ module RuboCop
         PRIMARY_TYPES = %i[
           lvar ivar cvar gvar nth_ref back_ref const self zsuper kwbegin case case_match for
         ].freeze
+        BODY_TYPES = %i[when in_pattern resbody def defs any_block].freeze
+        INTERPOLATING_TYPES = %i[dstr dsym xstr regexp].freeze
 
         def on_and(node)
           return unless node.lhs.truthy_literal?
@@ -299,6 +301,8 @@ module RuboCop
                      end
 
           add_offense(cond) do |corrector|
+            next if void_value_expression?(surviving_branch) && value_required?(node)
+
             replace_node(corrector, node, new_node)
           end
         end
@@ -384,6 +388,88 @@ module RuboCop
 
           corrector.replace(node, replacement)
           ignore_node(node)
+        end
+
+        def value_required?(node)
+          parent = node.parent
+          return false if parent.nil?
+          return statement_value_required?(node, parent) if parent.type?(:begin, :kwbegin, :ensure)
+          return value_required?(parent) if turns_void?(parent, node)
+          return false if parent.rescue_type?
+          return body_value_required?(node, parent) if parent.type?(*BODY_TYPES)
+
+          operand = value_operand(parent)
+          operand.nil? || node.equal?(operand)
+        end
+
+        def statement_value_required?(node, parent)
+          return false if parent.type?(:begin, :kwbegin) && !node.equal?(parent.children.last)
+          return false if parent.begin_type? && parent.parent&.type?(*INTERPOLATING_TYPES)
+
+          value_required?(parent)
+        end
+
+        def turns_void?(parent, void_node)
+          case parent.type
+          when :if
+            if_turns_void?(parent, void_node)
+          when :rescue
+            rescue_turns_void?(parent, void_node)
+          else
+            false
+          end
+        end
+
+        def if_turns_void?(if_node, void_node)
+          return false if void_node.equal?(if_node.condition)
+
+          void_part?(if_node.if_branch, void_node) && void_part?(if_node.else_branch, void_node)
+        end
+
+        def rescue_turns_void?(rescue_node, void_node)
+          return false unless void_part?(rescue_node.body, void_node)
+          return true if void_body_enough?(rescue_node)
+          return void_part?(rescue_node.else_branch, void_node) if rescue_node.else?
+
+          rescue_node.resbody_branches.all? { |resbody| void_part?(resbody.body, void_node) }
+        end
+
+        def void_body_enough?(rescue_node)
+          parent = rescue_node.parent
+          return false unless parent
+
+          parent.ensure_type? || parent.assignment?
+        end
+
+        def void_part?(part, void_node)
+          part.equal?(void_node) || void_branch?(part)
+        end
+
+        def void_branch?(node)
+          node = node.children.last while node&.begin_type?
+          return false unless node
+          return void_branch?(node.if_branch) && void_branch?(node.else_branch) if node.if_type?
+
+          node.type?(:return, :break, :next)
+        end
+
+        def body_value_required?(node, parent)
+          return true unless node.equal?(parent.body)
+          return false unless parent.resbody_type?
+
+          rescue_node = parent.parent
+          rescue_turns_void?(rescue_node, node) && value_required?(rescue_node)
+        end
+
+        def value_operand(node)
+          case node.type
+          when :if, :case, :case_match, :while, :until, :while_post, :until_post
+            node.condition
+          when :and, :or
+            node.lhs
+          when :for
+            node.collection
+          end
         end
       end
     end
