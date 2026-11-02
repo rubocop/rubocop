@@ -23,10 +23,14 @@ module RuboCop
       #   do_something(1)
       class UselessTimes < Base
         include RangeHelp
+        include RescueNode
         extend AutoCorrector
 
         MSG = 'Useless call to `%<count>i.times` detected.'
         RESTRICT_ON_SEND = %i[times].freeze
+        BODY_PARENT_TYPES = %i[
+          class module sclass any_def any_block while until while_post until_post for
+        ].freeze
 
         # @!method times_call?(node)
         def_node_matcher :times_call?, <<~PATTERN
@@ -54,13 +58,59 @@ module RuboCop
           node = node.block_node if node.block_literal?
 
           add_offense(node, message: format(MSG, count: count)) do |corrector|
-            next if !own_line?(node) || node.parent&.send_type?
+            next if !own_line?(node) || !statement?(node)
 
             autocorrect(corrector, count, node, proc_name)
           end
         end
 
         private
+
+        def statement?(node)
+          parent = node.parent
+          return true unless parent
+          return statement?(parent) if modified_single_statement?(node, parent)
+          return false if single_line_form?(parent)
+          return statement?(parent) if value_of_parent?(node, parent)
+          return true if parent.type?(:begin, :kwbegin, :ensure)
+
+          parent.type?(*BODY_PARENT_TYPES) && parent.body.equal?(node)
+        end
+
+        def modified_single_statement?(node, parent)
+          return false unless node.block_type? && node.body && !node.body.begin_type?
+
+          modifier_body?(node, parent)
+        end
+
+        def modifier_body?(node, parent)
+          case parent.type
+          when :if, :while, :until then parent.modifier_form? && !parent.condition.equal?(node)
+          when :rescue then rescue_modifier?(parent.resbody_branches.first)
+          else false
+          end
+        end
+
+        def value_of_parent?(node, parent)
+          case parent.type
+          when :begin, :kwbegin then parent.children.last.equal?(node)
+          when :if, :case, :case_match then !parent.condition.equal?(node)
+          when :when, :in_pattern, :resbody then parent.body.equal?(node)
+          when :ensure then !parent.branch.equal?(node)
+          else parent.rescue_type?
+          end
+        end
+
+        def single_line_form?(node)
+          case node.type
+          when :if then node.ternary? || node.modifier_form?
+          when :while, :until then node.modifier_form?
+          when :rescue then rescue_modifier?(node.resbody_branches.first)
+          when :resbody then rescue_modifier?(node)
+          when :def, :defs then node.endless?
+          else false
+          end
+        end
 
         def autocorrect(corrector, count, node, proc_name)
           if never_process?(count, node)
