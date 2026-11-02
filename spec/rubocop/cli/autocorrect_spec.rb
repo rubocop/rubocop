@@ -7479,6 +7479,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Layout/DotPosition` with `EnforcedStyle: trailing` and `Style/RedundantSort` offenses with a comment' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/DotPosition:
+        EnforcedStyle: trailing
+    YAML
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~RUBY)
+      x = foo.sort # comment
+        .first
+    RUBY
+
+    expect(cli.run(['-A', '--only', 'Layout/DotPosition,Style/RedundantSort'])).to eq(0)
+
+    expect(source_file.read).to eq(<<~RUBY)
+      x = foo.min # comment
+      #{'  '}
+    RUBY
+  end
+
   it 'corrects `Layout/DotPosition` with `EnforcedStyle: leading` and `Style/SafeNavigation` offenses' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/DotPosition:
