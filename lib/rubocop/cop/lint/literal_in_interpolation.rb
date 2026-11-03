@@ -44,8 +44,9 @@ module RuboCop
         private
 
         def offending?(node)
-          node &&
-            !special_keyword?(node) &&
+          return false if node.nil? || contains_heredoc?(node)
+
+          !special_keyword?(node) &&
             prints_as_self?(node) &&
             # Special case for `Layout/TrailingWhitespace`
             !(space_literal?(node) && ends_heredoc_line?(node)) &&
@@ -194,6 +195,10 @@ module RuboCop
 
         def numeric_open_range?(node)
           node.children.compact.all? { |child| child.type?(:int, :float) }
+        end
+
+        def contains_heredoc?(node)
+          node.each_node(:any_str).any?(&:heredoc?)
         end
 
         def space_literal?(node)
