@@ -670,6 +670,39 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/BlockDelimiters` and `Style/RedundantParentheses` with a multiline braces block in parentheses as a command call argument' do
+    create_file('example.rb', <<~RUBY)
+      foo (bar.baz { |x|
+        x
+      }).qux
+    RUBY
+
+    expect(
+      cli.run(['--autocorrect', '--only', 'Style/BlockDelimiters,Style/RedundantParentheses'])
+    ).to eq(0)
+
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo (bar.baz do |x|
+        x
+      end).qux
+    RUBY
+  end
+
+  it 'corrects `Style/Lambda` and `Style/RedundantParentheses` with a multiline lambda literal in parentheses as a command call argument' do
+    create_file('example.rb', <<~RUBY)
+      foo :bar, (-> do
+        baz
+      end)
+    RUBY
+
+    expect(cli.run(['--autocorrect', '--only', 'Style/Lambda,Style/RedundantParentheses'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo :bar, (lambda do
+        baz
+      end)
+    RUBY
+  end
+
   it 'does not double the closing parenthesis when `Style/HashSyntax` and ' \
      '`Style/MethodCallWithArgsParentheses` both add parentheses' do
     create_file('.rubocop.yml', <<~YAML)

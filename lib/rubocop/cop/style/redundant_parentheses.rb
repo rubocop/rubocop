@@ -20,6 +20,10 @@ module RuboCop
 
         ALLOWED_NODE_TYPES = %i[or send splat kwsplat].freeze
 
+        def self.autocorrect_incompatible_with
+          [Style::BlockDelimiters, Style::Lambda]
+        end
+
         # @!method square_brackets?(node)
         def_node_matcher :square_brackets?, <<~PATTERN
           (send `{(send _recv _msg) str array hash const #variable?} :[] ...)
