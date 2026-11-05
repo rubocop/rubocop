@@ -1,0 +1,1 @@
+* [#9858](https://github.com/rubocop/rubocop/issues/9858): Fix `Layout/HashAlignment` to detect and correct misaligned keys and keyword splats on continued lines of implicit last-argument hashes when the `table` style is used, and misaligned keyword splats on such lines when the `separator` style is used. ([@karrasska][])
