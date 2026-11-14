@@ -101,7 +101,8 @@ module RuboCop
           operation = node.body
           modifier = range_between(operation.source_range.end_pos, node.source_range.end_pos)
 
-          if (heredoc = heredoc_end(operation))
+          heredoc = heredoc_end(operation)
+          if heredoc && heredoc.end_pos > modifier.begin_pos
             corrector.remove(modifier)
             corrector.insert_after(heredoc, rescue_clause)
           else
