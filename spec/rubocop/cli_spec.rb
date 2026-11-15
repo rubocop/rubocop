@@ -644,6 +644,24 @@ RSpec.describe RuboCop::CLI, :isolated_environment do
           puts 123456 # rubocop:disable Style/NumericLiterals
         RUBY
       end
+
+      it 'treats the old and new names in one directive as a repeated cop' do
+        create_file('example.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          for x in [1] do puts x end # rubocop:disable Style/For, Style/OldFor
+          puts 1 # rubocop:disable Style/OldFor, Style/For
+        RUBY
+
+        cli.run(['--autocorrect', '--format', 'emacs', 'example.rb'])
+
+        expect(File.read('example.rb')).to eq(<<~RUBY)
+          # frozen_string_literal: true
+
+          for x in [1] do puts x end # rubocop:disable Style/For
+          puts 1
+        RUBY
+      end
     end
 
     it 'can disable cops for the following statement with `disable-next`' do
