@@ -9,6 +9,7 @@ module RuboCop
 
       register_cop :DuplicatedGem, "#{__dir__}/bundler/duplicated_gem"
       register_cop :DuplicatedGroup, "#{__dir__}/bundler/duplicated_group"
+      register_cop :GemChecksum, "#{__dir__}/bundler/gem_checksum"
       register_cop :GemComment, "#{__dir__}/bundler/gem_comment"
       register_cop :GemFilename, "#{__dir__}/bundler/gem_filename"
       register_cop :GemVersion, "#{__dir__}/bundler/gem_version"

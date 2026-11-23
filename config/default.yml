@@ -219,6 +219,26 @@ Bundler/DuplicatedGroup:
     - '**/Gemfile'
     - '**/gems.rb'
 
+Bundler/GemChecksum:
+  Description: 'Checks gems have checksums in the lockfile.'
+  Enabled: pending
+  VersionAdded: '<<next>>'
+  # The value `optional` means the bundler gem may or may not have a checksum
+  # for itself in the lockfile.
+  # The value `required` means the bundler gem must always have a checksum for
+  # itself in the lockfile.
+  # The value `disallowed` means the bundler gem should never have a checksum
+  # for itself in the lockfile.
+  EnforcedBundlerChecksumStyle: optional
+  SupportedBundlerChecksumStyles:
+    - optional
+    - required
+    - disallowed
+  Include:
+    - '**/*.gemfile'
+    - '**/Gemfile*'
+    - '**/gems.rb'
+
 Bundler/GemComment:
   Description: 'Add a comment describing each gem.'
   Enabled: false
