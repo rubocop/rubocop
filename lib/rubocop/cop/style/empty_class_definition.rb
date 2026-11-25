@@ -20,6 +20,10 @@ module RuboCop
       # are not detected. This ensures safe detection regardless of the applied style.
       # This avoids overlapping responsibilities with the `Lint/EmptyClass` cop.
       #
+      # A class definition returns the value of its body, whereas `Class.new` returns the
+      # class itself. A definition returned from a block is reported but not autocorrected
+      # unless the block result is known to be discarded.
+      #
       # Use `AllowedParentClasses` to permit both styles for specific parent classes.
       # For example, adding `StandardError` allows both `Error = Class.new(StandardError)`
       # and `class Error < StandardError; end` regardless of the enforced style.
@@ -73,10 +77,9 @@ module RuboCop
         def on_casgn(node)
           return unless %i[class_keyword class_definition].include?(style)
           return unless (class_new_node = class_new_assignment(node))
-          return if (arg = class_new_node.first_argument) && !arg.const_type?
-          return if allowed_parent_class?(class_new_node.first_argument.source)
+          return unless class_new_node.first_argument.const_type?
 
-          add_offense(node, message: MSG_CLASS_KEYWORD) do |corrector|
+          check_definition(node, class_new_node.first_argument, MSG_CLASS_KEYWORD) do |corrector|
             autocorrect_class_new(corrector, node, class_new_node)
           end
         end
@@ -85,18 +88,51 @@ module RuboCop
           return unless style == :class_new
           return unless node.parent_class
           return if (body = node.body) && !body.children.empty?
-          return if allowed_parent_class?(node.parent_class.source)
           return if do_end_block_with_command_call?(node.parent_class)
 
-          add_offense(node, message: MSG_CLASS_NEW) do |corrector|
+          check_definition(node, node.parent_class, MSG_CLASS_NEW) do |corrector|
             autocorrect_class_definition(corrector, node)
           end
         end
 
         private
 
-        def allowed_parent_class?(parent_class_name)
-          allowed_parent_classes.include?(parent_class_name)
+        def check_definition(node, superclass, message)
+          return if allowed_parent_classes.include?(superclass.source)
+
+          usage = value_usage(node)
+          return if usage == :used
+
+          add_offense(node, message: message) do |corrector|
+            yield corrector if usage == :discarded
+          end
+        end
+
+        def value_usage(node)
+          parent = node.parent
+          return :discarded if !parent || discarded_in_parent?(parent, node)
+
+          if parent.type?(:any_block, :for) && parent.body.equal?(node)
+            return parent.class_constructor? ? :discarded : :block_result
+          end
+
+          forwards_value?(parent, node) ? value_usage(parent) : :used
+        end
+
+        def discarded_in_parent?(parent, node)
+          return true if parent.type?(:begin, :kwbegin) && !parent.children.last.equal?(node)
+
+          parent.type?(:while, :until, :while_post, :until_post) && parent.body.equal?(node)
+        end
+
+        def forwards_value?(parent, node)
+          case parent.type
+          when :begin, :kwbegin, :rescue, :ensure then true
+          when :class, :module, :sclass, :when, :in_pattern, :resbody then parent.body.equal?(node)
+          when :if, :case, :case_match then !parent.condition.equal?(node)
+          when :and, :or then parent.rhs.equal?(node)
+          else false
+          end
         end
 
         def allowed_parent_classes
