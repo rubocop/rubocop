@@ -2,6 +2,63 @@
 
 RSpec.describe RuboCop::Cop::Style::MapToHash, :config do
   context '>= Ruby 2.6', :ruby26 do
+    it 'does not correct when a comment separates `to_h` from `map` and a comma follows' do
+      expect_offense(<<~RUBY)
+        publish(
+          rows.map { |row| [row.id, row.price] } # keep
+               ^^^ Pass a block to `to_h` instead of calling `map.to_h`.
+            .to_h, flags
+        )
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'reports the conversion when its empty parentheses span two lines' do
+      expect_offense(<<~RUBY)
+        rows.map(&:pair).to_h(
+             ^^^ Pass a block to `to_h` instead of calling `map.to_h`.
+        )
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'keeps a chained call on its own line after a comment' do
+      expect_offense(<<~RUBY)
+        rows.map(&:pair) # keep
+             ^^^ Pass a block to `to_h` instead of calling `map.to_h`.
+          .to_h().freeze
+      RUBY
+
+      expect_correction(<<~RUBY)
+        rows.to_h(&:pair) # keep
+          .freeze
+      RUBY
+    end
+
+    it 'does not remove a comment between the dot and `to_h`' do
+      expect_offense(<<~RUBY)
+        rows.map(&:pair). # keep
+             ^^^ Pass a block to `to_h` instead of calling `map.to_h`.
+          to_h; audit
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not remove an earlier heredoc argument from the conversion parentheses' do
+      expect_offense(<<~RUBY)
+        publish(<<~TEXT, rows.map(&:pair).to_h(
+                              ^^^ Pass a block to `to_h` instead of calling `map.to_h`.
+          label
+        TEXT
+        ))
+      RUBY
+
+      expect_no_corrections
+    end
+
     %i[map collect].each do |method|
       context "for `#{method}.to_h` with block arity 1" do
         it 'registers an offense and corrects' do
