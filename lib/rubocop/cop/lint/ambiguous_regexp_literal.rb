@@ -37,12 +37,20 @@ module RuboCop
             offense_node = find_offense_node_by(diagnostic)
 
             add_offense(diagnostic.location, severity: diagnostic.level) do |corrector|
-              add_parentheses(offense_node, corrector)
+              autocorrect(corrector, offense_node)
             end
           end
         end
 
         private
+
+        def autocorrect(corrector, node)
+          if operand_of_not?(node)
+            corrector.wrap(node, '(', ')')
+          else
+            add_parentheses(node, corrector)
+          end
+        end
 
         def find_offense_node_by(diagnostic)
           node = processed_source.ast.each_node(:regexp).find do |regexp_node|
@@ -52,7 +60,7 @@ module RuboCop
         end
 
         def find_offense_node(node, regexp_receiver)
-          return node if first_argument_is_regexp?(node) || !node.parent
+          return node if offense_node?(node)
 
           if (node.parent.call_type? && node.receiver) ||
              method_chain_to_regexp_receiver?(node, regexp_receiver) ||
@@ -63,8 +71,18 @@ module RuboCop
           node
         end
 
+        def offense_node?(node)
+          first_argument_is_regexp?(node) || !node.parent || operand_of_not?(node)
+        end
+
         def first_argument_is_regexp?(node)
           node.call_type? && node.first_argument&.regexp_type?
+        end
+
+        def operand_of_not?(node)
+          parent = node.parent
+
+          parent&.send_type? && parent.prefix_not?
         end
 
         def method_chain_to_regexp_receiver?(node, regexp_receiver)
