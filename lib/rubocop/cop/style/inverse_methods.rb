@@ -112,9 +112,15 @@ module RuboCop
         def correct_inverse_method(corrector, node)
           method_call, _lhs, method, _rhs = inverse_candidate?(node)
           return unless method_call && method
+          return if comment_after_negation?(node)
 
           remove_negation(corrector, node, method_call)
           corrector.replace(method_call.loc.selector, inverse_methods[method].to_s)
+        end
+
+        def comment_after_negation?(node)
+          operand = node.loc.begin || node.receiver.source_range
+          processed_source.each_comment_in_lines(node.loc.selector.line...operand.line).any?
         end
 
         def remove_negation(corrector, node, method_call)
