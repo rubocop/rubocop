@@ -104,6 +104,16 @@ RSpec.describe RuboCop::Cop::Style::InverseMethods, :config do
     RUBY
   end
 
+  it 'does not promote an inline encoding comment to a magic comment' do
+    expect_offense(<<~RUBY)
+      ! # encoding: US-ASCII
+      ^^^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+        (rows.any? 'é')
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense and keeps the parentheses for an inverted operator as an operand of an operator' do
     expect_offense(<<~RUBY)
       foo != !(bar == baz)
