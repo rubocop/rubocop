@@ -136,10 +136,35 @@ module RuboCop
 
         def keep_parentheses?(node, method_call)
           return false unless node.receiver.begin_type? || node.parenthesized?
-          return false unless method_call.operator_method?
+          return keep_command_parentheses?(node, method_call) unless method_call.operator_method?
           return false unless (parent = node.parent)&.call_type?
 
           binary_operator?(parent) || parent.receiver.equal?(node)
+        end
+
+        def keep_command_parentheses?(node, method_call)
+          method_call.arguments? && !method_call.parenthesized? &&
+            (node.multiline? || !command_call_position?(node))
+        end
+
+        def command_call_position?(node)
+          parent = node.parent
+          return true unless parent
+          if parent.equals_asgn?
+            return parent.children.last.equal?(node) && command_call_position?(parent)
+          end
+
+          command_call_in_parent?(node, parent)
+        end
+
+        def command_call_in_parent?(node, parent)
+          case parent.type
+          when :begin, :kwbegin, :while, :until, :while_post, :until_post then true
+          when :if then !parent.ternary?
+          when :def, :defs then !parent.endless? && parent.body.equal?(node)
+          when :block, :numblock, :itblock then parent.body.equal?(node)
+          else false
+          end
         end
 
         def binary_operator?(node)
