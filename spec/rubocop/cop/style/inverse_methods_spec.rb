@@ -93,6 +93,17 @@ RSpec.describe RuboCop::Cop::Style::InverseMethods, :config do
     RUBY
   end
 
+  it 'removes both parentheses from a simple call negated with `not` in an argument list' do
+    expect_offense(<<~RUBY)
+      foo(not(rows.any?), 1)
+          ^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(rows.none?, 1)
+    RUBY
+  end
+
   it 'registers an offense and keeps the parentheses for an inverted operator as an operand of an operator' do
     expect_offense(<<~RUBY)
       foo != !(bar == baz)
