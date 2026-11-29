@@ -6,7 +6,7 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
       def func
         some_preceding_statements
         x = something
-        ^^^^^^^^^^^^^ Redundant assignment before returning detected.
+        ^^^^^^^^^^^^^ Redundant assignment before returning detected. Return the value directly.
         x
       end
     RUBY
@@ -27,7 +27,7 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
           some_preceding_statements
           begin
             x = something
-            ^^^^^^^^^^^^^ Redundant assignment before returning detected.
+            ^^^^^^^^^^^^^ Redundant assignment before returning detected. Return the value directly.
             x
           end
         end
@@ -51,12 +51,12 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
         def func
           1
           x = 2
-          ^^^^^ Redundant assignment before returning detected.
+          ^^^^^ Redundant assignment before returning detected. Return the value directly.
           x
         rescue SomeException
           3
           x = 4
-          ^^^^^ Redundant assignment before returning detected.
+          ^^^^^ Redundant assignment before returning detected. Return the value directly.
           x
         rescue AnotherException
           5
@@ -98,13 +98,13 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
           some_preceding_statements
           if x
             z = 1
-            ^^^^^ Redundant assignment before returning detected.
+            ^^^^^ Redundant assignment before returning detected. Return the value directly.
             z
           elsif y
             2
           else
             z = 3
-            ^^^^^ Redundant assignment before returning detected.
+            ^^^^^ Redundant assignment before returning detected. Return the value directly.
             z
           end
         end
@@ -135,14 +135,14 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
           case x
           when y
             res = 1
-            ^^^^^^^ Redundant assignment before returning detected.
+            ^^^^^^^ Redundant assignment before returning detected. Return the value directly.
             res
           when z
             2
           when q
           else
             res = 3
-            ^^^^^^^ Redundant assignment before returning detected.
+            ^^^^^^^ Redundant assignment before returning detected. Return the value directly.
             res
           end
         end
@@ -188,14 +188,14 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
           case x
           in y
             res = 1
-            ^^^^^^^ Redundant assignment before returning detected.
+            ^^^^^^^ Redundant assignment before returning detected. Return the value directly.
             res
           in z
             2
           in q
           else
             res = 3
-            ^^^^^^^ Redundant assignment before returning detected.
+            ^^^^^^^ Redundant assignment before returning detected. Return the value directly.
             res
           end
         end
@@ -256,7 +256,7 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
       def func
         some_preceding_statements
         x = something
-        ^^^^^^^^^^^^^ Redundant assignment before returning detected.
+        ^^^^^^^^^^^^^ Redundant assignment before returning detected. Return the value directly.
         # something important about x
         x
       end
