@@ -1933,6 +1933,32 @@ RSpec.describe RuboCop::Cop::Layout::LineLength, :config do
             RUBY
           end
 
+          it 'adds an offense and keeps the parameters of a lambda literal before `do`' do
+            expect_offense(<<~RUBY)
+              def handler = ->(value, options) { value.process(options).with_a_long_method_name }
+                                                                                              ^^^ Line is too long. [83/80]
+            RUBY
+
+            expect_correction(<<~RUBY)
+              def handler = ->(value, options) do
+                value.process(options).with_a_long_method_name
+              end
+            RUBY
+          end
+
+          it 'adds an offense and keeps the unparenthesized parameters of a lambda literal before `do`' do
+            expect_offense(<<~RUBY)
+              def handler = -> value, options { value.process(options).with_a_long_method_name }
+                                                                                              ^^ Line is too long. [82/80]
+            RUBY
+
+            expect_correction(<<~RUBY)
+              def handler = -> value, options do
+                value.process(options).with_a_long_method_name
+              end
+            RUBY
+          end
+
           context 'when nested inside a class' do
             it 'adds an offense and preserves indentation when converting block braces to do/end' do
               expect_offense(<<~RUBY)

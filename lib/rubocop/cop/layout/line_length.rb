@@ -209,14 +209,24 @@ module RuboCop
 
         def correct_endless_method_block_to_multiline(corrector, node)
           block_node = node.body
-          block_arguments = block_node.arguments? ? " #{block_node.arguments.source}" : ''
           replacement = [
-            "#{block_node.send_node.source} do#{block_arguments}",
+            block_opening_with_do(block_node),
             "#{indent(node, offset: 2)}#{block_node.body.source}",
             "#{indent(node)}end"
           ].join("\n")
 
           corrector.replace(block_node, replacement)
+        end
+
+        def block_opening_with_do(block_node)
+          if block_node.send_node.lambda_literal?
+            opening = block_node.source_range.with(end_pos: block_node.loc.begin.begin_pos)
+            return "#{opening.source.rstrip} do"
+          end
+
+          block_arguments = block_node.arguments? ? " #{block_node.arguments.source}" : ''
+
+          "#{block_node.send_node.source} do#{block_arguments}"
         end
 
         def check_for_breakable_node(node)
