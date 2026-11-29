@@ -2066,6 +2066,54 @@ RSpec.describe RuboCop::ConfigLoader do
       end
     end
 
+    context 'set a number to value to Enabled' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/ArrayAlignment:
+            Enabled: 1
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /supposed to be a boolean and 1 is not/
+        )
+      end
+    end
+
+    context 'set a string to value to SafeAutoCorrect' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/ArrayAlignment:
+            SafeAutoCorrect: 'no'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /supposed to be a boolean and no is not/
+        )
+      end
+    end
+
+    context 'set a string to value to a boolean parameter of `AllCops`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            DisabledByDefault: 'false'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /invalid false for `DisabledByDefault` found in .+\nValid choices are: true, false/
+        )
+      end
+    end
+
     context 'does not set `always`, `contextual`, `disabled`, or boolean to `AutoCorrect`' do
       before do
         create_file(configuration_path, <<~YAML)
