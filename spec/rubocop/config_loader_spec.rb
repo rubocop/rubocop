@@ -361,6 +361,17 @@ RSpec.describe RuboCop::ConfigLoader do
           .to eq(['*.rb'])
       end
 
+      it 'gets the parent AllCops/Exclude in a subdirectory config without an AllCops section' do
+        sub_file_path = 'lib/.rubocop.yml'
+        create_file(sub_file_path, <<~YAML)
+          Style/For:
+            Enabled: false
+        YAML
+
+        excludes = described_class.configuration_from_file(sub_file_path)['AllCops']['Exclude']
+        expect(excludes).to eq([File.expand_path('vendor/**'), /[A-Z]/])
+      end
+
       it 'ignores parent AllCops/Exclude if ignore_parent_exclusion is true' do
         sub_file_path = 'vendor/.rubocop.yml'
         create_file(sub_file_path, <<~YAML)
