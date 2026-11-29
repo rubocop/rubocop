@@ -19,6 +19,9 @@ module RuboCop
                     .map    { |ext| ".#{ext}" }
                     .freeze
 
+    # Names the directories of the entries saved with `independent: true`.
+    INDEPENDENT_PREFIX = 'independent-'
+
     # Remove old files so that the cache doesn't grow too big. When the
     # threshold MaxFilesInCache has been exceeded, the oldest 50% of all the
     # files in the cache are removed. The reason for removing so much is that
@@ -37,9 +40,10 @@ module RuboCop
       # the same depth, under `server`, so they are excluded here.
       files = Dir[File.join(rubocop_cache_dir, '*/*/*')] -
               Dir[File.join(rubocop_cache_dir, CacheConfig::SERVER_DIR, '*/*')]
-      return unless requires_file_removal?(files.length, config_store)
+      full_count = full_entry_count(files)
+      return unless requires_file_removal?(full_count, config_store)
 
-      remove_oldest_files(files, rubocop_cache_dir, verbose)
+      remove_oldest_files(files, full_count, rubocop_cache_dir, verbose)
     end
 
     class << self
@@ -50,14 +54,23 @@ module RuboCop
 
       private
 
+      # The entries of the cops without external dependencies come on top of
+      # the full ones, one per version of an inspected file, so they count neither
+      # toward the limit nor in how many files are removed: counted, a project
+      # of over half the limit would lose half of its cache on every run. A
+      # partial entry is touched when read, so the stale ones go first.
+      def full_entry_count(files)
+        files.count { |path| !File.basename(File.dirname(path)).start_with?(INDEPENDENT_PREFIX) }
+      end
+
       def requires_file_removal?(file_count, config_store)
         file_count > 1 && file_count > config_store.for_pwd.for_all_cops['MaxFilesInCache']
       end
 
-      def remove_oldest_files(files, rubocop_cache_dir, verbose)
+      def remove_oldest_files(files, full_count, rubocop_cache_dir, verbose)
         # Add 1 to half the number of files, so that we remove the file if
         # there's only 1 left.
-        remove_count = (files.length / 2) + 1
+        remove_count = (full_count / 2) + 1
         puts "Removing the #{remove_count} oldest files from #{rubocop_cache_dir}" if verbose
         sorted = files.sort_by { |path| File.mtime(path) }
         remove_files(sorted, remove_count)
@@ -107,14 +120,20 @@ module RuboCop
 
     attr_reader :path
 
-    def initialize(file, team, options, config_store, cache_root_override = nil)
+    # With `independent: true`, the entry holds the offenses of the cops that
+    # depend on nothing but the inspected file, so its key leaves out the
+    # external dependencies of the others (`Cop::Team#externally_dependent_cops`).
+    def initialize(file, team, options, config_store, cache_root_override = nil, # rubocop:disable Metrics/ParameterLists
+                   independent: false)
       cache_root_override ||= options[:cache_root] if options[:cache_root]
       rubocop_cache_dir = ResultCache.cache_root(config_store, cache_root_override)
       @allow_symlinks_in_cache_location =
         ResultCache.allow_symlinks_in_cache_location?(config_store)
+      config = config_store.for_file(file) if independent
+      context = context_checksum(team, config, options, independent)
       @path = File.join(rubocop_cache_dir,
                         self.class.source_checksum,
-                        context_checksum(team, options),
+                        independent ? "#{INDEPENDENT_PREFIX}#{context}" : context,
                         file_checksum(file, config_store))
       @cached_data = CachedData.new(file)
       @debug = options[:debug]
@@ -131,6 +150,14 @@ module RuboCop
     def load
       puts "Loading cache from #{@path}" if debug?
       @cached_data.from_json(File.read(@path, encoding: Encoding::UTF_8))
+    end
+
+    # Cleanup removes the oldest files first, so an entry that outlives the ones
+    # saved next to it is kept fresh while it is read.
+    def touch
+      FileUtils.touch(@path, nocreate: true)
+    rescue SystemCallError
+      nil
     end
 
     def save(offenses)
@@ -277,9 +304,22 @@ module RuboCop
     # making file names that are too long for some filesystems to handle.
     # This context is for anything that's not (1) the RuboCop executable
     # checksum or (2) the inspected file checksum.
-    def context_checksum(team, options)
-      keys = [team.external_dependency_checksum, self.class.relevant_options_digest(options)]
+    def context_checksum(team, config, options, independent)
+      keys = [dependencies_key(team, config, independent),
+              self.class.relevant_options_digest(options)]
       Digest::SHA1.hexdigest(keys.join)
+    end
+
+    # An independent entry lacks the offenses of the cops left out, so it names
+    # them: a cop that no longer depends on anything else (the project index
+    # became unavailable) must not be served an entry that never ran it.
+    def dependencies_key(team, config, independent)
+      return team.external_dependency_checksum unless independent
+
+      # Unlike the other key, this one does not change with every indexed
+      # file, so it names what the configuration infers from the project.
+      names = team.externally_dependent_cops.map(&:cop_name).sort.join(',')
+      "independent:#{names}:#{config.inferred_targets_signature}"
     end
   end
 end

@@ -107,6 +107,17 @@ module RuboCop
       @signature ||= Digest::SHA1.hexdigest(to_s)
     end
 
+    # The targets inferred from the project's files (a gemspec, the lockfile)
+    # rather than read from the configuration, so missing from `signature`.
+    # Memoized, since without a lockfile each lookup walks up to the root.
+    # @api private
+    def inferred_targets_signature
+      @inferred_targets_signature ||= begin
+        gems = gem_versions_in_target&.map { |name, version| "#{name}-#{version}" }
+        [target_ruby_version, target_rails_version, *gems&.sort].join(',')
+      end
+    end
+
     # True if this is a config file that is shipped with RuboCop
     def internal?
       base_config_path = File.expand_path(File.join(ConfigLoader::RUBOCOP_HOME, 'config'))

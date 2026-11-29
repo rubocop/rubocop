@@ -162,6 +162,13 @@ module RuboCop
         end
       end
 
+      # The cops whose results depend on more than the inspected file, such as
+      # those that read the project index.
+      # @return [Array<Cop::Base>]
+      def externally_dependent_cops
+        @externally_dependent_cops ||= cops.select(&:external_dependency_checksum)
+      end
+
       private
 
       def autocorrect(processed_source, corrector)
