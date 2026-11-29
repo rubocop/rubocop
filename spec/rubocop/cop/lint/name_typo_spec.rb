@@ -323,6 +323,99 @@ RSpec.describe RuboCop::Cop::Lint::NameTypo, :config do
         end
       end
 
+      context 'when gem sources are indexed' do
+        let(:gem_directory) { File.expand_path('gems/report-1.0.0') }
+        let(:gem_uri) do
+          path = File.join(gem_directory, 'lib/report.rb')
+          path.start_with?('/') ? "file://#{path}" : "file:///#{path}"
+        end
+
+        before do
+          allow(RuboCop::ProjectIndexLoader)
+            .to receive(:bundled_gem_directories).and_return([gem_directory])
+        end
+
+        it 'registers an offense for a class the project defines' do
+          expect_offense(<<~RUBY)
+            Report.generate_sumary
+                   ^^^^^^^^^^^^^^^ Possible typo: `Report` does not respond to `generate_sumary`. Did you mean `generate_summary`?
+          RUBY
+        end
+
+        it 'does not register an offense for a class a gem defines' do
+          cop.project_index = build_index(
+            gem_uri => "class Report\n  def self.generate_summary; end\nend\n"
+          )
+
+          expect_no_offenses(<<~RUBY)
+            Report.generate_sumary
+          RUBY
+        end
+
+        it 'registers an offense for a project class when a gem reopens `Object`' do
+          cop.project_index = build_index(
+            gem_uri => "class Object\n  def blank?; end\nend\n",
+            'file:///report.rb' => "class Report\n  def self.generate_summary; end\nend\n"
+          )
+
+          expect_offense(<<~RUBY)
+            Report.generate_sumary
+                   ^^^^^^^^^^^^^^^ Possible typo: `Report` does not respond to `generate_sumary`. Did you mean `generate_summary`?
+          RUBY
+        end
+
+        it 'does not register an offense for a class that extends a gem module' do
+          cop.project_index = build_index(
+            gem_uri => "module Report\nend\n",
+            'file:///weekly_report.rb' => <<~RUBY
+              class WeeklyReport
+                extend Report
+
+                def self.generate_summary; end
+              end
+            RUBY
+          )
+
+          expect_no_offenses(<<~RUBY)
+            WeeklyReport.generate_sumary
+          RUBY
+        end
+
+        it 'does not register an offense for a class that includes a gem module in its singleton' do
+          cop.project_index = build_index(
+            gem_uri => "module Report\nend\n",
+            'file:///weekly_report.rb' => <<~RUBY
+              class WeeklyReport
+                class << self
+                  include Report
+
+                  def generate_summary; end
+                end
+              end
+            RUBY
+          )
+
+          expect_no_offenses(<<~RUBY)
+            WeeklyReport.generate_sumary
+          RUBY
+        end
+
+        it 'does not register an offense for a class that inherits from a gem class' do
+          cop.project_index = build_index(
+            gem_uri => "class Report\nend\n",
+            'file:///weekly_report.rb' => <<~RUBY
+              class WeeklyReport < Report
+                def self.generate_summary; end
+              end
+            RUBY
+          )
+
+          expect_no_offenses(<<~RUBY)
+            WeeklyReport.generate_sumary
+          RUBY
+        end
+      end
+
       context 'when the receiver names a gem in the bundle' do
         let(:gem_versions) { { 'report' => '1.0.0' } }
 

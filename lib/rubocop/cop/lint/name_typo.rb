@@ -32,7 +32,10 @@ module RuboCop
       # reopens it (`module Flipper; module Adapters; ...`) makes it resolve in
       # the index, while the members the gem itself defines stay invisible and
       # would look like typos. Enabling `AllCops/ProjectIndexIncludesGems`
-      # indexes those sources and restores the check.
+      # indexes those sources and restores the check for constants. Methods
+      # called on a class or module that a gem defines, or that inherits from
+      # or extends one, stay unchecked: gems define much of their class-level
+      # API dynamically.
       #
       # Names that appear as symbols or inside string literals in the same
       # file are never reported, since they usually belong to runtime
@@ -212,8 +215,50 @@ module RuboCop
           return nil unless declaration.is_a?(Rubydex::Namespace)
           return nil if responds_in_index?(declaration, node.method_name.to_s, base)
           return nil unless complete_index_members?(declaration)
+          return nil if gem_defined_ancestry?(declaration)
 
           declaration
+        end
+
+        # Whether the receiver, one of its ancestors or a module it extends is
+        # defined in the sources of a gem, indexed with
+        # `AllCops/ProjectIndexIncludesGems`. Those show
+        # the methods a gem spells out with `def`, and gems define plenty of
+        # their class-level API some other way (`RSpec.shared_examples`,
+        # Active Record's query methods), so a method missing from them is not
+        # evidence of a typo. Constants are rarely defined like that and stay
+        # checked.
+        def gem_defined_ancestry?(declaration)
+          return false if gem_directories.empty?
+
+          # `extend` only shows in the ancestry of the singleton class.
+          ancestors = declaration.ancestors.to_a + indexed_singleton_of(declaration)&.ancestors.to_a
+          ancestors.any? do |ancestor|
+            # Plenty of gems reopen `Object` or `Kernel`.
+            !core_root?(ancestor) &&
+              ancestor.definitions.any? { |definition| gem_definition?(definition) }
+          end
+        end
+
+        def gem_definition?(definition)
+          return false unless ruby_definition?(definition)
+
+          path = comparable_path(definition.location.to_file_path)
+          gem_directories.any? { |directory| path.start_with?(directory) }
+        end
+
+        # Not limited to `AllCops/ProjectIndexIncludesGems`: the runner reads that
+        # option for the whole run, and without it no definition is in a gem anyway.
+        def gem_directories
+          @gem_directories ||= ProjectIndexLoader.bundled_gem_directories.map do |directory|
+            File.join(comparable_path(directory), '')
+          end
+        end
+
+        def comparable_path(path)
+          path = File.expand_path(path).tr('\\', '/')
+
+          Platform.windows? ? path.downcase : path
         end
 
         def setter_call?(node)

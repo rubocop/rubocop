@@ -1,0 +1,1 @@
+* [#15643](https://github.com/rubocop/rubocop/issues/15643): Fix false positives for `Lint/NameTypo` on methods of classes defined in gems, like `RSpec.shared_examples`, with `AllCops/ProjectIndexIncludesGems`. ([@bbatsov][])

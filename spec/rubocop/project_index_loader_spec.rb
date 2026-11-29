@@ -54,6 +54,41 @@ RSpec.describe RuboCop::ProjectIndexLoader do
     end
   end
 
+  describe '.bundled_gem_directories' do
+    def gem_spec(path, source)
+      instance_double(Gem::Specification, full_gem_path: path, source: source)
+    end
+
+    def forget_directories
+      return unless described_class.instance_variable_defined?(:@bundled_gem_directories)
+
+      described_class.remove_instance_variable(:@bundled_gem_directories)
+    end
+
+    before { forget_directories }
+    after { forget_directories }
+
+    it 'returns the directories of the bundled gems, except for those sourced from the project' do
+      path = Bundler::Source::Path.allocate
+      specs = [gem_spec('/gems/a', Bundler::Source::Rubygems.allocate),
+               gem_spec('/gems/b', Bundler::Source::Git.allocate),
+               gem_spec('/sibling', path),
+               gem_spec('/project/engines/c', path),
+               gem_spec('/project', Bundler::Source::Gemspec.allocate)]
+      allow(Bundler).to receive_messages(
+        root: Pathname('/project'), load: instance_double(Bundler::Runtime, specs: specs)
+      )
+
+      expect(described_class.bundled_gem_directories).to eq(['/gems/a', '/gems/b', '/sibling'])
+    end
+
+    it 'returns no directories outside a bundle' do
+      allow(Bundler::SharedHelpers).to receive(:in_bundle?).and_return(nil)
+
+      expect(described_class.bundled_gem_directories).to be_empty
+    end
+  end
+
   describe '.bundled_gem_source_files' do
     it 'returns the Ruby files under each bundled gem lib directory' do
       Dir.mktmpdir do |gem_dir|
