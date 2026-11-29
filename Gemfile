@@ -44,7 +44,9 @@ end
 # FIXME: With rubydex 0.4.3, `Lint/DeprecatedReference` reports references to constants that
 # are not deprecated in the internal investigation on CI. Remove the exclusion once that is fixed.
 # https://github.com/rubocop/rubocop/actions/runs/40363639316/job/121716004034
-gem 'rubydex', '!= 0.4.3', require: false if RUBY_VERSION >= '3.2' && RUBY_ENGINE == 'ruby'
+if RUBY_VERSION >= '3.2' && RUBY_ENGINE == 'ruby'
+  gem 'rubydex', '>= 0.4.0', '!= 0.4.3', require: false
+end
 # SimpleCov 1.0 requires Ruby 3.2+. Coverage measurement is opt-in (`COVERAGE=1`)
 # and unnecessary on the older Rubies in the CI matrix.
 gem 'simplecov', '~> 1.0' if RUBY_VERSION >= '3.2'

@@ -10,6 +10,9 @@ module RuboCop
   # its standard file-local behavior.
   module ProjectIndexLoader
     MINIMUM_RUBY_VERSION = '3.2'
+    # The oldest `rubydex` the index-aware cops are known to work with. Rubydex is
+    # pre-1.0 and changes its API between minor versions.
+    MINIMUM_RUBYDEX_VERSION = '0.4.0'
 
     module_function
 
@@ -18,11 +21,21 @@ module RuboCop
     def available?
       return @available if defined?(@available)
 
-      @available = supported_ruby? && try_require
+      @available = supported_ruby? && try_require && supported_rubydex?
     end
 
     def supported_ruby?
       RUBY_VERSION >= MINIMUM_RUBY_VERSION
+    end
+
+    # The version of the loaded `rubydex` gem, or `nil` when it could not be loaded.
+    def rubydex_version
+      Rubydex::VERSION if defined?(Rubydex::VERSION)
+    end
+
+    def supported_rubydex?
+      version = rubydex_version
+      !version.nil? && Gem::Version.new(version) >= Gem::Version.new(MINIMUM_RUBYDEX_VERSION)
     end
 
     def warn_unavailable
@@ -30,16 +43,20 @@ module RuboCop
 
       @warned = true
 
-      if supported_ruby?
-        warn Rainbow(<<~MSG).yellow
-          `AllCops/UseProjectIndex` is enabled but the `rubydex` gem is not installed.
-          Analyses that use the project index will be skipped. Add `gem 'rubydex'` to your Gemfile.
-        MSG
+      warn Rainbow(<<~MSG).yellow
+        `AllCops/UseProjectIndex` is enabled but #{unavailable_reason}
+        Analyses that use the project index will be skipped.
+      MSG
+    end
+
+    def unavailable_reason
+      if !supported_ruby?
+        "`rubydex` requires Ruby #{MINIMUM_RUBY_VERSION} or later (current: #{RUBY_VERSION})."
+      elsif rubydex_version.nil?
+        "the `rubydex` gem is not installed. Add `gem 'rubydex'` to your Gemfile."
       else
-        warn Rainbow(<<~MSG).yellow
-          `AllCops/UseProjectIndex` is enabled but `rubydex` requires Ruby #{MINIMUM_RUBY_VERSION} or later (current: #{RUBY_VERSION}).
-          Analyses that use the project index will be skipped.
-        MSG
+        "`rubydex` #{MINIMUM_RUBYDEX_VERSION} or later is required " \
+          "(current: #{rubydex_version}). Update the `rubydex` gem."
       end
     end
 

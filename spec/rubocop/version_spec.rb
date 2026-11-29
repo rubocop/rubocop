@@ -309,10 +309,11 @@ RSpec.describe RuboCop::Version do
           AllCops:
             UseProjectIndex: true
         YAML
-        allow(RuboCop::ProjectIndexLoader).to receive(:available?).and_return(true)
+        allow(RuboCop::ProjectIndexLoader).to receive_messages(available?: true,
+                                                               rubydex_version: '0.4.4')
       end
 
-      it { is_expected.to eq(' +Rubydex') }
+      it { is_expected.to eq(' +Rubydex 0.4.4') }
     end
 
     context 'when the config file is malformed' do

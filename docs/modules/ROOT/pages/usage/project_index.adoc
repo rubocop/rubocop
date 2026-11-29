@@ -27,12 +27,20 @@ AllCops:
   UseProjectIndex: true
 ----
 
-If `UseProjectIndex` is `true` but the `rubydex` gem is not installed, or the running Ruby
-is older than the version `rubydex` supports, RuboCop prints a warning and falls back to
-its standard file-local behavior.
+If `UseProjectIndex` is `true` but the `rubydex` gem is not installed or is too old, or the
+running Ruby is older than the version `rubydex` supports, RuboCop prints a warning and falls
+back to its standard file-local behavior.
 
-The integration requires Ruby 3.2 or later. On Ruby 3.1 and older, `AllCops/UseProjectIndex`
-has no effect even if set to `true`.
+The integration requires Ruby 3.2 or later and `rubydex` 0.4.0 or later. On Ruby 3.1 and older,
+`AllCops/UseProjectIndex` has no effect even if set to `true`.
+
+When the index is in use, `rubocop -V` shows the `rubydex` version:
+
+[source,sh]
+----
+$ rubocop -V
+1.93.0 (using Parser 3.3.10.0, rubocop-ast 1.54.0, analyzing as Ruby 3.4, running on ruby 3.4.8) +Rubydex 0.4.4 [arm64-darwin24]
+----
 
 === Indexing gem sources
 

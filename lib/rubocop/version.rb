@@ -164,7 +164,9 @@ module RuboCop
 
     # @api private
     def self.rubydex_indicator(env)
-      env && rubydex_enabled?(env) && ProjectIndexLoader.available? ? ' +Rubydex' : ''
+      return '' unless env && rubydex_enabled?(env) && ProjectIndexLoader.available?
+
+      " +Rubydex #{ProjectIndexLoader.rubydex_version}"
     end
 
     # @api private
