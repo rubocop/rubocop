@@ -85,6 +85,58 @@ RSpec.describe RuboCop::ProjectIndexLoader do
     end
   end
 
+  describe '.core_signature_paths' do
+    def stage_rbs(gem_dir, version)
+      %w[core stdlib].map do |name|
+        File.join(gem_dir, 'gems', "rbs-#{version}", name).tap { |dir| FileUtils.mkdir_p(dir) }
+      end
+    end
+
+    before { allow(Gem).to receive(:loaded_specs).and_return({}) }
+
+    it 'prefers the `rbs` gem of the bundle' do
+      Dir.mktmpdir do |gem_dir|
+        locked = stage_rbs(gem_dir, '3.9.5')
+        stage_rbs(gem_dir, '3.10.0')
+        spec = instance_double(Gem::Specification,
+                               full_gem_path: File.join(gem_dir, 'gems', 'rbs-3.9.5'))
+        allow(Gem).to receive_messages(path: [gem_dir], default_dir: gem_dir,
+                                       loaded_specs: { 'rbs' => spec })
+
+        expect(described_class.core_signature_paths).to eq(locked)
+      end
+    end
+
+    it 'returns the signature directories of the newest `rbs` gem' do
+      Dir.mktmpdir do |gem_dir|
+        stage_rbs(gem_dir, '3.9.5')
+        newest = stage_rbs(gem_dir, '3.10.0')
+        allow(Gem).to receive_messages(path: [gem_dir], default_dir: gem_dir)
+
+        expect(described_class.core_signature_paths).to eq(newest)
+      end
+    end
+
+    it 'finds the `rbs` gem that ships with Ruby when the gem path is a bundle' do
+      Dir.mktmpdir do |tmpdir|
+        bundle_dir = File.join(tmpdir, 'vendor')
+        default_dir = File.join(tmpdir, 'ruby')
+        bundled = stage_rbs(default_dir, '3.8.0')
+        allow(Gem).to receive_messages(path: [bundle_dir], default_dir: default_dir)
+
+        expect(described_class.core_signature_paths).to eq(bundled)
+      end
+    end
+
+    it 'returns nothing when `rbs` is not installed' do
+      Dir.mktmpdir do |gem_dir|
+        allow(Gem).to receive_messages(path: [gem_dir], default_dir: gem_dir)
+
+        expect(described_class.core_signature_paths).to be_empty
+      end
+    end
+  end
+
   describe '.build_index', :project_index do
     def staged_project(source)
       Dir.mktmpdir do |tmpdir|
@@ -107,7 +159,7 @@ RSpec.describe RuboCop::ProjectIndexLoader do
 
     it 'indexes the project when the core signatures cannot be located' do
       staged_project("class Report\nend\n") do |_tmpdir, path|
-        allow(Gem).to receive(:path).and_return([])
+        allow(described_class).to receive(:core_signature_paths).and_return([])
 
         graph = described_class.build_index([path])
 
