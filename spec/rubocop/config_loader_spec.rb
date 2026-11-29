@@ -551,6 +551,25 @@ RSpec.describe RuboCop::ConfigLoader do
       end
     end
 
+    context 'when a file in a subdirectory inherits from files using a glob' do
+      let(:file_path) { 'sub/.rubocop.yml' }
+
+      before do
+        create_file(file_path, <<~YAML)
+          inherit_from: conf/*.yml
+        YAML
+
+        create_file('sub/conf/style.yml', <<~YAML)
+          Style/For:
+            Enabled: false
+        YAML
+      end
+
+      it 'expands the glob in the directory of the file' do
+        expect(configuration_from_file['Style/For']['Enabled']).to be(false)
+      end
+    end
+
     context 'when a file inherits from multiple files using a glob' do
       let(:file_path) { '.rubocop.yml' }
 
