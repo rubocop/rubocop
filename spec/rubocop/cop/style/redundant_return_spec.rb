@@ -173,7 +173,7 @@ RSpec.describe RuboCop::Cop::Style::RedundantReturn, :config do
     expect_correction(<<~RUBY)
       def func
         some_preceding_statements
-        something
+        [*something]
       end
     RUBY
   end
@@ -295,6 +295,21 @@ RSpec.describe RuboCop::Cop::Style::RedundantReturn, :config do
       expect_correction(<<~RUBY)
         def func
           [something, test]
+        end
+      RUBY
+    end
+
+    it 'preserves a splat before another return value' do
+      expect_offense(<<~RUBY)
+        def tagged_ids(ids)
+          return *ids, :ready
+          ^^^^^^ Redundant `return` detected. To return multiple values, use an array.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def tagged_ids(ids)
+          [*ids, :ready]
         end
       RUBY
     end
