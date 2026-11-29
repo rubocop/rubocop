@@ -503,5 +503,69 @@ RSpec.describe RuboCop::Cop::Lint::UnusedPrivateMethod, :config do
         expect(cached).to be(second_cop_names)
       end
     end
+
+    context 'when the method shares its name with a core method' do
+      let(:current_source) do
+        <<~RUBY
+          class Service
+            def call
+            end
+
+            private
+
+            def test
+            end
+          end
+        RUBY
+      end
+
+      it 'registers an offense' do
+        cop.project_index = index_with_current(
+          'file:///core/kernel.rbs' => "module Kernel\n  def test: () -> void\nend\n",
+          'file:///core/object.rbs' => "class Object\n  include Kernel\nend\n"
+        )
+
+        expect_offense(<<~RUBY, '/lib/current.rb')
+          class Service
+            def call
+            end
+
+            private
+
+            def test
+            ^^^^^^^^ Private method `test` appears to be unused.
+            end
+          end
+        RUBY
+      end
+    end
+
+    context 'when the method overrides one declared in a signature' do
+      let(:current_source) do
+        <<~RUBY
+          class Service < Logger
+            def call
+            end
+
+            private
+
+            def format_message(severity, datetime, progname, msg)
+            end
+          end
+        RUBY
+      end
+
+      it 'does not register an offense' do
+        cop.project_index = index_with_current(
+          'file:///stdlib/logger.rbs' => <<~RBS
+            class Logger
+              private def format_message: (untyped, untyped, untyped, untyped) -> String
+            end
+          RBS
+        )
+
+        expect_no_offenses(current_source, '/lib/current.rb')
+      end
+    end
   end
 end

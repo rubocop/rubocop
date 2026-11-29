@@ -103,10 +103,10 @@ module RuboCop
         end
 
         # When `AllCops/UseProjectIndex` is enabled, indirect inheritance is
-        # detected by walking the parent's indexed ancestry: `Exception` itself
-        # is not indexed, so a chain ending in it shows up as an ancestor whose
-        # superclass reference is unresolved and literally named `Exception`.
-        # Returns the name of that ancestor, or `nil`.
+        # detected by walking the parent's indexed ancestry for the class whose
+        # superclass is `Exception`. The reference only resolves when Ruby's
+        # core signatures are in the index, and is literally named `Exception`
+        # otherwise. Returns the name of that ancestor, or `nil`.
         def inherits_exception_via(parent_class)
           return nil unless project_index && parent_class.const_type?
 
@@ -127,10 +127,21 @@ module RuboCop
         def exception_superclass_reference?(ancestor)
           ancestor.definitions.any? do |definition|
             next false unless definition.is_a?(Rubydex::ClassDefinition)
+            # `StandardError` and its kind inherit from `Exception` in the core signatures.
+            next false unless ruby_definition?(definition)
 
-            superclass = definition.superclass
-            superclass.is_a?(Rubydex::UnresolvedConstantReference) &&
-              superclass.name.delete_prefix('::') == 'Exception'
+            exception_reference?(definition.superclass)
+          end
+        end
+
+        def exception_reference?(superclass)
+          case superclass
+          when Rubydex::UnresolvedConstantReference
+            superclass.name.delete_prefix('::') == 'Exception'
+          when Rubydex::ResolvedConstantReference
+            superclass.declaration.name == 'Exception'
+          else
+            false
           end
         end
 

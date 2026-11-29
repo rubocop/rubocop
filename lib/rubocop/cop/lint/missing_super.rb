@@ -183,11 +183,19 @@ module RuboCop
           inherited = ancestors.reject do |ancestor|
             ancestor.name == declaration.name || STATELESS_CLASSES.include?(ancestor.name)
           end
-          return false if inherited.any? { |ancestor| ancestor.member('initialize()') }
+          return false if inherited.any? { |ancestor| may_define_initialize?(ancestor) }
 
           # `extend` affects the singleton class and cannot introduce an
           # inherited `initialize`, so unresolved extends are tolerated.
           fully_resolved_index_ancestry?(declaration, ignore_extend: true)
+        end
+
+        # A class the index knows from signatures is not verified: those leave out
+        # the `initialize` of quite a few classes (`Struct`, `OpenStruct`, `Net::HTTP`).
+        def may_define_initialize?(ancestor)
+          return true if ancestor.member('initialize()')
+
+          ancestor.is_a?(Rubydex::Class) && declared_in_signatures?(ancestor)
         end
       end
     end

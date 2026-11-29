@@ -28,6 +28,7 @@ module RuboCop
     autoload :DocumentationComment, "#{__dir__}/mixin/documentation_comment"
     autoload :Duplication, "#{__dir__}/mixin/duplication"
     autoload :RangeHelp, "#{__dir__}/mixin/range_help"
+    autoload :IndexSignatureHelp, "#{__dir__}/mixin/index_signature_help"
     autoload :ProjectIndexHelp, "#{__dir__}/mixin/project_index_help"
     autoload :AnnotationComment, "#{__dir__}/mixin/annotation_comment"
     autoload :EmptyParameter, "#{__dir__}/mixin/empty_parameter"

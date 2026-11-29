@@ -272,5 +272,41 @@ RSpec.describe RuboCop::Cop::Lint::InheritException, :config do
 
       expect_no_offenses(source, 'current.rb')
     end
+
+    it 'registers an offense when `Exception` is known from the core signatures' do
+      source = <<~RUBY
+        class MyError < BaseError
+        end
+      RUBY
+      cop.project_index = index_with_current(
+        source,
+        'file:///base.rb' => "class BaseError < Exception\nend\n",
+        'file:///core/exception.rbs' => "class Exception\nend\n"
+      )
+
+      expect_offense(<<~RUBY, 'current.rb')
+        class MyError < BaseError
+                        ^^^^^^^^^ Inherit from `StandardError` instead of `Exception` (inherited via `BaseError`).
+        end
+      RUBY
+    end
+
+    it 'does not register an offense for a core class that inherits `Exception`' do
+      source = <<~RUBY
+        class MyError < StandardError
+        end
+      RUBY
+      cop.project_index = index_with_current(
+        source, 'file:///core/exception.rbs' => <<~RBS
+          class Exception
+          end
+
+          class StandardError < Exception
+          end
+        RBS
+      )
+
+      expect_no_offenses(source, 'current.rb')
+    end
   end
 end

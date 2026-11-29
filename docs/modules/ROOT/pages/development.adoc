@@ -873,10 +873,16 @@ stale offenses. It also has the lookups most cops need:
 
 The index covers the project's own files, and the gems of its bundle only with
 `AllCops/ProjectIndexIncludesGems`. A name missing from it is unknown, not undefined:
-it may come from a gem, the standard library or metaprogramming. Before a cop concludes
-that something does *not* exist, it should make sure the index could have known about
-it, which is what `fully_resolved_index_ancestry?` is for. Method names in the index end
-in parentheses (`find_member('name()')`).
+it may come from a gem or metaprogramming. Before a cop concludes that something does
+*not* exist, it should make sure the index could have known about it, which is what
+`fully_resolved_index_ancestry?` is for. Method names in the index end in parentheses
+(`find_member('name()')`).
+
+Ruby's core and standard library are in the index as RBS signatures. Those tell that a
+name exists, but they have gaps and say little about arity, so don't read them as the
+whole of a class. `defined_in_ruby?` and `declared_in_signatures?` tell the two kinds of
+declaration apart, and `signature_declared_ancestry?` whether a class inherits from one
+known that way.
 
 The `:project_index` metadata skips the examples where the index is unavailable (JRuby,
 Ruby 3.1 and older, no `rubydex` installed) and provides `build_index`, which builds an

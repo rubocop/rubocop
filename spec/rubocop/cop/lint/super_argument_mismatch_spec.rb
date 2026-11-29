@@ -502,5 +502,28 @@ RSpec.describe RuboCop::Cop::Lint::SuperArgumentMismatch, :config do
         RUBY
       end
     end
+
+    context 'for a method declared in a signature' do
+      let(:parent) do
+        { 'file:///core/exception.rbs' => <<~RBS }
+          class Exception
+            def initialize: (?untyped message) -> void
+          end
+        RBS
+      end
+
+      it 'does not register an offense' do
+        source = <<~RUBY
+          class Failure < Exception
+            def initialize(code, detail)
+              super(code, detail)
+            end
+          end
+        RUBY
+        index_with_child(source, parent)
+
+        expect_no_offenses(source, child_path)
+      end
+    end
   end
 end

@@ -174,5 +174,20 @@ RSpec.describe RuboCop::Cop::Style::RedundantConstantBase, :config do
 
       expect_no_offenses(source, 'current.rb')
     end
+
+    it 'does not register an offense for a constant known only from a signature' do
+      source = <<~RUBY
+        module ActiveSupport
+          def self.base_logger
+            ::Logger
+          end
+        end
+      RUBY
+      cop.project_index = index_with_current(
+        source, 'file:///stdlib/logger.rbs' => "class Logger\nend\n"
+      )
+
+      expect_no_offenses(source, 'current.rb')
+    end
   end
 end

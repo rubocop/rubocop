@@ -219,13 +219,18 @@ module RuboCop
         end
 
         # An override of an inherited method may be invoked polymorphically
-        # (e.g. a framework hook), even when no direct reference exists.
+        # (e.g. a framework hook), even when no direct reference exists. Sharing
+        # a name with a method every object has (`Kernel#test`) is not a sign of
+        # that; the ones Ruby does call are in `IMPLICITLY_INVOKED_METHODS`.
         def override?(declaration, method_name)
           owner = declaration.owner
           return false unless owner.is_a?(Rubydex::Namespace)
 
           owner.ancestors.any? do |ancestor|
-            ancestor.name != owner.name && ancestor.member("#{method_name}()")
+            next false if ancestor.name == owner.name
+
+            member = ancestor.member("#{method_name}()")
+            !member.nil? && (defined_in_ruby?(member) || !core_root?(ancestor))
           end
         end
       end

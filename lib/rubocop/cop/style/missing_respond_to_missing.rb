@@ -85,9 +85,16 @@ module RuboCop
           return false unless declaration.is_a?(Rubydex::Namespace)
 
           scope = singleton_definition?(node) ? indexed_singleton_of(declaration) : declaration
-          !scope&.member('respond_to_missing?()').nil?
+          defines_respond_to_missing?(scope)
         rescue StandardError
           false
+        end
+
+        # A signature that declares `respond_to_missing?` does not count.
+        def defines_respond_to_missing?(scope)
+          member = scope&.member('respond_to_missing?()')
+
+          !member.nil? && defined_in_ruby?(member)
         end
 
         def singleton_definition?(node)
