@@ -447,6 +447,80 @@ RSpec.describe RuboCop::Cop::Team do
     end
   end
 
+  describe '#investigate_fragments' do
+    let(:cop_classes) { [RuboCop::Cop::Layout::LineLength] }
+    let(:config) do
+      RuboCop::ConfigLoader.merge_with_default(
+        RuboCop::Config.new('Layout/LineLength' => { 'Exclude' => ['excluded.html.erb'] }), ''
+      )
+    end
+    let(:long_line) { "x = '#{'a' * 120}'" }
+
+    # A template made of the given fragments of Ruby, one after the other, as an extractor
+    # returns them.
+    def offenses_for(path, codes = Array.new(3, long_line))
+      offset = 0
+      fragments = codes.map do |code|
+        fragment = { offset: offset, processed_source: processed_source(code, path) }
+        offset += code.size + 1
+        fragment
+      end
+
+      team.investigate_fragments(fragments, original: processed_source(codes.join("\n"), path))
+    end
+
+    def processed_source(code, path)
+      source = RuboCop::ProcessedSource.new(code, ruby_version, path, parser_engine: parser_engine)
+      source.config = config
+      source.registry = RuboCop::Cop::Registry.new(cop_classes)
+      source
+    end
+
+    it 'decides for each file whether the cop is on duty' do
+      expect(offenses_for('included.html.erb').map(&:line)).to eq([1, 2, 3])
+      expect(offenses_for('excluded.html.erb')).to be_empty
+      expect(offenses_for('included_too.html.erb').map(&:line)).to eq([1, 2, 3])
+    end
+
+    context 'when a cop disabled in the config is opted back in by one fragment' do
+      let(:config) do
+        RuboCop::ConfigLoader.merge_with_default(
+          RuboCop::Config.new('Layout/LineLength' => { 'Enabled' => false }), ''
+        )
+      end
+
+      it 'reports offenses of the opted in fragment only' do
+        codes = [long_line, "# rubocop:enable Layout/LineLength\n#{long_line}", long_line]
+
+        expect(offenses_for('example.html.erb', codes).map(&:line)).to eq([3])
+      end
+    end
+
+    context 'when a cop decides on its own which files are relevant', :restore_registry do
+      let(:cop_classes) { [cop_class] }
+      let(:cop_class) do
+        stub_cop_class('Test::RelevantOnce') do
+          class << self
+            attr_accessor :asked
+          end
+
+          def relevant_file?(_file)
+            self.class.asked = self.class.asked.to_i + 1
+            self.class.asked == 1
+          end
+
+          def on_new_investigation
+            add_global_offense('Relevant.')
+          end
+        end
+      end
+
+      it 'asks it again for each fragment' do
+        expect(offenses_for('example.html.erb').size).to eq(1)
+      end
+    end
+  end
+
   describe '#cops' do
     subject(:cops) { team.cops }
 
