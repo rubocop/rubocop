@@ -61,10 +61,9 @@ module RuboCop
             bad = build_bad_method(send, body)
 
             add_offense(range, message: format(MSG, good: good, bad: bad)) do |corrector|
-              _, _, key = send.children
-              default_value = body ? body.source : 'nil'
+              next if loses_heredoc?(range, send.first_argument, body)
 
-              corrector.replace(range, "fetch(#{key.source}, #{default_value})")
+              corrector.replace(range, good)
             end
           end
         end
@@ -99,6 +98,15 @@ module RuboCop
           block = body ? "{ #{body.source} }" : '{}'
 
           "fetch(#{key}) #{block}"
+        end
+
+        def loses_heredoc?(range, key, body)
+          return false if range.single_line?
+
+          preserved = [key, body].compact.map(&:source_range)
+          processed_source.tokens_within(range).any? do |token|
+            token.type == :tSTRING_END && preserved.none? { |part| part.contains?(token.pos) }
+          end
         end
 
         def check_for_constant?

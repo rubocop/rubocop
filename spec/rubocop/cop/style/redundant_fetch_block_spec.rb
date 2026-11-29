@@ -107,6 +107,53 @@ RSpec.describe RuboCop::Cop::Style::RedundantFetchBlock, :config do
       RUBY
     end
 
+    it 'does not correct when the heredoc ends inside the block' do
+      expect_offense(<<~RUBY)
+        # frozen_string_literal: true
+
+        messages.fetch(:intro) do
+                 ^^^^^^^^^^^^^^^^ Use `fetch(:intro, <<~TEXT)` instead of `fetch(:intro) { <<~TEXT }`.
+          <<~TEXT
+            Welcome!
+          TEXT
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not remove the heredoc of a preceding argument when replacing the block' do
+      expect_offense(<<~RUBY)
+        publish(<<~TEXT, messages.fetch(:intro) do
+                                  ^^^^^^^^^^^^^^^^ Use `fetch(:intro, :hello)` instead of `fetch(:intro) { :hello }`.
+          For the caller.
+        TEXT
+          :hello
+        end)
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense when the heredoc ends after the block' do
+      expect_offense(<<~RUBY)
+        # frozen_string_literal: true
+
+        messages.fetch(:intro) { <<~TEXT }
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `fetch(:intro, <<~TEXT)` instead of `fetch(:intro) { <<~TEXT }`.
+          Welcome!
+        TEXT
+      RUBY
+
+      expect_correction(<<~RUBY)
+        # frozen_string_literal: true
+
+        messages.fetch(:intro, <<~TEXT)
+          Welcome!
+        TEXT
+      RUBY
+    end
+
     it 'does not register an offense when using `#fetch` with String in the block and strings are not frozen' do
       expect_no_offenses(<<~RUBY)
         hash.fetch(:key) { 'value' }
