@@ -2084,6 +2084,39 @@ RSpec.describe RuboCop::ConfigLoader do
       end
     end
 
+    context 'does not set an array to `Exclude`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/EmptyComment:
+            Exclude: lib/foo.rb
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          %r{Layout/EmptyComment/Exclude in .+ is supposed to be an array of patterns and "lib/foo}
+        )
+      end
+    end
+
+    context 'does not set an array to `Include` in `AllCops`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            Include:
+              lib: '**/*.rb'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          %r{AllCops/Include in .+ is supposed to be an array of patterns}
+        )
+      end
+    end
+
     context 'does not set an array to `References`' do
       before do
         create_file(configuration_path, <<~YAML)
