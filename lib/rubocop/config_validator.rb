@@ -23,10 +23,11 @@ module RuboCop
     CONFIG_CHECK_KEYS = %w[Enabled Safe SafeAutoCorrect AutoCorrect References].to_set.freeze
     CONFIG_CHECK_DEPARTMENTS = %w[pending preview override_department].freeze
     CONFIG_CHECK_AUTOCORRECTS = %w[always contextual disabled].freeze
+    PATH_PARAMS = %w[Include Exclude].freeze
     PRISM_PARSER_ENGINES = %i[parser_prism prism].freeze
     PARSER_GEM_ENGINES = %i[parser_whitequark parser_prism].freeze
-    private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PRISM_PARSER_ENGINES,
-                     :PARSER_GEM_ENGINES
+    private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS,
+                     :PRISM_PARSER_ENGINES, :PARSER_GEM_ENGINES
 
     def_delegators :@config, :smart_loaded_path, :for_all_cops
 
@@ -37,8 +38,7 @@ module RuboCop
     end
 
     def validate
-      check_cop_config_value(@config)
-      reject_conflicting_safe_settings
+      check_common_parameters
 
       # Don't validate RuboCop's own files further. Avoids infinite recursion.
       return if @config.internal?
@@ -384,6 +384,26 @@ module RuboCop
         end
 
         raise ValidationError, param_error_message(parent, key, value, supposed_values)
+      end
+    end
+
+    def check_common_parameters
+      check_cop_config_value(@config)
+      check_path_parameters
+      reject_conflicting_safe_settings
+    end
+
+    def check_path_parameters
+      @config.each do |name, section|
+        next unless section.is_a?(Hash)
+
+        PATH_PARAMS.each do |key|
+          value = section[key]
+          next if value.nil? || value.is_a?(Array)
+
+          raise ValidationError, "#{name}/#{key} in #{smart_loaded_path} is supposed to be " \
+                                 "an array of patterns and #{value.inspect} is not."
+        end
       end
     end
 
