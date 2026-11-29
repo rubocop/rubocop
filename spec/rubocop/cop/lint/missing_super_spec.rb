@@ -395,5 +395,42 @@ RSpec.describe RuboCop::Cop::Lint::MissingSuper, :config do
 
       expect_no_offenses(source, '/lib/current.rb')
     end
+
+    context 'when the parent is known from a signature' do
+      let(:offense_source) do
+        <<~RUBY
+          class Child < Parent
+            def initialize
+            ^^^^^^^^^^^^^^ Call `super` to initialize state of the parent class.
+              @foo = 1
+            end
+          end
+        RUBY
+      end
+
+      it 'registers an offense, since signatures leave out `initialize`' do
+        cop.project_index = index_with_current('file:///stdlib/parent.rbs' => "class Parent\nend\n")
+
+        expect_offense(offense_source, '/lib/current.rb')
+      end
+
+      it 'registers an offense when the project reopens the parent' do
+        cop.project_index = index_with_current(
+          'file:///stdlib/parent.rbs' => "class Parent\nend\n",
+          'file:///lib/parent_ext.rb' => "class Parent\n  def extra; end\nend\n"
+        )
+
+        expect_offense(offense_source, '/lib/current.rb')
+      end
+    end
+
+    it 'does not register an offense when a mixin is known from a signature' do
+      cop.project_index = index_with_current(
+        'file:///lib/parent.rb' => "class Parent\n  include Comparable\nend\n",
+        'file:///core/comparable.rbs' => "module Comparable\nend\n"
+      )
+
+      expect_no_offenses(current_source, '/lib/current.rb')
+    end
   end
 end

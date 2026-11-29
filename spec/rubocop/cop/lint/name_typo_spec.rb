@@ -364,5 +364,79 @@ RSpec.describe RuboCop::Cop::Lint::NameTypo, :config do
         end
       end
     end
+
+    context 'when the project reopens a namespace declared in a signature' do
+      before do
+        cop.project_index = build_index(
+          'file:///sig/net-http.rbs' => <<~RBS,
+            module Net
+              class HTTPServerException
+              end
+
+              def self.fetch: () -> void
+            end
+          RBS
+          'file:///lib/net_ext.rb' => "module Net\n  RETRIES = 3\nend\n"
+        )
+      end
+
+      it 'does not register an offense for a constant the signature does not declare' do
+        expect_no_offenses(<<~RUBY)
+          Net::HTTPClientException
+        RUBY
+      end
+
+      it 'does not register an offense for a method the signature does not declare' do
+        expect_no_offenses(<<~RUBY)
+          Net.fetches
+        RUBY
+      end
+    end
+
+    context 'when a class inherits from one declared in a signature' do
+      before do
+        cop.project_index = build_index(
+          'file:///sig/net-http.rbs' => <<~RBS,
+            module Net
+              class HTTP
+                def self.proxy_user: () -> String
+              end
+            end
+          RBS
+          'file:///lib/client.rb' => "class Client < Net::HTTP\nend\n"
+        )
+      end
+
+      it 'does not register an offense for a method the signature does not declare' do
+        expect_no_offenses(<<~RUBY)
+          Client.proxy_use_ssl
+        RUBY
+      end
+    end
+
+    context 'when the signatures mix a module into `Object`' do
+      before do
+        cop.project_index = build_index(
+          'file:///stdlib/pp.rbs' => <<~RBS,
+            module PP
+              module ObjectMixin
+              end
+            end
+
+            class Object
+              include PP::ObjectMixin
+            end
+          RBS
+          'file:///lib/report.rb' => "class Report\n  def self.generate_summary; end\nend\n"
+        )
+      end
+
+      it 'still registers an offense for a typo on a project class' do
+        expect_offense(<<~RUBY)
+          Report.generate_sumary
+                 ^^^^^^^^^^^^^^^ Possible typo: `Report` does not respond to `generate_sumary`. Did you mean `generate_summary`?
+        RUBY
+      end
+    end
   end
 end

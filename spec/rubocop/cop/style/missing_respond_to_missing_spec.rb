@@ -292,5 +292,31 @@ RSpec.describe RuboCop::Cop::Style::MissingRespondToMissing, :config do
         end
       RUBY
     end
+
+    it 'registers an offense when `respond_to_missing?` is only declared in a signature' do
+      source = <<~RUBY
+        class Delegator
+          def method_missing(name, *args)
+            super
+          end
+        end
+      RUBY
+      cop.project_index = index_with_current(
+        source, 'file:///stdlib/delegate.rbs' => <<~RBS
+          class Delegator
+            def respond_to_missing?: (Symbol, bool) -> bool
+          end
+        RBS
+      )
+
+      expect_offense(<<~RUBY, 'current.rb')
+        class Delegator
+          def method_missing(name, *args)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ When using `method_missing`, define `respond_to_missing?`.
+            super
+          end
+        end
+      RUBY
+    end
   end
 end

@@ -89,8 +89,7 @@ module RuboCop
         # private instance method of `Object`.
         def singleton_signature_shape(declaration, method_name)
           member = indexed_singleton_member(declaration, "#{method_name}()")
-          return nil unless member
-          return nil if member.private?
+          return nil unless member&.public?
 
           indexed_member_shape(member)
         end

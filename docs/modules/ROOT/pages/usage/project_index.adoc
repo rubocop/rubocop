@@ -45,19 +45,27 @@ $ rubocop -V
 === Core and standard library definitions
 
 The index always includes the RBS signature files of Ruby's core and standard library,
-taken from the newest `rbs` gem installed on the system (`rbs` does not have to be part of
-the bundle). Without them the index knows that `Object`, `Module` and `Class` exist but not
-what they define, so it cannot tell an unknown name from a core one: `Foo.new` would find no
-`Class#new` and keep walking into `Object`'s instance methods, where any top-level `def new`
-in the project would answer the lookup. When no `rbs` installation can be found, indexing
-proceeds without them.
+taken from the `rbs` gem of the bundle, or else the newest one installed. `rbs` ships with
+Ruby and does not have to be part of the bundle. Without the signatures the index knows that `Object`, `Module` and
+`Class` exist but not what they define, so it cannot tell an unknown name from a core one:
+`Foo.new` would find no `Class#new` and keep walking into `Object`'s instance methods,
+where any top-level `def new` in the project would answer the lookup. When no `rbs`
+installation can be found, indexing proceeds without them.
 
-A signature declares a method or a constant, it does not define one, so cops that report a
-definition living in another file (`Lint/DuplicateMethods`, `Lint/ConstantReassignment`)
-never point at an `.rbs` file: monkey patching a core method is not a duplicate definition.
-For the same reason `Lint/NameTypo` does not spell-check against a namespace it only knows
-through signatures - they are curated rather than derived, so a name missing from them is
-not evidence of a typo.
+A signature declares a method or a constant, it does not define one, and signatures are
+curated rather than derived from the implementation. Cops use them to recognize a name,
+never as the full picture of a class:
+
+- `Lint/DuplicateMethods` and `Lint/ConstantReassignment` never point at an `.rbs` file.
+  Monkey patching a core method is not a duplicate definition.
+- `Lint/NameTypo` does not spell-check against a namespace declared in signatures, or one
+  that inherits from it, since a name missing from them is not evidence of a typo.
+- `Lint/ArgumentMismatch` and `Lint/SuperArgumentMismatch` only check methods defined in
+  Ruby source.
+- `Lint/MissingSuper` still asks for `super` in a subclass of a core or standard library
+  class.
+- `Style/RedundantConstantBase` keeps the `::` in front of a constant known only from
+  signatures.
 
 === Indexing gem sources
 

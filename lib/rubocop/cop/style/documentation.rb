@@ -149,7 +149,7 @@ module RuboCop
 
         def other_definition?(definition, node)
           location = definition.location
-          return false unless location.uri.start_with?(FILE_URI_PREFIX)
+          return false unless ruby_definition?(definition)
 
           !same_file?(location.to_file_path, processed_source.file_path) ||
             location.to_display.start_line != node.first_line

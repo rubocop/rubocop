@@ -315,5 +315,22 @@ RSpec.describe RuboCop::Cop::Lint::ArgumentMismatch, :config do
         RUBY
       end
     end
+
+    context 'for a method declared in a signature' do
+      # The second overload is not written out: signatures can lag behind Ruby.
+      let(:callee) do
+        { 'file:///core/thread.rbs' => <<~RBS }
+          class Thread
+            def self.each_caller_location: () { (untyped) -> void } -> nil
+          end
+        RBS
+      end
+
+      it 'does not register an offense' do
+        index_with_call('Thread.each_caller_location(2) { |location| location }', callee)
+
+        expect_no_offenses('Thread.each_caller_location(2) { |location| location }', '/call.rb')
+      end
+    end
   end
 end

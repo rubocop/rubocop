@@ -29,7 +29,13 @@ module RuboCop
       # method definitions (attr, alias), has no signature, forwards
       # arguments, or its definitions disagree on arity (e.g. reopened with
       # a different one).
+      #
+      # A method declared in an RBS signature is left alone. Its overloads rarely
+      # reduce to one shape, and the signatures at hand may not be those of the
+      # Ruby the project runs on.
       def indexed_member_shape(member)
+        return nil unless member.definitions.all? { |definition| ruby_definition?(definition) }
+
         definitions = member.definitions.grep(Rubydex::MethodDefinition)
         return nil if definitions.empty?
 

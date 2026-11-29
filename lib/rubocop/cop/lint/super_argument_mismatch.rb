@@ -151,8 +151,8 @@ module RuboCop
 
         # The shape of the first implementation of `method_name` after the
         # enclosing class in the index's method resolution order, or nil
-        # when no indexed ancestor defines it (e.g. it comes from a gem or
-        # the standard library, which are not indexed).
+        # when no indexed ancestor defines it in Ruby source (e.g. it comes
+        # from a gem or the standard library).
         def super_method_shape(declaration, method_name)
           ancestors = declaration.ancestors.to_a
           position = ancestors.index { |ancestor| ancestor.name == declaration.name }

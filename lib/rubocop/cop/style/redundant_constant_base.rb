@@ -65,7 +65,10 @@ module RuboCop
         # When `AllCops/UseProjectIndex` is enabled, `::` inside a namespace is
         # also redundant when the first constant segment resolves to the same
         # declaration with and without the base, i.e. nothing in the
-        # surrounding nesting shadows it.
+        # surrounding nesting shadows it. A constant the index only knows from
+        # signatures (`::Logger`) does not count: the base is usually there
+        # because a gem outside the index defines one of the same name in the
+        # nesting.
         def provably_unshadowed?(node)
           return false unless project_index
           return false unless (segment = first_constant_segment(node))
@@ -82,7 +85,8 @@ module RuboCop
           relative = project_index.resolve_constant(segment, nesting)
           absolute = project_index.resolve_constant(segment, [])
 
-          !relative.nil? && !absolute.nil? && relative.name == absolute.name
+          !relative.nil? && !absolute.nil? && relative.name == absolute.name &&
+            defined_in_ruby?(absolute)
         end
 
         def first_constant_segment(node)

@@ -679,5 +679,23 @@ RSpec.describe RuboCop::Cop::Style::Documentation, :config do
         end
       RUBY
     end
+
+    it 'registers an offense when only a signature of the same name is documented' do
+      source = <<~RUBY
+        class Logger
+          def foo; end
+        end
+      RUBY
+      cop.project_index = index_with_current(
+        source, 'file:///stdlib/logger.rbs' => "# Description of Logger.\nclass Logger\nend\n"
+      )
+
+      expect_offense(<<~RUBY, current_path)
+        class Logger
+        ^^^^^^^^^^^^ Missing top-level documentation comment for `class Logger`.
+          def foo; end
+        end
+      RUBY
+    end
   end
 end
