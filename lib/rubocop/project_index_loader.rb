@@ -13,6 +13,7 @@ module RuboCop
     # The oldest `rubydex` the index-aware cops are known to work with. Rubydex is
     # pre-1.0 and changes its API between minor versions.
     MINIMUM_RUBYDEX_VERSION = '0.4.0'
+    CORE_SIGNATURE_DIRECTORIES = %w[core stdlib].freeze
 
     module_function
 
@@ -73,14 +74,15 @@ module RuboCop
     # or methods are involved.
     def build_index(paths)
       graph = Rubydex::Graph.new
-      graph.index_all(paths.map(&:to_s) + core_definition_paths(graph))
+      graph.index_all(paths.map(&:to_s) + core_signature_paths)
       graph.resolve
       graph
     rescue StandardError => e
       warn Rainbow("rubydex index build failed: #{e.message}. Continuing without it.").yellow
     end
 
-    # The RBS signature files of Ruby's core and standard library. Rubydex declares
+    # The RBS signature directories of Ruby's core and standard library, from the
+    # `rbs` gem of the bundle, or else the newest one installed. Rubydex declares
     # `BasicObject`, `Kernel`, `Object`, `Module` and `Class` with empty bodies so that
     # ancestries linearize, but their members come from these files alone. Without them
     # the index cannot tell "this name does not exist" from "this name is core", and a
@@ -88,15 +90,26 @@ module RuboCop
     # singleton ancestry and walks on into `Object`'s instance methods, where a single
     # top-level `def new` answers every constructor lookup in the project.
     #
-    # Rubydex gathers these paths for `Graph#index_workspace`, which RuboCop does not use:
-    # the index is built from RuboCop's own target list, so that `AllCops/Include` and
-    # `Exclude` govern it and every inspected file is indexed. No public API exposes the
-    # paths on their own yet (Shopify/rubydex#1027), hence the `send`; versions without
-    # the method, and systems without an `rbs` gem, simply contribute nothing.
-    def core_definition_paths(graph)
-      return [] unless graph.respond_to?(:add_core_rbs_definition_paths, true)
+    # `rbs` ships with Ruby as a bundled gem, so it is looked up in Ruby's own gem
+    # directory as well: with a bundle installed to a path (`vendor/bundle`), `Gem.path`
+    # is the bundle alone. A system without `rbs` contributes nothing.
+    def core_signature_paths
+      rbs_dir = Gem.loaded_specs['rbs']&.full_gem_path ||
+                installed_rbs_directories.max_by { |dir| Gem::Version.new(rbs_version(dir)) }
+      return [] unless rbs_dir
 
-      [].tap { |paths| graph.send(:add_core_rbs_definition_paths, paths) }
+      CORE_SIGNATURE_DIRECTORIES.map { |name| File.join(rbs_dir, name) }
+                                .select { |dir| File.directory?(dir) }
+    end
+
+    def installed_rbs_directories
+      (Gem.path | [Gem.default_dir])
+        .flat_map { |dir| Dir.glob(File.join(dir, 'gems', 'rbs-[0-9]*')) }
+        .select { |dir| Gem::Version.correct?(rbs_version(dir)) }
+    end
+
+    def rbs_version(gem_dir)
+      File.basename(gem_dir).delete_prefix('rbs-')
     end
 
     # The Ruby source files of every gem in the project's bundle, for
