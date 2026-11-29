@@ -1,6 +1,59 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::ProjectIndexLoader do
+  describe '.supported_rubydex?' do
+    it 'accepts the minimum supported version' do
+      stub_const('Rubydex::VERSION', described_class::MINIMUM_RUBYDEX_VERSION)
+
+      expect(described_class).to be_supported_rubydex
+    end
+
+    it 'accepts a newer version' do
+      stub_const('Rubydex::VERSION', '0.10.0')
+
+      expect(described_class).to be_supported_rubydex
+    end
+
+    it 'rejects an older version' do
+      stub_const('Rubydex::VERSION', '0.3.9')
+
+      expect(described_class).not_to be_supported_rubydex
+    end
+
+    it 'rejects a missing gem' do
+      hide_const('Rubydex')
+
+      expect(described_class).not_to be_supported_rubydex
+    end
+  end
+
+  describe '.unavailable_reason' do
+    it 'asks for a newer Ruby on an unsupported Ruby' do
+      stub_const('RUBY_VERSION', '3.1.6')
+
+      expect(described_class.unavailable_reason)
+        .to eq('`rubydex` requires Ruby 3.2 or later (current: 3.1.6).')
+    end
+
+    it 'asks to install the gem when it is missing' do
+      stub_const('RUBY_VERSION', '3.4.0')
+      hide_const('Rubydex')
+
+      expect(described_class.unavailable_reason)
+        .to eq("the `rubydex` gem is not installed. Add `gem 'rubydex'` to your Gemfile.")
+    end
+
+    it 'asks to update the gem when it is too old' do
+      stub_const('RUBY_VERSION', '3.4.0')
+      stub_const('Rubydex::VERSION', '0.2.5')
+      minimum = described_class::MINIMUM_RUBYDEX_VERSION
+
+      expect(described_class.unavailable_reason)
+        .to eq("`rubydex` #{minimum} or later is required (current: 0.2.5). " \
+               'Update the `rubydex` gem.')
+    end
+  end
+
   describe '.bundled_gem_source_files' do
     it 'returns the Ruby files under each bundled gem lib directory' do
       Dir.mktmpdir do |gem_dir|

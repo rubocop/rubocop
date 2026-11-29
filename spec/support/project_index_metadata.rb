@@ -56,13 +56,7 @@ RSpec.configure do |config|
 
   config.before(:each, :project_index) do
     unless RuboCop::ProjectIndexLoader.available?
-      minimum = RuboCop::ProjectIndexLoader::MINIMUM_RUBY_VERSION
-      reason = if RuboCop::ProjectIndexLoader.supported_ruby?
-                 'rubydex gem is not installed.'
-               else
-                 "rubydex requires Ruby #{minimum} or later."
-               end
-      skip reason
+      skip "The project index is unavailable: #{RuboCop::ProjectIndexLoader.unavailable_reason}"
     end
   end
 end
