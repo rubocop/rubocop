@@ -1,0 +1,1 @@
+* [#16114](https://github.com/rubocop/rubocop/issues/16114): Improve performance of inspecting files split into many fragments by a Ruby extractor (Haml, Slim...) by checking once per file, not once per fragment, whether a cop's `Include` and `Exclude` apply to it. ([@czj][])
