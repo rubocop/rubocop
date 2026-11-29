@@ -23,10 +23,20 @@ module RuboCop
     CONFIG_CHECK_KEYS = %w[Enabled Safe SafeAutoCorrect AutoCorrect References].to_set.freeze
     CONFIG_CHECK_DEPARTMENTS = %w[pending preview override_department].freeze
     CONFIG_CHECK_AUTOCORRECTS = %w[always contextual disabled].freeze
+    BOOLEANS = [true, false].freeze
+    # The values a parameter takes, and how to describe them in an error message.
+    CONFIG_CHECK_VALUES = {
+      'Enabled' => [[*BOOLEANS, *CONFIG_CHECK_DEPARTMENTS], 'a boolean'],
+      'Safe' => [BOOLEANS, 'a boolean'],
+      'SafeAutoCorrect' => [BOOLEANS, 'a boolean'],
+      'AutoCorrect' => [[*BOOLEANS, *CONFIG_CHECK_AUTOCORRECTS],
+                        '`always`, `contextual`, `disabled`, or a boolean']
+    }.freeze
     PATH_PARAMS = %w[Include Exclude].freeze
     PRISM_PARSER_ENGINES = %i[parser_prism prism].freeze
     PARSER_GEM_ENGINES = %i[parser_whitequark parser_prism].freeze
-    private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS,
+    private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS, :BOOLEANS,
+                     :CONFIG_CHECK_VALUES,
                      :PRISM_PARSER_ENGINES, :PARSER_GEM_ENGINES
 
     def_delegators :@config, :smart_loaded_path, :for_all_cops
@@ -218,6 +228,7 @@ module RuboCop
       validate_new_cops_parameter
       validate_fail_level_parameter
       validate_preview_parameter
+      validate_boolean_parameters
     end
 
     def validate_fail_level_parameter
@@ -238,6 +249,18 @@ module RuboCop
                 'Valid choices are: true, false'
 
       raise ValidationError, message
+    end
+
+    # A string like "false" in place of a boolean would count as true.
+    def validate_boolean_parameters
+      defaults = ConfigLoader.default_configuration.for_all_cops
+
+      @config.for_all_cops.each do |name, value|
+        next if value.nil? || BOOLEANS.include?(value) || !BOOLEANS.include?(defaults[name])
+
+        raise ValidationError, "invalid #{value} for `#{name}` found in #{smart_loaded_path}\n" \
+                               'Valid choices are: true, false'
+      end
     end
 
     def validate_all_cops_new_cops_parameter
@@ -367,24 +390,22 @@ module RuboCop
       end
     end
 
-    def check_cop_config_value(hash, parent = nil) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+    def check_cop_config_value(hash, parent = nil)
       hash.each do |key, value|
         check_cop_config_value(value, key) if value.is_a?(Hash)
 
-        next unless CONFIG_CHECK_KEYS.include?(key) && value.is_a?(String)
-
-        if key == 'Enabled' && !CONFIG_CHECK_DEPARTMENTS.include?(value)
-          supposed_values = 'a boolean'
-        elsif key == 'AutoCorrect' && !CONFIG_CHECK_AUTOCORRECTS.include?(value)
-          supposed_values = '`always`, `contextual`, `disabled`, or a boolean'
-        elsif key == 'References'
-          supposed_values = 'an array of strings'
-        else
-          next
-        end
+        next if value.nil? || !CONFIG_CHECK_KEYS.include?(key)
+        next unless (supposed_values = supposed_values_for(key, value))
 
         raise ValidationError, param_error_message(parent, key, value, supposed_values)
       end
+    end
+
+    def supposed_values_for(key, value)
+      return ('an array of strings' if value.is_a?(String)) if key == 'References'
+
+      allowed_values, description = CONFIG_CHECK_VALUES.fetch(key)
+      description unless allowed_values.include?(value)
     end
 
     def check_common_parameters
