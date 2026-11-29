@@ -226,6 +226,28 @@ RSpec.shared_context 'lsp' do
   end
 end
 
+# For specs of cops that consult the project index (`AllCops/UseProjectIndex`).
+# The examples are skipped where the index is unavailable, e.g. on JRuby or
+# without the `rubydex` gem.
+RSpec.shared_context 'project index' do
+  before do
+    unless RuboCop::ProjectIndexLoader.available?
+      skip "The project index is unavailable: #{RuboCop::ProjectIndexLoader.unavailable_reason}"
+    end
+  end
+
+  # Builds a resolved in-memory index from a `uri => source` hash, to assign
+  # to `cop.project_index`. Give the source under inspection a `file://` URI
+  # and pass the matching path to `expect_offense`, so that the cop can tell
+  # the inspected file from the others.
+  def build_index(sources)
+    graph = Rubydex::Graph.new
+    sources.each { |uri, source| graph.index_source(uri, source, 'ruby') }
+    graph.resolve
+    graph
+  end
+end
+
 RSpec.shared_context 'with exclude limit tracking' do
   around do |example|
     Dir.mktmpdir('rubocop-exclude-limit') do |dir|

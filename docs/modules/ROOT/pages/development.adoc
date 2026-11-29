@@ -805,6 +805,105 @@ end
 The analysis is done the first time a cop asks for it and shared by all the cops
 that inspect the file, so it can be used from any callback.
 
+[[using-the-project-index]]
+=== Using the project index
+
+A cop only sees the file it inspects. When a check needs to know what the rest of
+the project defines (is this class subclassed anywhere, does a parent define this
+method), the cop can consult the xref:usage/project_index.adoc[project index], a
+https://github.com/Shopify/rubydex[Rubydex] graph of every declaration and reference
+in the project.
+
+WARNING: The project index is experimental, and so is everything described here.
+
+The index is opt-in for users, so a cop must keep working without it. `project_index`
+returns `nil` unless the user enabled `AllCops/UseProjectIndex` and `rubydex` could be
+loaded. Check for that first and fall back to what the cop can tell from the file alone:
+
+[source,ruby]
+----
+class StaticClass < Base
+  include ProjectIndexHelp
+
+  def on_class(class_node)
+    return unless class_convertible_to_module?(class_node)
+    return if subclassed_in_project?(class_node)
+
+    add_offense(class_node)
+  end
+
+  private
+
+  def subclassed_in_project?(class_node)
+    return false unless project_index
+
+    declaration = resolve_constant_in_index(class_node.identifier)
+    return false unless declaration.is_a?(Rubydex::Class)
+
+    declaration.descendants.any? { |descendant| descendant.name != declaration.name }
+  end
+end
+----
+
+Always include `ProjectIndexHelp`. It adds the indexed files to the result cache key, so
+that a cached result is dropped when another file changes. Without it the cop reports
+stale offenses. It also has the lookups most cops need:
+
+|===
+| Method | Purpose
+
+| `resolve_constant_in_index(const_node)`
+| The declaration a constant node refers to, resolved through its lexical nesting like Ruby does.
+
+| `lexical_nesting_of(node)`
+| The names of the classes and modules whose body contains the node, outermost first.
+
+| `indexed_singleton_member(namespace, member_name)`
+| A singleton method of a class or module, looked up through its ancestors.
+
+| `overrides_inherited_method?(def_node)`
+| Whether a method definition overrides one of an ancestor defined elsewhere in the project.
+
+| `fully_resolved_index_ancestry?(declaration)`
+| Whether every superclass and mixin in the ancestry of a declaration is in the index.
+
+| `definitions_in_other_files(definitions)`
+| The definitions that live outside of the inspected file.
+|===
+
+The index covers the project's own files, and the gems of its bundle only with
+`AllCops/ProjectIndexIncludesGems`. A name missing from it is unknown, not undefined:
+it may come from a gem, the standard library or metaprogramming. Before a cop concludes
+that something does *not* exist, it should make sure the index could have known about
+it, which is what `fully_resolved_index_ancestry?` is for. Method names in the index end
+in parentheses (`find_member('name()')`).
+
+The `:project_index` metadata skips the examples where the index is unavailable (JRuby,
+Ruby 3.1 and older, no `rubydex` installed) and provides `build_index`, which builds an
+index from a hash of URIs and sources. Assign the result to the cop and pass the path of
+the inspected source to `expect_offense`:
+
+[source,ruby]
+----
+context 'with a project index', :project_index do
+  it 'does not register an offense for a class subclassed in another file' do
+    source = <<~RUBY
+      class Base
+        def self.build; end
+      end
+    RUBY
+    cop.project_index = build_index(
+      'file:///lib/base.rb' => source,
+      'file:///lib/child.rb' => 'class Child < Base; end'
+    )
+
+    expect_no_offenses(source, '/lib/base.rb')
+  end
+end
+----
+
+Keep an example without the index as well, since that is what most users run.
+
 [[running-tests]]
 == Running tests
 

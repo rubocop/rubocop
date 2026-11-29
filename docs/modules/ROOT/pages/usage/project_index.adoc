@@ -155,6 +155,9 @@ enclosing class and its whole ancestry are resolved in the index.
 
 Index-aware cops automatically pick up the index whenever it is built; no per-cop opt-in is required.
 
+Cops from extensions and custom cops can use the index too.
+See xref:development.adoc#using-the-project-index[Using the project index].
+
 == Notes
 
 - `rubydex` requires Ruby 3.2 or newer and ships native (Rust) extensions.

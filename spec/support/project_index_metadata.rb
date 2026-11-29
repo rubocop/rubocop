@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-# Helpers for examples tagged with `:project_index`. The before hook skips the
-# example when the project-index gem cannot be loaded for the current Ruby;
-# the included module provides the tmpdir/Runner plumbing that exercises the
-# full project-index flow against a fixture project.
+# Helpers for examples tagged with `:project_index`, on top of the shared
+# context of that name: the tmpdir/Runner plumbing that exercises the full
+# project-index flow against a fixture project.
 module ProjectIndexSpecHelpers
   DEFAULT_ALL_COPS = {
     'NewCops' => 'disable',
@@ -12,15 +11,6 @@ module ProjectIndexSpecHelpers
     # save. The test isn't exercising symlink protection.
     'AllowSymlinksInCacheRootDirectory' => true
   }.freeze
-
-  # Builds a resolved in-memory index from a `uri => source` hash, for specs
-  # that exercise index-aware cop logic directly.
-  def build_index(sources)
-    graph = Rubydex::Graph.new
-    sources.each { |uri, source| graph.index_source(uri, source, 'ruby') }
-    graph.resolve
-    graph
-  end
 
   def write_rubocop_config(tmpdir, config)
     merged = config.dup
@@ -53,10 +43,4 @@ end
 
 RSpec.configure do |config|
   config.include ProjectIndexSpecHelpers, :project_index
-
-  config.before(:each, :project_index) do
-    unless RuboCop::ProjectIndexLoader.available?
-      skip "The project index is unavailable: #{RuboCop::ProjectIndexLoader.unavailable_reason}"
-    end
-  end
 end
