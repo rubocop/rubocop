@@ -309,6 +309,28 @@ RSpec.describe RuboCop::Cop::Style::MethodCallWithArgsParentheses, :config do
       RUBY
     end
 
+    it 'keeps the parentheses around a splatted assignment' do
+      expect_offense(<<~RUBY)
+        top.test (x = *items)
+        ^^^^^^^^^^^^^^^^^^^^^ Use parentheses for method calls with arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        top.test((x = *items))
+      RUBY
+    end
+
+    it 'keeps the parentheses around an assignment with two values' do
+      expect_offense(<<~RUBY)
+        top&.test (record.key = 1, 2)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use parentheses for method calls with arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        top&.test((record.key = 1, 2))
+      RUBY
+    end
+
     it 'registers an offense and keeps the parens of a grouped multi-statement argument', :ruby33 do
       expect_offense(<<~RUBY)
         top.test (a; b)

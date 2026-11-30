@@ -12,6 +12,14 @@ module RuboCop
         /[a-z]/.match?(source[range.begin_pos - 1]) || /[a-z]/.match?(source[range.end_pos])
       end
 
+      def multiple_values_assignment?(node)
+        return true if node.masgn_type?
+        return false unless node.assignment?
+
+        value = node.children.last
+        value.array_type? && !value.bracketed?
+      end
+
       def do_end_block_in_command_arguments?(node)
         return false unless node.block_node&.keywords?
 
