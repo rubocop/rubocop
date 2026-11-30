@@ -41,7 +41,7 @@ module RuboCop
         ALLOWED_ALWAYS_ESCAPES = " \n[]^\\#".chars.freeze
         ALLOWED_WITHIN_CHAR_CLASS_METACHAR_ESCAPES = '-'.chars.freeze
         ALLOWED_OUTSIDE_CHAR_CLASS_METACHAR_ESCAPES = '.*+?{}()|$'.chars.freeze
-        INTERPOLATION_SIGILS = %w[@ $].freeze
+        INTERPOLATION_SIGILS = %w[@ $ {].freeze
 
         def self.autocorrect_incompatible_with
           [Style::RegexpLiteral]
@@ -103,12 +103,18 @@ module RuboCop
 
         def requires_escape_to_avoid_interpolation?(node, index, escaped_char)
           # Preserve escapes after '#' that would otherwise trigger interpolation:
-          # '#@ivar', '#@@cvar', and '#$gvar'. `index` is relative to the regexp
-          # contents, so index into those rather than `node.source` (which also
-          # includes the opening delimiter, e.g. `%r{`).
+          # '#{expr}', '#@ivar', '#@@cvar', and '#$gvar', unless that '#' is
+          # escaped itself. `index` is relative to the regexp contents, so index
+          # into those rather than `node.source` (which also includes the opening
+          # delimiter, e.g. `%r{`).
           return false unless index.positive? && INTERPOLATION_SIGILS.include?(escaped_char)
 
-          contents_range(node).source[index - 1] == '#'
+          source = contents_range(node).source
+          return false unless source[index - 1] == '#'
+
+          position = index - 2
+          position -= 1 while position >= 0 && source[position] == '\\'
+          (index - 2 - position).even?
         end
 
         def each_escape(node)
