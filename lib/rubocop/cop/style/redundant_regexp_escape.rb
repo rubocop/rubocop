@@ -48,7 +48,9 @@ module RuboCop
         end
 
         def on_regexp(node)
+          gap_offset = first_gap_offset(node)
           each_escape(node) do |char, index, within_character_class|
+            next if index >= gap_offset
             next if char.valid_encoding? && allowed_escape?(node, char, index,
                                                             within_character_class)
 
@@ -61,6 +63,21 @@ module RuboCop
         end
 
         private
+
+        # Escapes are found in the regexp's parts joined together, which leaves out what lies
+        # between them: the `#` of `#@ivar`, `#@@cvar`, `#$gvar` or `#$1`, and the body of a
+        # heredoc. Past such a gap, an escape's offset no longer points at it in the source.
+        def first_gap_offset(node)
+          start = node.loc.begin.end_pos
+          position = start
+          node.children[0...-1].each do |child|
+            range = child.source_range
+            return position - start unless range.begin_pos == position
+
+            position = range.end_pos
+          end
+          Float::INFINITY
+        end
 
         def allowed_escape?(node, char, index, within_character_class)
           # Strictly speaking a few single-letter metachars are currently
