@@ -100,6 +100,8 @@ module RuboCop
 
         def check_begin_node(node)
           if (assignment = redundant_assignment?(node))
+            return if captured_by_block?(assignment)
+
             add_offense(assignment) do |corrector|
               next if comments_between_assignment_and_reference?(assignment)
 
@@ -110,6 +112,14 @@ module RuboCop
           else
             last_expr = node.children.last
             check_branch(last_expr)
+          end
+        end
+
+        def captured_by_block?(assignment)
+          processed_source.variable_analysis.variables.any? do |variable|
+            next unless variable.captured_by_block?
+
+            variable.assignments.any? { |write| write.node.equal?(assignment) }
           end
         end
 

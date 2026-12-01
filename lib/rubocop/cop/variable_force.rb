@@ -285,7 +285,7 @@ module RuboCop
         variable_table.accessible_variables.each do |variable|
           next unless variable.method_argument?
 
-          variable.reference!(node)
+          variable_table.reference_resolved_variable(variable, node)
         end
       end
 
@@ -313,7 +313,9 @@ module RuboCop
         return unless method_name == :binding
         return if args && !args.children.empty?
 
-        variable_table.accessible_variables.each { |variable| variable.reference!(node) }
+        variable_table.accessible_variables.uniq(&:name).each do |variable|
+          variable_table.reference_resolved_variable(variable, node)
+        end
       end
 
       # Mark last assignments which are referenced in the same loop
