@@ -102,19 +102,58 @@ module RuboCop
         end
 
         def requires_escape_to_avoid_interpolation?(node, index, escaped_char)
-          # Preserve escapes after '#' that would otherwise trigger interpolation:
-          # '#{expr}', '#@ivar', '#@@cvar', and '#$gvar', unless that '#' is
-          # escaped itself. `index` is relative to the regexp contents, so index
-          # into those rather than `node.source` (which also includes the opening
-          # delimiter, e.g. `%r{`).
-          return false unless index.positive? && INTERPOLATION_SIGILS.include?(escaped_char)
+          # Preserve escapes that would otherwise start an interpolation after an
+          # unescaped '#': the sigil of '#{expr}', '#@ivar', '#@@cvar' and
+          # '#$gvar', the second '@' of '#@@cvar' when a name follows it, and the
+          # first character of the name after '#@', '#@@' or '#$-'. `index` is
+          # relative to the regexp contents, so index into those rather than
+          # `node.source` (which also includes the opening delimiter, e.g. `%r{`).
+          return false unless index.positive? && may_start_interpolation?(escaped_char)
 
           source = contents_range(node).source
-          return false unless source[index - 1] == '#'
+          sigils = sigils_before(source, index)
+          next_char = char_after_escape(source, index)
+          return false unless escape_starts_interpolation?(sigils, escaped_char, next_char)
 
-          position = index - 2
+          hash_index = index - sigils.length - 1
+          hash_index >= 0 && source[hash_index] == '#' && unescaped?(source, hash_index)
+        end
+
+        def may_start_interpolation?(char)
+          INTERPOLATION_SIGILS.include?(char) || name_start?(char)
+        end
+
+        # Ruby starts a variable name with a letter, '_' or any non-ASCII character.
+        def name_start?(char)
+          !char.nil? && (char.match?(/[A-Za-z_]/) || !char.ascii_only?)
+        end
+
+        def sigils_before(source, index)
+          case source[index - 1]
+          when '@' then index >= 2 && source[index - 2] == '@' ? '@@' : '@'
+          when '-' then index >= 2 && source[index - 2] == '$' ? '$-' : ''
+          else ''
+          end
+        end
+
+        # The character after the escape at `index`, or the one an escape right after it
+        # leaves once removed too.
+        def char_after_escape(source, index)
+          source[index + 2] == '\\' ? source[index + 3] : source[index + 2]
+        end
+
+        def escape_starts_interpolation?(sigils, escaped_char, next_char)
+          case sigils
+          when '' then INTERPOLATION_SIGILS.include?(escaped_char)
+          when '@' then name_start?(escaped_char == '@' ? next_char : escaped_char)
+          else name_start?(escaped_char)
+          end
+        end
+
+        def unescaped?(source, index)
+          position = index - 1
           position -= 1 while position >= 0 && source[position] == '\\'
-          (index - 2 - position).even?
+          (index - 1 - position).even?
         end
 
         def each_escape(node)

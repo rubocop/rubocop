@@ -1,0 +1,1 @@
+* [#16565](https://github.com/rubocop/rubocop/pull/16565): Fix an incorrect autocorrect for `Style/RedundantRegexpEscape` with an escape completing an interpolation after `#@`, `#@@` or `#$-`. ([@czj][])
