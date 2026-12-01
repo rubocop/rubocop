@@ -221,6 +221,30 @@ RSpec.describe RuboCop::Cop::Lint::AmbiguousRegexpLiteral, :config do
         end
       end
     end
+
+    context 'with `not`' do
+      it 'registers an offense and corrects a regexp with interpolation matched against a value' do
+        expect_offense(<<~'RUBY')
+          not /#{pattern}/ =~ some_string
+              ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          not (/#{pattern}/ =~ some_string)
+        RUBY
+      end
+
+      it 'registers an offense and corrects a method sent to the regexp' do
+        expect_offense(<<~RUBY)
+          not /pattern/.match?(some_string)
+              ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          not (/pattern/.match?(some_string))
+        RUBY
+      end
+    end
   end
 
   context 'Ruby <= 2.7', :ruby27, unsupported_on: :prism do
