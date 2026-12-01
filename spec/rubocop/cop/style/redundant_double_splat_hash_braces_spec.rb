@@ -204,6 +204,80 @@ RSpec.describe RuboCop::Cop::Style::RedundantDoubleSplatHashBraces, :config do
     RUBY
   end
 
+  it 'preserves a merge inside a keyword argument' do
+    expect_offense(<<~RUBY)
+      notify(**{base: true}.merge(options: defaults.merge(priority: :high)))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      notify(base: true, options: defaults.merge(priority: :high))
+    RUBY
+  end
+
+  it 'preserves a merge inside the double-splatted hash' do
+    expect_offense(<<~RUBY)
+      notify(**{options: defaults.merge(overrides)})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      notify(options: defaults.merge(overrides))
+    RUBY
+  end
+
+  it 'preserves a merge passed as an argument to another merge' do
+    expect_offense(<<~RUBY)
+      foo(**{a: 1}.merge(x.merge(y)))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(a: 1, **x.merge(y))
+    RUBY
+  end
+
+  it 'skips empty hashes and preserves double splats in a merge chain' do
+    expect_offense(<<~RUBY)
+      foo(**{a: 1}.merge(x).merge({}).merge({b: 2, **y}))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(a: 1, **x, b: 2, **y)
+    RUBY
+  end
+
+  it 'does not register an offense for a parenthesized merge' do
+    expect_no_offenses(<<~RUBY)
+      foo(**({a: 1}.merge(x)))
+    RUBY
+  end
+
+  it 'does not register an offense for a merge with a block in the chain' do
+    expect_no_offenses(<<~RUBY)
+      foo(**{a: 1}.merge(b: 2) { 3 }.merge(c))
+    RUBY
+  end
+
+  it 'does not register an offense when only the merge argument is a keyword hash' do
+    expect_no_offenses(<<~RUBY)
+      foo(**{'a' => 1}.merge({b: 2}))
+    RUBY
+  end
+
+  it 'does not register an offense when a merge takes a block pass' do
+    expect_no_offenses(<<~RUBY)
+      foo(**{a: 1}.merge(x, &blk))
+    RUBY
+  end
+
+  it 'does not register an offense when a merge takes a splat' do
+    expect_no_offenses(<<~RUBY)
+      foo(**{a: 1}.merge(*hashes))
+    RUBY
+  end
+
   it 'registers an offense when using double splat hash braces inside block' do
     expect_offense(<<~RUBY)
       block do
