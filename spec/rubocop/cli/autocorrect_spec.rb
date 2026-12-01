@@ -5445,6 +5445,30 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/AccessorGrouping` with `Style/BisectedAttrAccessor`' do
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~RUBY)
+      class Foo
+        attr_writer :y
+        attr_reader :z
+        attr_writer :z
+      end
+    RUBY
+
+    status = cli.run(
+      ['--autocorrect-all', '--only', 'Style/AccessorGrouping,Style/BisectedAttrAccessor']
+    )
+
+    expect(status).to eq(0)
+    expect($stderr.string).to eq('')
+    expect(source_file.read).to eq(<<~RUBY)
+      class Foo
+        attr_writer :y
+        attr_accessor :z
+      end
+    RUBY
+  end
+
   it 'corrects `Layout/ClassStructure` with `Style/BisectedAttrAccessor`' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/ClassStructure:
