@@ -4582,6 +4582,61 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     expect(File.read('example.rb')).to eq(corrected)
   end
 
+  context 'with Lint/Void and Lint/RedundantCopDisableDirective' do
+    before do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          DisabledByDefault: true
+        Lint/Void:
+          Enabled: true
+        Lint/RedundantCopDisableDirective:
+          Enabled: true
+      YAML
+    end
+
+    it 'keeps the first disable when the offense follows a repeated disable' do
+      create_file('example.rb', <<~RUBY)
+        # rubocop:disable Lint/Void, Lint/Void
+        foo
+        # rubocop:disable Lint/Void
+        def f
+          1
+          2
+        end
+      RUBY
+
+      expect(cli.run(['-A'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # rubocop:disable Lint/Void
+        foo
+        def f
+          1
+          2
+        end
+      RUBY
+    end
+
+    %w[-- #].each do |marker|
+      it "keeps a needed repeated directive followed by #{marker}" do
+        create_file('example.rb', <<~RUBY)
+          def f
+            1 # rubocop:disable Lint/Void, Lint/Void #{marker} Lint/Void is needed
+            2
+          end
+        RUBY
+
+        expect(cli.run(['-A'])).to eq(0)
+        expect(File.read('example.rb')).to eq(<<~RUBY)
+          def f
+            1 # rubocop:disable Lint/Void #{marker} Lint/Void is needed
+            2
+          end
+        RUBY
+        expect(cli.run(['-A'])).to eq(0)
+      end
+    end
+  end
+
   it 'reports an offense left after removing a redundant directive once, where it ends up' do
     create_file('example.rb', <<~RUBY)
       # frozen_string_literal: true
