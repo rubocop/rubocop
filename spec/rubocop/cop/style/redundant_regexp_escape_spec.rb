@@ -538,6 +538,64 @@ RSpec.describe RuboCop::Cop::Style::RedundantRegexpEscape, :config do
       end
     end
 
+    context 'with an interpolation without braces' do
+      it 'registers an offense and corrects an escape before it only' do
+        expect_offense(<<~'RUBY')
+          foo = /[\.]#@bar[\.]#$1[\.]/
+                  ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /[.]#@bar[\.]#$1[\.]/
+        RUBY
+      end
+
+      it 'does not register an offense after an interpolation without braces' do
+        expect_no_offenses('foo = /#@bar[#\{]|#@@baz\-|#$&[\.]/')
+      end
+
+      it 'does not register an offense for an escape that prevents an interpolation before it' do
+        expect_no_offenses('foo = /[#\{]#@bar/')
+      end
+    end
+
+    context 'with an escape after a heredoc body' do
+      it 'registers an offense and corrects an escape before the heredoc only' do
+        expect_offense(<<~'RUBY')
+          foo = /[\.]#{<<~X}
+                  ^^ Redundant escape inside regexp literal
+            body
+          X
+          [\.]/
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /[.]#{<<~X}
+            body
+          X
+          [\.]/
+        RUBY
+      end
+
+      it 'does not register an offense after a heredoc in an interpolation' do
+        expect_no_offenses(<<~'RUBY')
+          foo = /#{<<~X}
+            body
+          X
+          [\.]/
+        RUBY
+      end
+
+      it 'does not register an offense after a heredoc started before the regexp' do
+        expect_no_offenses(<<~'RUBY')
+          foo(<<~X, /a
+            body
+          X
+          b[\.]/)
+        RUBY
+      end
+    end
+
     context 'with multiple escaped metachars inside a character class' do
       it 'registers offenses and corrects' do
         expect_offense(<<~'RUBY')
