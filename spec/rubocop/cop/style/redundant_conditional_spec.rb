@@ -42,6 +42,32 @@ RSpec.describe RuboCop::Cop::Style::RedundantConditional, :config do
     RUBY
   end
 
+  it 'preserves the receiver when a method is called on the conditional' do
+    expect_offense(<<~RUBY)
+      if left == right
+      ^^^^^^^^^^^^^^^^ This conditional expression can just be replaced by `(left == right)`.
+        true
+      else
+        false
+      end.to_s
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (left == right).to_s
+    RUBY
+  end
+
+  it 'preserves a conditional used as the right operand of an operator' do
+    expect_offense(<<~RUBY)
+      flags << if left == right then true else false end
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This conditional expression can just be replaced by `(left == right)`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      flags << (left == right)
+    RUBY
+  end
+
   it 'registers an offense for if/else with negated boolean results' do
     expect_offense(<<~RUBY)
       if x == y
