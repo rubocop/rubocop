@@ -313,6 +313,68 @@ RSpec.describe RuboCop::Cop::Style::RedundantRegexpEscape, :config do
       end
     end
 
+    context 'with an escaped brace after `#` inside a character class' do
+      it 'does not register an offense' do
+        expect_no_offenses('foo = /[^#\{]/')
+      end
+
+      it 'does not register an offense when the class also holds a closing brace' do
+        expect_no_offenses('foo = /[a#\{}]/')
+      end
+
+      it 'registers an offense and corrects when the `#` is escaped' do
+        expect_offense(<<~'RUBY')
+          foo = /[\#\{]/
+                    ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /[\#{]/
+        RUBY
+      end
+
+      it 'does not register an offense when the `#` follows an escaped backslash' do
+        expect_no_offenses(<<~'RUBY')
+          foo = /[\\#\{]/
+        RUBY
+      end
+
+      it 'registers an offense and corrects when the `#` follows an escaped backslash and is escaped' do
+        expect_offense(<<~'RUBY')
+          foo = /[\\\#\{]/
+                      ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /[\\\#{]/
+        RUBY
+      end
+    end
+
+    context 'with an escaped interpolation sigil after an escaped `#`' do
+      it 'registers an offense and corrects an instance variable sigil' do
+        expect_offense(<<~'RUBY')
+          foo = /\#\@foo/
+                   ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /\#@foo/
+        RUBY
+      end
+
+      it 'registers an offense and corrects a global variable sigil' do
+        expect_offense(<<~'RUBY')
+          foo = /[\#\$]/
+                    ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /[\#$]/
+        RUBY
+      end
+    end
+
     context 'with an uppercase metacharacter inside a character class' do
       it 'does not register an offense' do
         expect_no_offenses('foo = /[\H]/')

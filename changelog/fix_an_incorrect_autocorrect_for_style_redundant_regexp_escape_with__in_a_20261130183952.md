@@ -1,0 +1,1 @@
+* [#16564](https://github.com/rubocop/rubocop/pull/16564): Fix an incorrect autocorrect for `Style/RedundantRegexpEscape` with `#\{` in a character class, and a false negative for an escaped `@`, `$` or `{` after an escaped `#`. ([@czj][])
