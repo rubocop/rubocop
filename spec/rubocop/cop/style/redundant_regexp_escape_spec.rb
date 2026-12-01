@@ -295,6 +295,83 @@ RSpec.describe RuboCop::Cop::Style::RedundantRegexpEscape, :config do
       end
     end
 
+    context 'with an escape that would complete an interpolation after `#@`, `#@@` or `#$-`' do
+      it 'does not register an offense for an underscore starting an instance variable name' do
+        expect_no_offenses('foo = /#@\_not_ivar/')
+      end
+
+      it 'does not register an offense for an underscore starting a class variable name' do
+        expect_no_offenses('foo = /#@@\_not_cvar/')
+      end
+
+      it 'does not register an offense for a non-ASCII character starting a variable name' do
+        expect_no_offenses('foo = /#@\€not_ivar|#@@\€not_cvar/')
+      end
+
+      it 'does not register an offense for an underscore after `#$-`' do
+        expect_no_offenses('foo = /#$-\_not_gvar/')
+      end
+
+      it 'does not register an offense in a `%r{}` literal' do
+        expect_no_offenses('foo = %r{#@\_not_ivar}')
+      end
+
+      it 'does not register an offense for a second `@` followed by a name' do
+        expect_no_offenses('foo = /[#@\@a]|#@\@b/')
+      end
+
+      it 'keeps a second `@` followed by an escaped name start, and corrects the name start' do
+        expect_offense(<<~'RUBY')
+          foo = /#@\@\_a|[#@\@\€a]/
+                     ^^ Redundant escape inside regexp literal
+                              ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /#@\@_a|[#@\@€a]/
+        RUBY
+      end
+
+      it 'registers an offense and corrects a second `@` followed by no name' do
+        expect_offense(<<~'RUBY')
+          foo = /#@\@ /
+                   ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /#@@ /
+        RUBY
+      end
+
+      it 'registers an offense and corrects a third `@`' do
+        expect_offense(<<~'RUBY')
+          foo = /#@@\@a/
+                    ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /#@@@a/
+        RUBY
+      end
+
+      it 'does not register an offense when the `#` follows an escaped backslash' do
+        expect_no_offenses(<<~'RUBY')
+          foo = /\\#@\_not_ivar/
+        RUBY
+      end
+
+      it 'registers an offense and corrects when the `#` is escaped' do
+        expect_offense(<<~'RUBY')
+          foo = /\#@\_foo/
+                    ^^ Redundant escape inside regexp literal
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          foo = /\#@_foo/
+        RUBY
+      end
+    end
+
     context 'with an escape inside an interpolated string' do
       it 'does not register an offense' do
         expect_no_offenses('foo = /#{"\""}/')
