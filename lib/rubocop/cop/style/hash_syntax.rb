@@ -248,7 +248,7 @@ module RuboCop
 
         def check(pairs, delim, msg)
           pairs.each do |pair|
-            if pair.delimiter == delim
+            if pair.loc.operator.source == delim
               next if pair.value_omission? && keyword_value?(pair)
 
               location = pair.source_range.begin.join(pair.loc.operator)
