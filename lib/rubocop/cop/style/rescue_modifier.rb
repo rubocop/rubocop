@@ -72,16 +72,14 @@ module RuboCop
           node.parent && parentheses?(node.parent)
         end
 
-        # rubocop:disable-next Metrics/AbcSize
         def correct_rescue_block(corrector, node, parenthesized)
           operation = node.body
 
           node_indentation, node_offset = indentation_and_offset(node, parenthesized)
 
           corrector.wrap(operation, '[', ']') if operation.array_type? && !operation.bracketed?
-          corrector.remove(range_between(operation.source_range.end_pos, node.source_range.end_pos))
           corrector.insert_before(operation, "begin\n#{node_indentation}")
-          corrector.insert_after(heredoc_end(operation) || operation, <<~RESCUE_CLAUSE.chop)
+          replace_modifier(corrector, node, <<~RESCUE_CLAUSE.chop)
 
             #{node_offset}rescue
             #{node_indentation}#{node.resbody_branches.first.body.source}
@@ -97,6 +95,20 @@ module RuboCop
             node_offset = node_offset[0...-1]
           end
           [node_indentation, node_offset]
+        end
+
+        def replace_modifier(corrector, node, rescue_clause)
+          operation = node.body
+          modifier = range_between(operation.source_range.end_pos, node.source_range.end_pos)
+
+          if (heredoc = heredoc_end(operation))
+            corrector.remove(modifier)
+            corrector.insert_after(heredoc, rescue_clause)
+          else
+            # Replacing, rather than inserting after the body, keeps a `)` that another cop
+            # adds at the end of the body inside the `begin` block.
+            corrector.replace(modifier, rescue_clause)
+          end
         end
 
         def heredoc_end(node)
