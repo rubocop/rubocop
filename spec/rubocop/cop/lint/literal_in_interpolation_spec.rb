@@ -695,6 +695,22 @@ RSpec.describe RuboCop::Cop::Lint::LiteralInInterpolation, :config do
     RUBY
   end
 
+  it 'does not register an offense for an array literal with a heredoc' do
+    expect_no_offenses(<<~'RUBY')
+      "#{[<<~TEXT, 1]}"
+        text
+      TEXT
+    RUBY
+  end
+
+  it 'does not register an offense for a hash literal with a heredoc' do
+    expect_no_offenses(<<~'RUBY')
+      "#{{ foo: <<~TEXT }}"
+        text
+      TEXT
+    RUBY
+  end
+
   context 'in string-like contexts' do
     let(:literal) { '42' }
     let(:expected) { '42' }
