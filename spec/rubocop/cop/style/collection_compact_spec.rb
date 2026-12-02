@@ -260,6 +260,14 @@ RSpec.describe RuboCop::Cop::Style::CollectionCompact, :config, :ruby24 do
         select! { |k, v| !v.nil? }
       RUBY
     end
+
+    it 'does not register an offense when using `grep_v` to reject nils' do
+      expect_no_offenses(<<~RUBY)
+        grep_v(nil)
+        grep_v(NilClass)
+        grep_v(::NilClass)
+      RUBY
+    end
   end
 
   context 'Ruby >= 3.1', :ruby31 do
