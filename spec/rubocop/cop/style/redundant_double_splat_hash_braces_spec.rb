@@ -79,6 +79,73 @@ RSpec.describe RuboCop::Cop::Style::RedundantDoubleSplatHashBraces, :config do
     RUBY
   end
 
+  it 'does not autocorrect when a merged hash contains a heredoc body' do
+    expect_offense(<<~RUBY)
+      notify(**{base: true}.merge({
+             ^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+        message: <<~TEXT
+          hello
+        TEXT
+      }))
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it "does not autocorrect when removing a brace would remove another argument's heredoc body" do
+    expect_offense(<<~RUBY)
+      notify(<<~TEXT, **{
+                      ^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+        hello
+      TEXT
+        base: true
+      })
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect when a merged hash contains an inline comment' do
+    expect_offense(<<~RUBY)
+      notify(**{base: true}&.merge!({
+             ^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+        status: :ok, # Keep the delivery status.
+        priority: :high
+      }))
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'autocorrects when the heredoc body follows the merge call' do
+    expect_offense(<<~RUBY)
+      notify(**{base: true}.merge({message: <<~TEXT}))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+        hello
+      TEXT
+    RUBY
+
+    expect_correction(<<~RUBY)
+      notify(base: true, message: <<~TEXT)
+        hello
+      TEXT
+    RUBY
+  end
+
+  it 'autocorrects a multiline merged hash without removing a trailing comment' do
+    expect_offense(<<~'RUBY')
+      notify(**{base: true}.merge({
+             ^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+        status: "Order #{id}",
+        priority: :high
+      })) # Keep the delivery status.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      notify(base: true, status: "Order #{id}", priority: :high) # Keep the delivery status.
+    RUBY
+  end
+
   it 'registers an offense when using double splat hash braces with `merge` safe navigation method call' do
     expect_offense(<<~RUBY)
       do_something(**{foo: bar, baz: qux}&.merge(options))
