@@ -351,4 +351,118 @@ RSpec.describe RuboCop::Formatter::DisabledConfigFormatter, :isolated_environmen
       expect(output.string).to eq(expected_rubocop_todo)
     end
   end
+
+  context 'when cops detected configuration while inspecting' do
+    let(:filenames) { %w[test_a.rb test_b.rb test_c.rb] }
+    let(:default_config) { RuboCop::ConfigLoader.default_configuration }
+    let(:files_list) { ["    - 'test_a.rb'", "    - 'test_b.rb'", "    - 'test_c.rb'"] }
+    let(:todo) do
+      formatter.started(filenames)
+      filenames.each do |filename|
+        formatter.file_started(filename, options)
+        formatter.file_finished(filename, offenses)
+      end
+      formatter.finished(filenames)
+      output.string
+    end
+
+    before do
+      allow(default_config).to receive(:[]).with('Test/Cop1').and_return(
+        { 'Enabled' => true, 'AllowFoo' => true, 'EnforcedStyle' => 'foo',
+          'SupportedStyles' => %w[foo bar], 'Max' => 10 }
+      )
+      allow(default_config).to receive(:[]).with('Test/Cop2').and_return(
+        { 'Enabled' => true, 'MinSize' => 2 }
+      )
+      allow(pwd_config).to receive(:for_cop).with('Test/Cop1').and_return({ 'Max' => 10 })
+
+      described_class.config_to_allow_offenses = {
+        'Test/Cop1' => { 'EnforcedStyle' => 'bar' },
+        'Test/Cop2' => { 'EnforcedStyle' => 'percent', 'MinSize' => 3 }
+      }
+      described_class.detected_styles = { 'Test/Cop1' => ['bar'] }
+    end
+
+    after do
+      described_class.config_to_allow_offenses = {}
+      described_class.detected_styles = {}
+    end
+
+    it 'writes the detected configuration' do
+      expect(todo).to eq(
+        [heading,
+         '# Offense count: 3',
+         '# Configuration parameters: AllowFoo, Max.',
+         '# SupportedStyles: foo, bar',
+         'Test/Cop1:',
+         '  EnforcedStyle: bar',
+         '',
+         '# Offense count: 3',
+         'Test/Cop2:',
+         '  EnforcedStyle: percent',
+         '  MinSize: 3',
+         ''].join("\n")
+      )
+    end
+
+    context 'when auto_gen_only_exclude option is passed' do
+      let(:formatter) { described_class.new(output, auto_gen_only_exclude: true) }
+
+      let(:expected_heading_command) { 'rubocop --auto-gen-config --auto-gen-only-exclude' }
+
+      it 'ignores the detected configuration and excludes the offending files' do
+        expect(todo).to eq(
+          [heading,
+           '# Offense count: 3',
+           '# Configuration parameters: AllowFoo, EnforcedStyle, Max.',
+           '# SupportedStyles: foo, bar',
+           'Test/Cop1:',
+           '  Exclude:',
+           *files_list,
+           '',
+           '# Offense count: 3',
+           '# Configuration parameters: MinSize.',
+           'Test/Cop2:',
+           '  Exclude:',
+           *files_list,
+           ''].join("\n")
+        )
+      end
+    end
+
+    context 'when auto_gen_only_exclude option is passed and the exclude limit is exceeded' do
+      include_context 'with exclude limit tracking'
+
+      let(:formatter) do
+        described_class.new(output, auto_gen_only_exclude: true, exclude_limit: 2)
+      end
+
+      let(:expected_heading_command) do
+        'rubocop --auto-gen-config --auto-gen-only-exclude --exclude-limit 2'
+      end
+
+      before do
+        cop_dir = RuboCop::ExcludeLimit.cop_dir_for('Test/Cop1')
+        cop_dir.mkpath
+        cop_dir.join('Max').write("12\n15\n")
+      end
+
+      it 'sets `Max` from the exclude limit files and disables cops without one' do
+        expect(todo).to eq(
+          [heading,
+           '# Offense count: 3',
+           '# Configuration parameters: AllowFoo, EnforcedStyle.',
+           '# SupportedStyles: foo, bar',
+           'Test/Cop1:',
+           '  Max: 15',
+           '',
+           '# Offense count: 3',
+           '# Configuration parameters: MinSize.',
+           'Test/Cop2:',
+           '  Enabled: false',
+           ''].join("\n")
+        )
+      end
+    end
+  end
 end

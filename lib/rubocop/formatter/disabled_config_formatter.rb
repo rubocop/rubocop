@@ -135,7 +135,7 @@ module RuboCop
 
       def output_cop(cop_name, offense_count)
         output.puts
-        cfg = self.class.config_to_allow_offenses[cop_name] || {}
+        cfg = detected_config(cop_name)
         set_max(cfg, cop_name)
 
         # To avoid malformed YAML when potentially reading the config in
@@ -145,6 +145,17 @@ module RuboCop
         output_cop_comments(output_buffer, cfg, cop_name, offense_count)
         output_cop_config(output_buffer, cfg, cop_name)
         output.puts(output_buffer.string)
+      end
+
+      # The configuration that cops detected while inspecting the files, such
+      # as `EnforcedStyle` or `MinSize`. With `--auto-gen-only-exclude` it is
+      # not used: the todo file is built from the offenses alone, so it does
+      # not depend on state kept in this process, which parallel workers
+      # cannot share.
+      def detected_config(cop_name)
+        return {} if @options[:auto_gen_only_exclude]
+
+        self.class.config_to_allow_offenses[cop_name] || {}
       end
 
       def set_max(cfg, cop_name)

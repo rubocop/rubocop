@@ -1,0 +1,1 @@
+* [#13755](https://github.com/rubocop/rubocop/issues/13755): Make `--auto-gen-config --auto-gen-only-exclude` build the todo file from offenses alone, without detected `EnforcedStyle` or `MinSize` settings, so it can run with `--parallel`. ([@corsonknowles][])
