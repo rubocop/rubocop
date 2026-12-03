@@ -20,6 +20,68 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
     RUBY
   end
 
+  it 'accepts a final write observed by super in a callback that shadows the parameter' do
+    expect_no_offenses(<<~RUBY)
+      class Child < Parent
+        def publish(status)
+          after_commit { |status| super }
+          status = :sent
+          status
+        end
+      end
+    RUBY
+  end
+
+  it 'accepts a final write observed through a binding in a block' do
+    expect_no_offenses(<<~RUBY)
+      def submit(status)
+        after_commit { audit(binding.local_variable_get(:status)) }
+        status = :sent
+        status
+      end
+    RUBY
+  end
+
+  it 'accepts an assignment to a variable captured by a block' do
+    expect_no_offenses(<<~RUBY)
+      def submit
+        status = :queued
+        after_commit { audit(status) }
+        status = :sent
+        status
+      end
+    RUBY
+  end
+
+  it 'still corrects the same assignment in a method that does not capture the variable' do
+    expect_offense(<<~RUBY)
+      def audit_later(status)
+        after_commit { audit(status) }
+        status = :sent
+      end
+
+      def submit
+        statuses.each { |status| audit(status) }
+        status = :sent
+        ^^^^^^^^^^^^^^ Redundant assignment before returning detected.
+        status
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def audit_later(status)
+        after_commit { audit(status) }
+        status = :sent
+      end
+
+      def submit
+        statuses.each { |status| audit(status) }
+        :sent
+       #{trailing_whitespace}
+      end
+    RUBY
+  end
+
   context 'when inside begin-end body' do
     it 'registers an offense and autocorrects' do
       expect_offense(<<~RUBY)

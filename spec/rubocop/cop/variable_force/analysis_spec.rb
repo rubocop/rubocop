@@ -126,6 +126,21 @@ RSpec.describe RuboCop::Cop::VariableForce::Analysis do
       end
     end
 
+    context 'when a nested block takes a binding' do
+      let(:source) { <<~RUBY }
+        def foo(item)
+          [1].each { |item| later { binding } }
+        end
+      RUBY
+
+      it 'captures the visible block argument but not the hidden method argument' do
+        inner, outer = analysis.shadowings.first
+
+        expect(inner).to be_captured_by_block
+        expect(outer).not_to be_captured_by_block
+      end
+    end
+
     context 'when a method argument has the name of a variable outside the method' do
       let(:source) { <<~RUBY }
         item = 1

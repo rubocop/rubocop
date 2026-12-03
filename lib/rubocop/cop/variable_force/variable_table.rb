@@ -87,6 +87,10 @@ module RuboCop
           # So just skip.
           return unless variable
 
+          reference_resolved_variable(variable, node)
+        end
+
+        def reference_resolved_variable(variable, node)
           mark_variable_as_captured_by_block_if_so(variable)
           variable.reference!(node)
         end
