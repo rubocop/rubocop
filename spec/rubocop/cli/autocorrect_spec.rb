@@ -2060,6 +2060,24 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/RedundantInterpolation` with `Lint/LiteralAsCondition` when the interpolation becomes a void value' do
+    create_file('example.rb', <<~'RUBY')
+      "#{return if true}"
+    RUBY
+
+    expect(
+      cli.run(
+        [
+          '--autocorrect-all', '--only',
+          'Lint/LiteralAsCondition,Style/RedundantInterpolation'
+        ]
+      )
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~'RUBY')
+      "#{return}"
+    RUBY
+  end
+
   it 'corrects `Style/RedundantInterpolation` with `Style/MethodCallWithArgsParentheses`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/MethodCallWithArgsParentheses:
