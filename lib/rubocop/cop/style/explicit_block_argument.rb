@@ -61,8 +61,8 @@ module RuboCop
           ]
         end
 
-        def initialize(config = nil, options = nil)
-          super
+        def on_new_investigation
+          @heredoc_locations = nil
           @def_nodes = Set.new.compare_by_identity
         end
 
@@ -79,15 +79,8 @@ module RuboCop
             return unless def_node
             return if argument_forwarding?(def_node)
 
-            block_name = extract_block_name(def_node)
-
             add_offense(block_node) do |corrector|
-              next unless can_add_block_argument?(def_node, send_node, block_name)
-
-              corrector.remove(block_body_range(block_node, send_node))
-
-              add_block_argument(send_node, corrector, block_name)
-              add_block_argument(def_node, corrector, block_name) if @def_nodes.add?(def_node)
+              autocorrect(corrector, block_node, send_node, def_node)
             end
           end
         end
@@ -97,6 +90,32 @@ module RuboCop
         # A block parameter can't be added next to `...`.
         def argument_forwarding?(def_node)
           def_node.arguments.any?(&:forward_arg_type?)
+        end
+
+        def autocorrect(corrector, block_node, send_node, def_node)
+          range = block_body_range(block_node, send_node)
+          return if contains_comment_or_heredoc?(range)
+
+          block_name = extract_block_name(def_node)
+          return unless can_add_block_argument?(def_node, send_node, block_name)
+
+          corrector.remove(range)
+          add_block_argument(send_node, corrector, block_name)
+          add_block_argument(def_node, corrector, block_name) if @def_nodes.add?(def_node)
+        end
+
+        def contains_comment_or_heredoc?(range)
+          return false if range.single_line? && !range.source.include?('<<')
+          return true if processed_source.each_comment_in_lines(range.line...range.last_line).any?
+
+          heredoc_locations.any? do |location|
+            range.contains?(location.expression) || range.contains?(location.heredoc_end)
+          end
+        end
+
+        def heredoc_locations
+          @heredoc_locations ||= processed_source.ast.each_node(:any_str, :xstr)
+                                                 .select(&:heredoc?).map(&:loc)
         end
 
         def extract_block_name(def_node)
