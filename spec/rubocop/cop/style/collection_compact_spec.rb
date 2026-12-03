@@ -247,6 +247,14 @@ RSpec.describe RuboCop::Cop::Style::CollectionCompact, :config, :ruby24 do
   end
 
   context 'when without receiver' do
+    %w[nil NilClass ::NilClass].each do |pattern|
+      it "does not register an offense when using `grep_v(#{pattern})`" do
+        expect_no_offenses(<<~RUBY)
+          grep_v(#{pattern})
+        RUBY
+      end
+    end
+
     it 'does not register an offense when using `reject` on array to reject nils' do
       expect_no_offenses(<<~RUBY)
         reject { |e| e.nil? }
