@@ -766,6 +766,56 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
     RUBY
   end
 
+  ['puts(<<~TEXT)', 'puts(<<~`TEXT`)'].each do |call|
+    it "does not split an assignment after a heredoc opener in #{call}" do
+      expect_offense(<<~RUBY, call: call)
+        %{call}; a, b = 1, 2
+        _{call}  ^^^^^^^^^^^ Do not use parallel assignment.
+          hello
+        TEXT
+        p [a, b]
+      RUBY
+
+      expect_no_corrections
+    end
+  end
+
+  it 'splits assignments before a heredoc opener and after its terminator' do
+    expect_offense(<<~RUBY)
+      a, b = 1, 2; puts(<<~TEXT)
+      ^^^^^^^^^^^ Do not use parallel assignment.
+        hello
+      TEXT
+      c, d = 3, 4
+      ^^^^^^^^^^^ Do not use parallel assignment.
+      p [a, b, c, d]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a = 1
+      b = 2; puts(<<~TEXT)
+        hello
+      TEXT
+      c = 3
+      d = 4
+      p [a, b, c, d]
+    RUBY
+  end
+
+  it 'splits an assignment after a shovel operator and a string resembling a heredoc opener' do
+    expect_offense(<<~RUBY)
+      xs << %q{<<~TEXT}; a, b = 1, 2
+                         ^^^^^^^^^^^ Do not use parallel assignment.
+      p [a, b]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      xs << %q{<<~TEXT}; a = 1
+                         b = 2
+      p [a, b]
+    RUBY
+  end
+
   it 'allows assigning heredocs' do
     expect_no_offenses(<<~RUBY)
       a, b = <<~A, <<~B
