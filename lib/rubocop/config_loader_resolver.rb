@@ -307,8 +307,10 @@ module RuboCop
     end
 
     def base_configs(path, inherit_from, file)
+      # A relative glob is expanded where a relative path is looked up: in the
+      # directory of the inheriting file.
       inherit_froms = Array(inherit_from).compact.flat_map do |f|
-        PathUtil.glob?(f) ? Dir.glob(f) : f
+        PathUtil.glob?(f) ? Dir.glob(f, base: File.dirname(path)) : f
       end
 
       configs = inherit_froms.map do |f|

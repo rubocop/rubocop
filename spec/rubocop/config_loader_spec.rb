@@ -361,6 +361,17 @@ RSpec.describe RuboCop::ConfigLoader do
           .to eq(['*.rb'])
       end
 
+      it 'gets the parent AllCops/Exclude in a subdirectory config without an AllCops section' do
+        sub_file_path = 'lib/.rubocop.yml'
+        create_file(sub_file_path, <<~YAML)
+          Style/For:
+            Enabled: false
+        YAML
+
+        excludes = described_class.configuration_from_file(sub_file_path)['AllCops']['Exclude']
+        expect(excludes).to eq([File.expand_path('vendor/**'), /[A-Z]/])
+      end
+
       it 'ignores parent AllCops/Exclude if ignore_parent_exclusion is true' do
         sub_file_path = 'vendor/.rubocop.yml'
         create_file(sub_file_path, <<~YAML)
@@ -537,6 +548,25 @@ RSpec.describe RuboCop::ConfigLoader do
         expect(config.for_all_cops['TargetRubyVersion']).to eq(3.3)
         expect(config.for_all_cops['ParserEngine']).to eq('parser_prism')
         expect(config.target_ruby_version).to eq(3.3)
+      end
+    end
+
+    context 'when a file in a subdirectory inherits from files using a glob' do
+      let(:file_path) { 'sub/.rubocop.yml' }
+
+      before do
+        create_file(file_path, <<~YAML)
+          inherit_from: conf/*.yml
+        YAML
+
+        create_file('sub/conf/style.yml', <<~YAML)
+          Style/For:
+            Enabled: false
+        YAML
+      end
+
+      it 'expands the glob in the directory of the file' do
+        expect(configuration_from_file['Style/For']['Enabled']).to be(false)
       end
     end
 
@@ -2055,6 +2085,54 @@ RSpec.describe RuboCop::ConfigLoader do
       end
     end
 
+    context 'set a number to value to Enabled' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/ArrayAlignment:
+            Enabled: 1
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /supposed to be a boolean and 1 is not/
+        )
+      end
+    end
+
+    context 'set a string to value to SafeAutoCorrect' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/ArrayAlignment:
+            SafeAutoCorrect: 'no'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /supposed to be a boolean and no is not/
+        )
+      end
+    end
+
+    context 'set a string to value to a boolean parameter of `AllCops`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            DisabledByDefault: 'false'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          /invalid false for `DisabledByDefault` found in .+\nValid choices are: true, false/
+        )
+      end
+    end
+
     context 'does not set `always`, `contextual`, `disabled`, or boolean to `AutoCorrect`' do
       before do
         create_file(configuration_path, <<~YAML)
@@ -2069,6 +2147,39 @@ RSpec.describe RuboCop::ConfigLoader do
         end.to raise_error(
           RuboCop::ValidationError,
           /supposed to be `always`, `contextual`, `disabled`, or a boolean and unknown is not/
+        )
+      end
+    end
+
+    context 'does not set an array to `Exclude`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          Layout/EmptyComment:
+            Exclude: lib/foo.rb
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          %r{Layout/EmptyComment/Exclude in .+ is supposed to be an array of patterns and "lib/foo}
+        )
+      end
+    end
+
+    context 'does not set an array to `Include` in `AllCops`' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            Include:
+              lib: '**/*.rb'
+        YAML
+      end
+
+      it 'raises a validation error' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          %r{AllCops/Include in .+ is supposed to be an array of patterns}
         )
       end
     end

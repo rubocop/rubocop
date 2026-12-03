@@ -128,7 +128,7 @@ module RuboCop
     def add_excludes_from_higher_level(highest_config)
       return unless highest_config.for_all_cops['Exclude']
 
-      excludes = for_all_cops['Exclude'] ||= []
+      excludes = own_excludes
       highest_config.for_all_cops['Exclude'].each do |path|
         unless path.is_a?(Regexp) || absolute?(path)
           path = File.join(File.dirname(highest_config.loaded_path), path)
@@ -396,6 +396,12 @@ module RuboCop
     end
 
     private
+
+    # A file without an `AllCops` section needs one to hold the excludes.
+    def own_excludes
+      self['AllCops'] ||= for_all_cops
+      for_all_cops['Exclude'] ||= []
+    end
 
     def match_relative_or_absolute_path?(pattern, relative_file_path, absolute_file_path)
       should_use_absolute_path = absolute?(pattern.to_s) || pattern.to_s.start_with?('..') ||
