@@ -27,6 +27,15 @@ module RuboCop
       end
     end
 
+    # The stand-in directive for a cop disabled in the config depends only on
+    # the cop's name, so it is parsed once per cop rather than once per file.
+    #
+    # @api private
+    def self.config_disabled_directive(cop_name)
+      (@config_disabled_directives ||= {})[cop_name] ||=
+        DirectiveComment.new(ConfigDisabledCopDirectiveComment.new(cop_name))
+    end
+
     attr_reader :processed_source
 
     def_delegators :@processed_source, :config, :registry
@@ -158,11 +167,13 @@ module RuboCop
       end
     end
 
+    # A cop disabled in the config is disabled from before the first line of
+    # every file, which is the analysis `analyze_cop` would reach for it, so
+    # it is built directly instead.
     def inject_disabled_cops_directives(analyses)
       registry.disabled_names(config).each do |cop_name|
-        analyses[cop_name] = analyze_cop(
-          analyses[cop_name],
-          DirectiveComment.new(ConfigDisabledCopDirectiveComment.new(cop_name))
+        analyses[cop_name] = CopAnalysis.new(
+          [], CONFIG_DISABLED_LINE_RANGE_MIN, self.class.config_disabled_directive(cop_name)
         )
       end
     end

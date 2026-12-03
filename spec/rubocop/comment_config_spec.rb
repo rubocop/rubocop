@@ -192,6 +192,24 @@ RSpec.describe RuboCop::CommentConfig do
     it 'collects line ranges by disabled cops' do
       expect(range).to eq({ 'Metrics/MethodLength' => [1..5], 'Security/Eval' => [8..8] })
     end
+
+    context 'with a cop disabled in the config' do
+      let(:config) do
+        RuboCop::Config.new({ 'Style/For' => { 'Enabled' => false } }, "#{Dir.pwd}/.rubocop.yml")
+      end
+
+      it 'disables it for the whole file, opened by a stand-in directive', :aggregate_failures do
+        expect(range['Style/For']).to eq([-Float::INFINITY..Float::INFINITY])
+        expect(range['Style/For'].first.directive.comment.text).to eq('# rubocop:disable Style/For')
+      end
+
+      it 'reuses the stand-in directive in every file' do
+        other_file = described_class.new(parse_source("foo # rubocop:disable Style/Not\n"))
+
+        expect(other_file.cop_disabled_line_ranges['Style/For'].first.directive)
+          .to equal(range['Style/For'].first.directive)
+      end
+    end
   end
 
   describe 'disable-next directives' do
