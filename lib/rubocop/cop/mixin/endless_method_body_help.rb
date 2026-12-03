@@ -8,11 +8,12 @@ module RuboCop
       STATEMENT_BODY_PARENT_TYPES = %i[
         resbody when in_pattern while until for class module sclass any_block
       ].freeze
+      NON_ENDLESS_BODY_TYPES = %i[begin kwbegin rescue ensure masgn alias undef postexe].freeze
 
       private
 
       def endless_method_body?(body)
-        return false if body.type?(:begin, :kwbegin, :rescue, :ensure, :masgn)
+        return false if body.type?(*NON_ENDLESS_BODY_TYPES)
         return false if low_precedence_body?(body)
         return false if ends_with_omitted_hash_value?(body) || ends_with_anonymous_argument?(body)
         return false if body.assignment? && multiple_values?(assigned_value(body))

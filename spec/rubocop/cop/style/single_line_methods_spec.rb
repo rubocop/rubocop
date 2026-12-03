@@ -488,6 +488,14 @@ RSpec.describe RuboCop::Cop::Style::SingleLineMethods, :config do
         RUBY
       end
 
+      it 'corrects to multiline method definition when the body is an `alias`' do
+        expect_correction(<<~RUBY.strip, source: 'def foo; alias bar baz; end')
+          def foo;#{trailing_whitespace}
+            alias bar baz;#{trailing_whitespace}
+          end
+        RUBY
+      end
+
       it 'does not to an endless class method definition when using `break`', :ruby32, unsupported_on: :prism do
         expect_correction(<<~RUBY.strip, source: 'def foo(argument) break bar(argument); end')
           def foo(argument)#{trailing_whitespace}

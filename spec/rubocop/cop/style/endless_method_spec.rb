@@ -962,6 +962,30 @@ RSpec.describe RuboCop::Cop::Style::EndlessMethod, :config do
         RUBY
       end
 
+      it 'does not register an offense when the body is an `alias`' do
+        expect_no_offenses(<<~RUBY)
+          def my_method
+            alias foo bar
+          end
+        RUBY
+      end
+
+      it 'does not register an offense when the body is an `undef`' do
+        expect_no_offenses(<<~RUBY)
+          def my_method
+            undef foo
+          end
+        RUBY
+      end
+
+      it 'does not register an offense when the body is an `END` block' do
+        expect_no_offenses(<<~RUBY)
+          def my_method
+            END { foo }
+          end
+        RUBY
+      end
+
       it 'does not register an offense when the body is a `begin...end while` loop' do
         expect_no_offenses(<<~RUBY)
           def my_method
