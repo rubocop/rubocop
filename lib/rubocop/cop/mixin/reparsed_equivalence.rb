@@ -37,9 +37,7 @@ module RuboCop
     # Note that comments are invisible to the AST, so corrections that may
     # touch comment text must be guarded separately by the caller.
     module ReparsedEquivalence
-      # Above this size, verification does not reparse. What happens to such
-      # items depends on `oversized`; in practice only machine-generated files
-      # come near the limit.
+      # Above this size, the caller chooses how much verification to perform.
       MAX_VERIFICATION_FRAGMENT_SIZE = 64 * 1024
 
       private
@@ -62,12 +60,15 @@ module RuboCop
       # Verifies a group with a single reparse and bisects it when that fails,
       # so a few significant items among many cost a logarithmic number of
       # reparses rather than one each.
-      def verified_subset(scope, group)
-        return group if corrections_verify?(scope, group)
-        return [] if group.one?
+      # Each half must also be compatible with the corrections already accepted.
+      def verified_subset(scope, group, accepted = [])
+        combined = accepted + group
+        return combined if corrections_verify?(scope, combined)
+        return accepted if group.one?
 
         half = group.size / 2
-        verified_subset(scope, group.take(half)) + verified_subset(scope, group.drop(half))
+        accepted = verified_subset(scope, group.take(half), accepted)
+        verified_subset(scope, group.drop(half), accepted)
       end
 
       # Whether the exact correction for `item` produces source that still
