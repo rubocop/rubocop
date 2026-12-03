@@ -587,6 +587,26 @@ RSpec.describe RuboCop::Cop::Style::EmptyElse, :config do
     end
 
     context 'given an if-statement' do
+      it 'removes an empty else when a comment belongs to the preceding elsif' do
+        expect_offense(<<~RUBY)
+          if ready?
+            publish
+          elsif waiting?
+            retry_later # Keep the item queued.
+          else
+          ^^^^ Redundant `else`-clause.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          if ready?
+            publish
+          elsif waiting?
+            retry_later # Keep the item queued.
+          end
+        RUBY
+      end
+
       context 'with not comment and empty else-clause' do
         it 'registers an offense' do
           expect_offense(<<~RUBY)
@@ -806,6 +826,25 @@ RSpec.describe RuboCop::Cop::Style::EmptyElse, :config do
     end
 
     context 'given a case statement' do
+      it 'removes a nil else when a comment follows the case expression' do
+        expect_offense(<<~RUBY)
+          case status
+          when :ready
+            publish
+          else
+          ^^^^ Redundant `else`-clause.
+            nil
+          end; audit # Record the delivery.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          case status
+          when :ready
+            publish
+          end; audit # Record the delivery.
+        RUBY
+      end
+
       context 'with no comment and empty else-clause' do
         it 'registers an offense' do
           expect_offense(<<~RUBY)

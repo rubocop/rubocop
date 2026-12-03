@@ -209,10 +209,12 @@ module RuboCop
         end
 
         def comment_in_else?(node)
-          node = node.parent while node.if_type? && node.elsif?
           return false unless node.else?
 
-          processed_source.contains_comment?(node.loc.else.join(node.source_range.end))
+          range = else_clause_range(node)
+          processed_source.each_comment_in_lines(range.line..range.last_line).any? do |comment|
+            range.contains?(comment.source_range)
+          end
         end
 
         def autocorrect_forbidden?(type)
