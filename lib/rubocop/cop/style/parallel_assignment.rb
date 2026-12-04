@@ -29,6 +29,7 @@ module RuboCop
         extend AutoCorrector
 
         MSG = 'Do not use parallel assignment.'
+        STRING_BEGIN_TYPES = %i[tSTRING_BEG tXSTRING_BEG].freeze
 
         def on_masgn(node) # rubocop:disable Metrics/AbcSize
           return if part_of_ignored_node?(node)
@@ -51,10 +52,21 @@ module RuboCop
         private
 
         def autocorrect(corrector, node, rhs)
+          return if after_heredoc_opener?(node.source_range.begin)
+
           order = find_valid_order(node.assignments, Array(rhs).compact)
           correction = assignment_corrector(node, rhs, order)
 
           corrector.replace(correction.correction_range, correction.correction)
+        end
+
+        def after_heredoc_opener?(position)
+          prefix = position.adjust(begin_pos: -position.column)
+          return false unless prefix.source.include?('<<')
+
+          processed_source.tokens_within(prefix).any? do |token|
+            STRING_BEGIN_TYPES.include?(token.type) && token.text.start_with?('<<')
+          end
         end
 
         def allowed_masign?(lhs_elements, rhs_elements)
