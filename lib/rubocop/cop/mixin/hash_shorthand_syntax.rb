@@ -56,13 +56,13 @@ module RuboCop
         hash_key_source = node.key.source
 
         if enforced_shorthand_syntax == 'always'
-          return if node.value_omission? || require_hash_value?(hash_key_source, node)
+          return unless omit_hash_value?(hash_key_source, node)
 
           message = OMIT_HASH_VALUE_MSG
           replacement = "#{hash_key_source}:"
           self.config_to_allow_offenses = { 'Enabled' => false }
         else
-          return if !node.value_omission? || keyword_value?(node)
+          return unless include_hash_value?(node)
 
           message = EXPLICIT_HASH_VALUE_MSG
           replacement = "#{hash_key_source}: #{hash_key_source}"
@@ -103,7 +103,20 @@ module RuboCop
       def ignore_hash_shorthand_syntax?(pair_node)
         target_ruby_version <= 3.0 || enforced_shorthand_syntax == 'either' ||
           %w[consistent either_consistent].include?(enforced_shorthand_syntax) ||
-          !pair_node.parent.hash_type? || hash_rockets_enforced?(pair_node.parent)
+          !pair_node.parent.hash_type?
+      end
+
+      # `hash_rockets_enforced?` inspects every pair of the hash, so it is checked last.
+      def omit_hash_value?(hash_key_source, pair_node)
+        return false if pair_node.value_omission? || require_hash_value?(hash_key_source, pair_node)
+
+        !hash_rockets_enforced?(pair_node.parent)
+      end
+
+      def include_hash_value?(pair_node)
+        return false if !pair_node.value_omission? || keyword_value?(pair_node)
+
+        !hash_rockets_enforced?(pair_node.parent)
       end
 
       def hash_rockets_enforced?(hash_node)
@@ -124,12 +137,13 @@ module RuboCop
       end
 
       def require_hash_value?(hash_key_source, node)
-        return true if !node.key.sym_type? || require_hash_value_for_around_hash_literal?(node)
+        return true unless node.key.sym_type?
 
         hash_value = node.value
         return true unless hash_value.type?(:send, :lvar)
+        return true if hash_key_source != hash_value.source || hash_key_source.end_with?('!', '?')
 
-        hash_key_source != hash_value.source || hash_key_source.end_with?('!', '?')
+        require_hash_value_for_around_hash_literal?(node)
       end
 
       def require_hash_value_for_around_hash_literal?(node)
