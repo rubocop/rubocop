@@ -696,16 +696,22 @@ RSpec.describe RuboCop::Cop::Layout::LineLength, :config do
   end
 
   it 'checks a large collection literal with one element per line in a reasonable amount of time' do
-    # Should take under a second, but 5 seconds is plenty of margin.
-    # JRuby is given a larger margin because parsing and AST traversal are much slower there,
-    # especially before JIT warm-up.
-    Timeout.timeout(RUBY_ENGINE == 'jruby' ? 30 : 5) do
-      expect_no_offenses(<<~RUBY)
-        [
-          #{Array.new(10_000) { |n| format("['%04X', 0x%04X],", n, n) }.join("\n  ")}
-        ]
-      RUBY
+    processed_source = parse_source(<<~RUBY)
+      [
+        #{Array.new(10_000) { |n| format("['%04X', 0x%04X],", n, n) }.join("\n  ")}
+      ]
+    RUBY
+
+    # Only the inspection is timed. Parsing takes over ten times longer than inspecting and
+    # is not what this example is about, and on a slow CI runner it alone used up the limit.
+    # The inspection takes a few hundredths of a second, and took over 15 seconds when it was
+    # quadratic in the number of elements. JRuby is given a larger margin because AST traversal
+    # is much slower there, especially before JIT warm-up.
+    offenses = Timeout.timeout(RUBY_ENGINE == 'jruby' ? 30 : 5) do
+      _investigate(cop, processed_source)
     end
+
+    expect(offenses).to be_empty
   end
 
   context 'affecting by IndentationWidth from Layout\Tab' do
