@@ -46,7 +46,7 @@ module RuboCop
           # Each candidate's exact correction is verified by reparsing before
           # the offense is registered, so redundancy never depends on
           # hand-maintained knowledge of Ruby's grammar.
-          verified_by_reparse(@pending_offenses.keys).each do |node|
+          verified_by_reparse(@pending_offenses.keys, oversized: :bounded).each do |node|
             add_offense(node, message: @pending_offenses[node]) do |corrector|
               ParenthesesCorrector.correct(corrector, node)
             end

@@ -37,9 +37,7 @@ module RuboCop
     # Note that comments are invisible to the AST, so corrections that may
     # touch comment text must be guarded separately by the caller.
     module ReparsedEquivalence
-      # Above this size, verification does not reparse. What happens to such
-      # items depends on `oversized`; in practice only machine-generated files
-      # come near the limit.
+      # Above this size, the caller chooses how much verification to perform.
       MAX_VERIFICATION_FRAGMENT_SIZE = 64 * 1024
 
       private
@@ -49,25 +47,30 @@ module RuboCop
       # `:report` accepts them unverified (for cops whose offense logic stands
       # on its own and uses verification as a safety gate), `:verify` reparses
       # regardless of size (for cops where verification is the offense logic).
+      # `:bounded` verifies the batch and at most its two halves, omitting
+      # candidates that cannot be proven safe within those reparses.
       def verified_by_reparse(items, oversized: :report)
         scope_groups(items).flat_map do |scope, group|
-          if oversized == :report && verification_too_large?(scope)
-            group
-          else
-            verified_subset(scope, group)
-          end
+          large = oversized != :verify && verification_too_large?(scope)
+          next group if large && oversized == :report
+
+          verified_subset(scope, group, depth: large ? 1 : nil)
         end
       end
 
       # Verifies a group with a single reparse and bisects it when that fails,
       # so a few significant items among many cost a logarithmic number of
       # reparses rather than one each.
-      def verified_subset(scope, group)
-        return group if corrections_verify?(scope, group)
-        return [] if group.one?
+      # Each half must also be compatible with the corrections already accepted.
+      def verified_subset(scope, group, accepted = [], depth: nil)
+        combined = accepted + group
+        return combined if corrections_verify?(scope, combined)
+        return accepted if group.one? || depth&.zero?
 
+        depth -= 1 if depth
         half = group.size / 2
-        verified_subset(scope, group.take(half)) + verified_subset(scope, group.drop(half))
+        accepted = verified_subset(scope, group.take(half), accepted, depth: depth)
+        verified_subset(scope, group.drop(half), accepted, depth: depth)
       end
 
       # Whether the exact correction for `item` produces source that still
