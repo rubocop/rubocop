@@ -87,7 +87,7 @@ module RuboCop
         PATTERN
 
         def on_block(node)
-          check_block_alignment(start_for_block_node(node), node)
+          check_block_alignment(node)
         end
 
         alias on_numblock on_block
@@ -118,11 +118,15 @@ module RuboCop
           parent&.loc && parent.first_line != node.first_line && !parent.masgn_type?
         end
 
-        def check_block_alignment(start_node, block_node)
+        def check_block_alignment(block_node)
           end_loc = block_node.loc.end
           return unless begins_its_line?(end_loc)
 
-          start_node = start_for_line_node(block_node) if style == :start_of_line
+          start_node = if style == :start_of_line
+                         start_for_line_node(block_node)
+                       else
+                         start_for_block_node(block_node)
+                       end
           start_loc = start_node.source_range
           return unless start_loc.column != end_loc.column || style == :start_of_block
 
@@ -326,8 +330,10 @@ module RuboCop
         # For a bare argument list without parentheses the indentation is the author's
         # deliberate alignment, so the anchor must not move to the method dispatch line.
         def inside_parentheses?(node, pos)
-          preceding_tokens = processed_source.tokens.select do |token|
-            token.begin_pos >= node.source_range.begin_pos && token.begin_pos < pos
+          return false if pos <= node.source_range.begin_pos
+
+          preceding_tokens = processed_source.tokens_within(node).take_while do |token|
+            token.begin_pos < pos
           end
           opens = preceding_tokens.count { |token| token.left_parens? || token.left_bracket? }
           closes = preceding_tokens.count { |token| token.right_parens? || token.right_bracket? }
