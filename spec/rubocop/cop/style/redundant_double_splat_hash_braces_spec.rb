@@ -137,6 +137,28 @@ RSpec.describe RuboCop::Cop::Style::RedundantDoubleSplatHashBraces, :config do
     RUBY
   end
 
+  it 'preserves a merge inside a keyword argument' do
+    expect_offense(<<~RUBY)
+      notify(**{base: true}.merge(options: defaults.merge(priority: :high)))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      notify(base: true, options: defaults.merge(priority: :high))
+    RUBY
+  end
+
+  it 'preserves a merge inside the double-splatted hash' do
+    expect_offense(<<~RUBY)
+      notify(**{options: defaults.merge(overrides)})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Remove the redundant double splat and braces, use keyword arguments directly.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      notify(options: defaults.merge(overrides))
+    RUBY
+  end
+
   it 'registers an offense when using double splat hash braces inside block' do
     expect_offense(<<~RUBY)
       block do
