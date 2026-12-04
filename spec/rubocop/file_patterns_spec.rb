@@ -36,6 +36,15 @@ RSpec.describe RuboCop::FilePatterns do
       file_patterns.match?('lib/a.rb')
       file_patterns.match?('lib/b.rb')
     end
+
+    it 'remembers recent paths, not every path of the run' do
+      paths = Array.new(100) { |index| "other/file_#{index}.rb" }
+      paths.each { |path| file_patterns.match?(path) }
+
+      expect(RuboCop::PathUtil).to receive(:match_path?).once.and_call_original
+      file_patterns.match?(paths.last)
+      file_patterns.match?(paths.first)
+    end
   end
 
   describe '.from' do

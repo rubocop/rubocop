@@ -12,6 +12,11 @@ module RuboCop
   # the costly patterns check, if needed.
   # @api private
   class FilePatterns
+    # A path is looked up only while its file is inspected: in its relative and absolute forms,
+    # by every cop sharing these patterns. Remembering a handful of paths keeps those hits without
+    # holding a result for every file of the run.
+    MATCH_CACHE_SIZE = 8
+
     @cache = {}.compare_by_identity
 
     def self.from(patterns)
@@ -32,6 +37,7 @@ module RuboCop
       cached = @match_cache[path]
       return cached unless cached.nil?
 
+      @match_cache.clear if @match_cache.size >= MATCH_CACHE_SIZE
       @match_cache[path] =
         @strings.include?(path) || @patterns.any? { |pattern| PathUtil.match_path?(pattern, path) }
     end

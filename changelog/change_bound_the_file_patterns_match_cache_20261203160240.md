@@ -1,0 +1,1 @@
+* [#16584](https://github.com/rubocop/rubocop/pull/16584): Bound the `FilePatterns#match?` cache to recent paths so it no longer keeps a result for every file of a run, which lowers memory use and GC time on large projects. ([@corsonknowles][])
