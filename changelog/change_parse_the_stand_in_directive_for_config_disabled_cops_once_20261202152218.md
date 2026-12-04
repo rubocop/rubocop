@@ -1,0 +1,1 @@
+* [#16583](https://github.com/rubocop/rubocop/pull/16583): Make inspecting a file that has directive comments faster by building the stand-in directive for each config-disabled cop once per run rather than once per file. ([@corsonknowles][])
