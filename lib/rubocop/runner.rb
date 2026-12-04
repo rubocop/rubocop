@@ -247,11 +247,14 @@ module RuboCop
       true
     end
 
-    # `--auto-gen-config` needs the offenses of every file in one place, and
-    # `--diff` collects the diffs in this process, where a worker's copy of
-    # them would be lost.
+    # `--auto-gen-config` writes what cops detect while inspecting (such as
+    # `EnforcedStyle`) and `--diff` collects the diffs, both in this process,
+    # where a worker's copy of them would be lost. With
+    # `--auto-gen-only-exclude` the todo file is built from the offenses
+    # alone, which travel back from the workers.
     def parallel_supported_by_options?
-      @options[:parallel] && !@options[:auto_gen_config] && !@options[:diff]
+      @options[:parallel] && !@options[:diff] &&
+        (!@options[:auto_gen_config] || @options[:auto_gen_only_exclude])
     end
 
     def project_index_disables_parallel?
