@@ -265,6 +265,65 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
     RUBY
   end
 
+  it 'does not autocorrect when a comment separates the assigned values' do
+    expect_offense(<<~RUBY)
+      a, b = 1, # width
+      ^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
+             2
+      p [a, b]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect when a comment follows the last value inside an array' do
+    expect_offense(<<~RUBY)
+      a, b = [1, 2 # height
+      ^^^^^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
+      ]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect when a comment separates the assignment targets' do
+    expect_offense(<<~RUBY)
+      a, # width
+      ^^^^^^^^^^ Do not use parallel assignment.
+        b = 1, 2
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'preserves a comment inside an assignment target' do
+    expect_offense(<<~RUBY)
+      grid[0, # row
+      ^^^^^^^^^^^^^ Do not use parallel assignment.
+           1], b = 2, 3
+    RUBY
+
+    expect_correction(<<~RUBY)
+      grid[0, # row
+           1] = 2
+      b = 3
+    RUBY
+  end
+
+  it 'preserves a comment inside an assigned value and a trailing comment' do
+    expect_offense(<<~RUBY)
+      a, b = [1, # width
+      ^^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
+              2], 3 # depth
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a = [1, # width
+              2]
+      b = 3 # depth
+    RUBY
+  end
+
   it 'corrects when the right variable is an array' do
     expect_offense(<<~RUBY)
       a, b, c = ["1", "2", :c]
