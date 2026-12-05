@@ -36,12 +36,51 @@ RSpec.describe RuboCop::FilePatterns do
       file_patterns.match?('lib/a.rb')
       file_patterns.match?('lib/b.rb')
     end
+
+    it 'remembers recent paths, not every path of the run' do
+      paths = Array.new(100) { |index| "other/file_#{index}.rb" }
+      paths.each { |path| file_patterns.match?(path) }
+
+      expect(RuboCop::PathUtil).to receive(:match_path?).once.and_call_original
+      file_patterns.match?(paths.last)
+      file_patterns.match?(paths.first)
+    end
+
+    context 'when every string pattern is absolute' do
+      let(:patterns) { ['/project/lib/**/*.rb', '/project/README.md', /_spec\.rb\z/] }
+
+      it 'matches absolute paths' do
+        expect(file_patterns).to be_match('/project/lib/foo.rb')
+        expect(file_patterns).to be_match('/project/README.md')
+      end
+
+      it 'matches regexps against relative paths' do
+        expect(file_patterns).to be_match('spec/foo_spec.rb')
+      end
+
+      it 'does not try the string patterns on a relative path' do
+        expect(RuboCop::PathUtil).to receive(:match_path?).once.and_call_original
+        expect(file_patterns).not_to be_match('lib/foo.rb')
+      end
+    end
   end
 
   describe '.from' do
     it 'returns the same instance for the same patterns array (by identity)' do
       patterns = ['lib/**/*.rb']
       expect(described_class.from(patterns)).to equal(described_class.from(patterns))
+    end
+
+    it 'returns the same instance for patterns arrays with the same content' do
+      expect(described_class.from(['lib/**/*.rb'])).to equal(described_class.from(['lib/**/*.rb']))
+    end
+
+    it 'is not affected when a patterns array is changed after it was looked up' do
+      patterns = ['changed/**/*.rb']
+      changed = described_class.from(patterns)
+      patterns << 'spec/**/*.rb'
+
+      expect(described_class.from(['changed/**/*.rb'])).to equal(changed)
     end
 
     it 'returns different instances for different patterns arrays' do
