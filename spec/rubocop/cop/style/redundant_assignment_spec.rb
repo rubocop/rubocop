@@ -20,6 +20,57 @@ RSpec.describe RuboCop::Cop::Style::RedundantAssignment, :config do
     RUBY
   end
 
+  it 'adds brackets when autocorrecting multiple values' do
+    expect_offense(<<~RUBY)
+      def func
+        x = first, second
+        ^^^^^^^^^^^^^^^^^ Redundant assignment before returning detected.
+        x
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def func
+        [first, second]
+       #{trailing_whitespace}
+      end
+    RUBY
+  end
+
+  it 'adds brackets when autocorrecting a splat' do
+    expect_offense(<<~RUBY)
+      def func
+        x = *items
+        ^^^^^^^^^^ Redundant assignment before returning detected.
+        x
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def func
+        [*items]
+       #{trailing_whitespace}
+      end
+    RUBY
+  end
+
+  it 'does not add more brackets to an array that already has them' do
+    expect_offense(<<~RUBY)
+      def func
+        x = %w[a b]
+        ^^^^^^^^^^^ Redundant assignment before returning detected.
+        x
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def func
+        %w[a b]
+       #{trailing_whitespace}
+      end
+    RUBY
+  end
+
   context 'when inside begin-end body' do
     it 'registers an offense and autocorrects' do
       expect_offense(<<~RUBY)
