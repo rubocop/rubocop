@@ -1727,6 +1727,26 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/IfUnlessModifierOfIfUnless` with `Style/NestedTernaryOperator`' do
+    create_file('example.rb', <<~RUBY)
+      a ? (b ? 1 : 2) : 3 if c
+    RUBY
+
+    expect(cli.run([
+                     '--autocorrect',
+                     '--only', 'Style/IfUnlessModifierOfIfUnless,Style/NestedTernaryOperator'
+                   ])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      if c
+      if a
+      b ? 1 : 2
+      else
+      3
+      end
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: require_always` of `Style/EndlessMethod` with ' \
      '`Style/MethodDefParentheses`' do
     create_file('.rubocop.yml', <<~YAML)
