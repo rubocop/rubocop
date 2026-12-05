@@ -1,0 +1,1 @@
+* [#16591](https://github.com/rubocop/rubocop/pull/16591): Fix an incorrect autocorrect for `Style/IfUnlessModifierOfIfUnless` with `Style/NestedTernaryOperator` that changed what the code does. ([@InnoxCodes][])
