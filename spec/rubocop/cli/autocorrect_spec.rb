@@ -1727,6 +1727,44 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Lint/AmbiguousOperator` with `Style/RescueModifier`' do
+    create_file('example.rb', <<~RUBY)
+      do_something *args rescue nil
+    RUBY
+
+    expect(cli.run(['-a', '--only', 'Lint/AmbiguousOperator,Style/RescueModifier'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      begin
+        do_something(*args)
+      rescue
+        nil
+      end
+    RUBY
+  end
+
+  it 'corrects `Naming/BlockForwarding` with `Style/RescueModifier`' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.4
+    YAML
+    create_file('example.rb', <<~RUBY)
+      def foo(&block)
+        do_something &block rescue nil
+      end
+    RUBY
+
+    expect(cli.run(['-a', '--only', 'Naming/BlockForwarding,Style/RescueModifier'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      def foo(&)
+        begin
+          do_something(&)
+        rescue
+          nil
+        end
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: require_always` of `Style/EndlessMethod` with ' \
      '`Style/MethodDefParentheses`' do
     create_file('.rubocop.yml', <<~YAML)
