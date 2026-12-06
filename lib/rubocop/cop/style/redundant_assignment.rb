@@ -103,8 +103,7 @@ module RuboCop
             add_offense(assignment) do |corrector|
               next if comments_between_assignment_and_reference?(assignment)
 
-              expression = assignment.children[1]
-              corrector.replace(assignment, expression.source)
+              corrector.replace(assignment, replacement(assignment.children[1]))
               corrector.remove(assignment.right_sibling)
             end
           else
@@ -117,6 +116,13 @@ module RuboCop
           line_span = assignment.source_range.line..assignment.right_sibling.source_range.line
 
           processed_source.each_comment_in_lines(line_span).any?
+        end
+
+        def replacement(expression)
+          # `x = a, b` and `x = *a` leave the brackets out, but a statement of its own needs them.
+          return "[#{expression.source}]" if expression.array_type? && !expression.bracketed?
+
+          expression.source
         end
       end
     end
