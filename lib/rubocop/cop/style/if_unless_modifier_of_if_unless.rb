@@ -29,7 +29,11 @@ module RuboCop
         MSG = 'Avoid modifier `%<keyword>s` after another conditional.'
 
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses, Style::SoleNestedConditional]
+          [
+            Style::MethodCallWithArgsParentheses,
+            Style::NestedTernaryOperator,
+            Style::SoleNestedConditional
+          ]
         end
 
         # rubocop:disable-next Metrics/AbcSize
