@@ -214,6 +214,97 @@ RSpec.describe RuboCop::Cop::Style::RedundantSort, :config do
     RUBY
   end
 
+  it 'registers an offense when first is called on sort on the right-hand side of `||`' do
+    expect_offense(<<~RUBY)
+      a || [1, 2, 3].sort.first
+                     ^^^^^^^^^^ Use `min` instead of `sort...first`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a || [1, 2, 3].min
+    RUBY
+  end
+
+  it 'registers an offense when last is called on sort on the right-hand side of `&&`' do
+    expect_offense(<<~RUBY)
+      a && [1, 2, 3].sort.last
+                     ^^^^^^^^^ Use `max` instead of `sort...last`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a && [1, 2, 3].max
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort on the right-hand side of `or`' do
+    expect_offense(<<~RUBY)
+      a or [1, 2, 3].sort.first
+                     ^^^^^^^^^^ Use `min` instead of `sort...first`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a or [1, 2, 3].min
+    RUBY
+  end
+
+  it 'registers an offense when last is called on sort on the right-hand side of `and`' do
+    expect_offense(<<~RUBY)
+      a and [1, 2, 3].sort.last
+                      ^^^^^^^^^ Use `max` instead of `sort...last`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a and [1, 2, 3].max
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort with safe navigation on the right-hand side of `||`' do
+    expect_offense(<<~RUBY)
+      a || [1, 2, 3]&.sort&.first
+                      ^^^^^^^^^^^ Use `min` instead of `sort...first`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a || [1, 2, 3]&.min
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort on a single line on the left-hand side of `||`' do
+    expect_offense(<<~RUBY)
+      [1, 2, 3].sort.first || a
+                ^^^^^^^^^^ Use `min` instead of `sort...first`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [1, 2, 3].min || a
+    RUBY
+  end
+
+  it 'registers an offense when last is called on sort on a single line on the left-hand side of `&&`' do
+    expect_offense(<<~RUBY)
+      [1, 2, 3].sort.last && a
+                ^^^^^^^^^ Use `max` instead of `sort...last`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [1, 2, 3].max && a
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort with line breaks on the right-hand side of `||`' do
+    expect_offense(<<~RUBY)
+      a || [1, 2, 3]
+        .sort
+         ^^^^ Use `min` instead of `sort...first`.
+        .first
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a || [1, 2, 3]
+        .min
+    RUBY
+  end
+
   it 'registers an offense when first is called on sort with a line break and a modifier `if`' do
     expect_offense(<<~RUBY)
       x = obj.sort { |a, b| a <=> b }
@@ -265,6 +356,26 @@ RSpec.describe RuboCop::Cop::Style::RedundantSort, :config do
     expect_correction(<<~RUBY)
       obj.min || # comment
           []
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort with a comment before the line break on the right-hand side of `||`' do
+    expect_offense(<<~RUBY)
+      a || obj.sort # comment
+               ^^^^^^^^^^^^^^ Use `min` instead of `sort...first`.
+        .first
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a || obj.min # comment
+      #{'  '}
+    RUBY
+  end
+
+  it 'does not register an offense when first is called on sort with a comment before the line break between two `||` operators' do
+    expect_no_offenses(<<~RUBY)
+      a || obj.sort # comment
+        .first || b
     RUBY
   end
 
