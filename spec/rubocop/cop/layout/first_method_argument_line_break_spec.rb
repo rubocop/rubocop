@@ -77,6 +77,14 @@ RSpec.describe RuboCop::Cop::Layout::FirstMethodArgumentLineBreak, :config do
     expect_no_offenses('foo(bar, baz, bing)')
   end
 
+  it 'ignores a single-line call whose heredoc argument spans multiple lines' do
+    expect_no_offenses(<<~RUBY)
+      foo(<<~TEXT, bar)
+        text
+      TEXT
+    RUBY
+  end
+
   it 'ignores kwargs listed on a single line when the arguments are used in `super`' do
     expect_no_offenses('super(foo: 1, bar: 2)')
   end
