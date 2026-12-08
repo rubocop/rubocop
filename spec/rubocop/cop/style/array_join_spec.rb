@@ -34,6 +34,49 @@ RSpec.describe RuboCop::Cop::Style::ArrayJoin, :config do
     RUBY
   end
 
+  it 'preserves a heredoc body between the operator and the separator' do
+    expect_offense(<<~RUBY)
+      [<<~TEXT] *
+                ^ Favor `Array#join` over `Array#*`.
+        hello
+      TEXT
+        ','
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [<<~TEXT].join(
+        hello
+      TEXT
+        ',')
+    RUBY
+  end
+
+  it 'preserves a comment between the operator and the separator' do
+    expect_offense(<<~RUBY)
+      [foo] * # keep the separator note
+            ^ Favor `Array#join` over `Array#*`.
+        ','
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [foo].join( # keep the separator note
+        ',')
+    RUBY
+  end
+
+  it 'preserves a trailing comment in an explicit call to the operator' do
+    expect_offense(<<~RUBY)
+      [foo].*(',' # keep the separator note
+            ^ Favor `Array#join` over `Array#*`.
+      )
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [foo].join(',' # keep the separator note
+      )
+    RUBY
+  end
+
   it 'does not register an offense for numbers' do
     expect_no_offenses('%w(one two three) * 4')
   end
