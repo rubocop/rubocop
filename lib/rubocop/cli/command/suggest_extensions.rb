@@ -67,7 +67,9 @@ module RuboCop
         end
 
         def current_formatter
-          @options[:format] || @config_store.for_pwd.for_all_cops['DefaultFormatter'] || 'p'
+          # Without `--format` it's the default the CLI resolved, which isn't
+          # always the configured one.
+          @options[:format] || @options[:formatters].first.first
         end
 
         def all_extensions

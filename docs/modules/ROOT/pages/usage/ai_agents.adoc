@@ -16,7 +16,9 @@ A handful of options matter more to an agent than to a person at a terminal:
 Prints one line per offense, with a relative path, the cop name and whether
 autocorrection can fix it, and nothing else but a summary line. It takes about
 a quarter of the output of `--format json` for the same offenses, and after
-`-a` it lists only what's left. See the
+`-a` it lists only what's left. An agent that RuboCop recognizes by its
+environment gets this formatter without asking, unless `--format` or the
+configuration picks another. See the
 xref:formatters.adoc#agent-formatter[agent formatter].
 
 `--format json`::
@@ -65,7 +67,7 @@ them in context. The pending cops notice goes to stderr on every run, listing
 each cop added since the configuration last decided what to do about new cops;
 setting xref:versioning.adoc#pending-cops[`NewCops`] to `enable` or `disable`
 silences it. The extension suggestions follow the default progress output,
-though never `--format json`, and go away with
+though never the agent formatter or `--format json`, and go away with
 xref:plugins.adoc#plugin-suggestions[`SuggestExtensions: false`].
 
 [source,yaml]

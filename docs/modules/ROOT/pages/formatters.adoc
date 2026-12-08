@@ -200,6 +200,11 @@ Paths are relative to the working directory and the cop name is always there. `[
 `rubocop -a` fixes and `[correctable with -A]` one that needs the unsafe corrections too. When autocorrection runs,
 the offenses it fixed are counted in the summary but not listed, so what's printed is what's left to do.
 
+RuboCop picks this formatter by itself when an agent runs it. That's the case when one of the environment variables
+agents set for the commands they run is present (`AI_AGENT`, or an agent's own, such as `CLAUDECODE`,
+`CODEX_THREAD_ID`, `CURSOR_AGENT` or `GEMINI_CLI`) and the output is not a terminal. Both `--format` and a
+`DefaultFormatter` other than `progress` take precedence, so `--format progress` brings the usual output back.
+
 == Simple Formatter
 
 The name of the formatter says it all :-)
