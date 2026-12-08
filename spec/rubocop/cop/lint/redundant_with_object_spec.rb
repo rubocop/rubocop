@@ -34,6 +34,21 @@ RSpec.describe RuboCop::Cop::Lint::RedundantWithObject, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects when using `each_with_object([]) { |v| v }` without a receiver' do
+    expect_offense(<<~RUBY)
+      each_with_object([]) { |v| v }
+      ^^^^^^^^^^^^^^^^^^^^ Use `each` instead of `each_with_object`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      each { |v| v }
+    RUBY
+  end
+
+  it 'does not register an offense when using `with_object([]) { |v| v }` without a receiver' do
+    expect_no_offenses('with_object([]) { |v| v }')
+  end
+
   it 'registers an offense and corrects when using ary.each_with_object([]) do-end block' do
     expect_offense(<<~RUBY)
       ary.each_with_object([]) do |v|
@@ -118,6 +133,10 @@ RSpec.describe RuboCop::Cop::Lint::RedundantWithObject, :config do
         ary.each { _1 }
       RUBY
     end
+
+    it 'does not register an offense when using `with_object([]) { _1 }` without a receiver' do
+      expect_no_offenses('with_object([]) { _1 }')
+    end
   end
 
   context 'Ruby 3.4', :ruby34 do
@@ -152,6 +171,10 @@ RSpec.describe RuboCop::Cop::Lint::RedundantWithObject, :config do
       expect_correction(<<~RUBY)
         ary.each { it }
       RUBY
+    end
+
+    it 'does not register an offense when using `with_object([]) { it }` without a receiver' do
+      expect_no_offenses('with_object([]) { it }')
     end
   end
 end
