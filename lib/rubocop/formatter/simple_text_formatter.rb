@@ -53,20 +53,22 @@ module RuboCop
       end
 
       def report_summary(file_count, offense_count, correction_count, correctable_count)
-        report = Report.new(file_count,
-                            offense_count,
-                            correction_count,
-                            correctable_count,
-                            rainbow,
-                            # :safe_autocorrect is a derived option based on several command-line
-                            # arguments - see RuboCop::Options#add_autocorrection_options
-                            safe_autocorrect: @options[:safe_autocorrect])
-
         output.puts
-        output.puts report.summary
+        output.puts summary(file_count, offense_count, correction_count, correctable_count)
       end
 
       private
+
+      def summary(file_count, offense_count, correction_count, correctable_count)
+        Report.new(file_count,
+                   offense_count,
+                   correction_count,
+                   correctable_count,
+                   rainbow,
+                   # :safe_autocorrect is a derived option based on several command-line
+                   # arguments - see RuboCop::Options#add_autocorrection_options
+                   safe_autocorrect: @options[:safe_autocorrect]).summary
+      end
 
       def count_stats(offenses)
         @total_offense_count += offenses.count

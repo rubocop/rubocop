@@ -25,6 +25,7 @@ or the default `progress` format if no `-f/--format` is specified before the `-o
 | Fuubar | `fuubar` | Progress bar with real-time offense reporting
 | Pacman | `pacman` | Fun progress indicator
 | Emacs | `emacs` | Emacs-compatible output (machine-parsable)
+| Agent | `agent` | AI coding agents
 | JSON | `json` | Machine consumption / custom tooling (machine-parsable)
 | JUnit | `junit` | CI systems like Jenkins (machine-parsable)
 | TAP | `tap` | Test Anything Protocol consumers (machine-parsable)
@@ -179,6 +180,25 @@ $ rubocop --format emacs test.rb
 /Users/bozhidar/projects/test.rb:2:3: C: Style/IfUnlessModifier: Favor modifier if/unless usage when you have a single-line body. Another good alternative is the usage of control flow &&/||.
 /Users/bozhidar/projects/test.rb:4:5: W: Layout/DefEndAlignment: end at 4, 4 is not aligned with if at 2, 2
 ----
+
+== Agent Formatter
+
+The `agent` formatter is meant for xref:usage/ai_agents.adoc[AI coding agents], which pay for everything RuboCop
+prints with their context. It prints one line per offense and a summary, with no progress, source excerpts or colors:
+
+[source,sh]
+----
+$ rubocop --format agent
+lib/test.rb:1:5: convention: Naming/MethodName: Use snake_case for method names.
+lib/test.rb:2:3: convention: Style/IfUnlessModifier: Favor modifier `if` usage when having a single-line body. Another good alternative is the usage of control flow `&&`/`||`. [correctable]
+lib/test.rb:3:5: convention: Style/For: Prefer `each` over `for`. [correctable with -A]
+lib/test.rb:4:5: warning: Layout/DefEndAlignment: `end` at 4, 4 is not aligned with `if` at 2, 2 [correctable]
+1 file inspected, 4 offenses detected, 3 offenses autocorrectable
+----
+
+Paths are relative to the working directory and the cop name is always there. `[correctable]` marks an offense that
+`rubocop -a` fixes and `[correctable with -A]` one that needs the unsafe corrections too. When autocorrection runs,
+the offenses it fixed are counted in the summary but not listed, so what's printed is what's left to do.
 
 == Simple Formatter
 

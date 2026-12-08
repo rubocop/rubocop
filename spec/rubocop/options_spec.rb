@@ -143,6 +143,7 @@ RSpec.describe RuboCop::Options, :isolated_environment do
               -f, --format FORMATTER           Choose an output formatter. This option
                                                can be specified multiple times to enable
                                                multiple formatters at the same time.
+                                                 [ag]ent
                                                  [a]utogenconf
                                                  [c]lang
                                                  [e]macs
