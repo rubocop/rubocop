@@ -34,7 +34,41 @@ module RuboCop
       ["--- a/#{@path}\n", "+++ b/#{@path}\n", *hunks].join
     end
 
+    # Follows lines of the old source into the new one. A line that was
+    # replaced leads to the line that took its place, or to all the lines that
+    # took the place of its group when the two sides differ in length.
+    #
+    # @param lines [Set<Integer>] lines of the old source, counted from 1
+    # @return [Set<Integer>] the lines of the new source they ended up as
+    def follow(lines)
+      position = [0, 0]
+
+      edit_script.chunk { |kind, _| kind == :equal }.each_with_object(Set.new) do |chunk, followed|
+        equal, edits = chunk
+        sizes = chunk_sizes(edits)
+        followed.merge(replacements(lines, position, sizes, paired: equal || sizes.uniq.one?))
+        position = position.zip(sizes).map(&:sum)
+      end
+    end
+
     private
+
+    # How many lines a chunk of the edit script takes on either side.
+    def chunk_sizes(edits)
+      [edits.count { |kind, _| kind != :insert }, edits.count { |kind, _| kind != :delete }]
+    end
+
+    # The lines of a chunk of the new source that marked lines of the old one
+    # led to. Both sides of a chunk start right after the given position.
+    def replacements(lines, position, sizes, paired:)
+      old_start, new_start = position
+      deleted, inserted = sizes
+      marked = (1..deleted).select { |offset| lines.include?(old_start + offset) }
+      return [] if marked.empty?
+      return ((new_start + 1)..(new_start + inserted)).to_a unless paired
+
+      marked.map { |offset| new_start + offset }
+    end
 
     def edit_script
       prefix = common_prefix_length
