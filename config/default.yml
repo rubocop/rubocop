@@ -1709,6 +1709,10 @@ Lint/AmbiguousOperatorPrecedence:
                  ambiguous precedence.
   Enabled: pending
   VersionAdded: '1.21'
+  VersionChanged: '<<next>>'
+  # Allow expressions that mix only arithmetic operators
+  # (`+`, `-`, `*`, `/`, `%` and `**`), e.g. `2 * n + 1`.
+  AllowArithmeticPrecedence: false
 
 Lint/AmbiguousRange:
   Description: Checks for ranges with ambiguous boundaries.
