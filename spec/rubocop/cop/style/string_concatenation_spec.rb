@@ -409,6 +409,37 @@ RSpec.describe RuboCop::Cop::Style::StringConcatenation, :config do
   context 'Mode = conservative' do
     let(:cop_config) { { 'Mode' => 'conservative' } }
 
+    it 'does not correct an operand that evaluates multiple statements' do
+      expect_offense(<<~RUBY)
+        'A' + ('B'; 'C')
+        ^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+        'A' + ((audit; 'C')) + 'D'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not correct an interpolation that evaluates multiple statements' do
+      expect_offense(<<~'RUBY')
+        'A' + "B#{audit; value}"
+        ^^^^^^^^^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'still corrects a parenthesized string and an interpolated method call' do
+      expect_offense(<<~'RUBY')
+        'A' + ('B') + "C#{fetch((audit; value))}"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "ABC#{fetch((audit; value))}"
+      RUBY
+    end
+
     context 'when first operand is not string literal' do
       it 'does not register offense' do
         expect_no_offenses(<<~RUBY)
