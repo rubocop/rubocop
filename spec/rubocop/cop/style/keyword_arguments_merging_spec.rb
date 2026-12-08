@@ -95,4 +95,22 @@ RSpec.describe RuboCop::Cop::Style::KeywordArgumentsMerging, :config do
       foo(**opts.merge(other, &my_proc))
     RUBY
   end
+
+  it 'does not register an offense when `merge` has no receiver' do
+    expect_no_offenses(<<~RUBY)
+      foo(x, **merge(y: 1))
+    RUBY
+  end
+
+  it 'does not register an offense when `merge` has no arguments' do
+    expect_no_offenses(<<~RUBY)
+      foo(x, **options.merge)
+    RUBY
+  end
+
+  it 'does not register an offense when `merge` has empty parentheses' do
+    expect_no_offenses(<<~RUBY)
+      foo(x, **options.merge())
+    RUBY
+  end
 end
