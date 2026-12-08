@@ -31,56 +31,32 @@ module RuboCop
           [Style::TrailingCommaInHashLiteral]
         end
 
-        # rubocop:disable-next Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
-        def on_hash(node)
-          return if node.pairs.empty? || node.pairs.any?(&:hash_rocket?)
-          return unless (parent = node.parent)
-          return unless parent.type?(:call, :kwsplat)
-          return unless mergeable?(parent)
-          return unless (kwsplat = node.each_ancestor(:kwsplat).first)
-          return if !node.braces? || allowed_double_splat_receiver?(kwsplat)
+        def on_kwsplat(node)
+          hash, merge_calls = hash_and_merge_calls(node)
+          return unless keyword_hash?(hash)
 
-          add_offense(kwsplat) do |corrector|
-            autocorrect(corrector, node, kwsplat)
+          add_offense(node) do |corrector|
+            corrector.remove(node.loc.operator)
+            corrector.remove(opening_brace(hash))
+            corrector.remove(closing_brace(hash))
+            autocorrect_merge_calls(corrector, merge_calls) unless merge_calls.empty?
           end
         end
 
         private
 
-        def allowed_double_splat_receiver?(kwsplat)
-          first_child = kwsplat.children.first
-          return true if first_child.any_block_type?
-          return false unless first_child.call_type?
-
-          root_receiver = root_receiver(first_child)
-
-          !root_receiver&.hash_type?
-        end
-
-        def autocorrect(corrector, node, kwsplat)
-          corrector.remove(kwsplat.loc.operator)
-          corrector.remove(opening_brace(node))
-          corrector.remove(closing_brace(node))
-
-          merge_methods = select_merge_method_nodes(kwsplat)
-          return if merge_methods.empty?
-
-          autocorrect_merge_methods(corrector, merge_methods, kwsplat)
-        end
-
-        def root_receiver(node)
-          receiver = node.receiver
-          if receiver&.receiver
-            root_receiver(receiver)
-          else
-            receiver
+        def hash_and_merge_calls(kwsplat)
+          receiver = kwsplat.children.first
+          calls = []
+          while receiver&.call_type? && MERGE_METHODS.include?(receiver.method_name)
+            calls << receiver
+            receiver = receiver.receiver
           end
+          [receiver, calls]
         end
 
-        def select_merge_method_nodes(kwsplat)
-          kwsplat.each_descendant(:call).select do |node|
-            mergeable?(node)
-          end
+        def keyword_hash?(node)
+          node&.hash_type? && node.braces? && !node.pairs.empty? && node.pairs.none?(&:hash_rocket?)
         end
 
         def opening_brace(node)
@@ -91,42 +67,14 @@ module RuboCop
           node.children.last.source_range.end.join(node.loc.end)
         end
 
-        def autocorrect_merge_methods(corrector, merge_methods, kwsplat)
-          range = range_of_merge_methods(merge_methods)
-
-          new_kwsplat_arguments = kwsplat.each_descendant(:call).map do |descendant|
-            convert_to_new_arguments(descendant)
-          end
-          new_source = new_kwsplat_arguments.compact.reverse.unshift('').join(', ')
-
-          corrector.replace(range, new_source)
+        def autocorrect_merge_calls(corrector, calls)
+          range = calls.last.loc.dot.begin.join(calls.first.source_range.end)
+          arguments = calls.reverse.flat_map(&:arguments)
+          corrector.replace(range, arguments.map { |arg| ", #{merge_argument_source(arg)}" }.join)
         end
 
-        def range_of_merge_methods(merge_methods)
-          begin_merge_method = merge_methods.last
-          end_merge_method = merge_methods.first
-
-          begin_merge_method.loc.dot.begin.join(end_merge_method.source_range.end)
-        end
-
-        def convert_to_new_arguments(node)
-          return unless mergeable?(node)
-
-          node.arguments.map do |arg|
-            if arg.hash_type?
-              hash_argument_source(arg)
-            else
-              "**#{arg.source}"
-            end
-          end
-        end
-
-        def mergeable?(node)
-          return true unless node.call_type?
-          return false unless MERGE_METHODS.include?(node.method_name)
-          return true unless (parent = node.parent)
-
-          mergeable?(parent)
+        def merge_argument_source(arg)
+          arg.hash_type? ? hash_argument_source(arg) : "**#{arg.source}"
         end
 
         # A braced hash literal passed to `merge` must have its braces stripped so
