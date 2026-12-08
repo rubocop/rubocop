@@ -136,14 +136,18 @@ module RuboCop
         end
 
         def code_after_accessor_kept_apart?(node)
+          return false unless unremovable_line_break_before_accessor?(node)
           return false if with_logical_operator?(node)
-
-          source = before_accessor_source(node)
-          return false if !source.include?("\n") || source.strip.empty?
 
           rest = code_after_accessor(node)
 
           !rest.empty? && !rest.match?(/\A(#|&?\.|[)\]}])/)
+        end
+
+        def unremovable_line_break_before_accessor?(node)
+          source = before_accessor_source(node)
+
+          source.include?("\n") && !source.strip.empty?
         end
 
         def code_after_accessor(node)
@@ -178,7 +182,9 @@ module RuboCop
           else
             corrector.remove(range_between(accessor_start(node), node.source_range.end_pos))
 
-            replace_with_logical_operator(corrector, node) if with_logical_operator?(node)
+            if unremovable_line_break_before_accessor?(node) && with_logical_operator?(node)
+              replace_with_logical_operator(corrector, node)
+            end
           end
         end
 
@@ -239,7 +245,7 @@ module RuboCop
         def with_logical_operator?(node)
           return false unless (parent = node.parent)
 
-          parent.operator_keyword?
+          parent.operator_keyword? && parent.lhs == node
         end
       end
     end
