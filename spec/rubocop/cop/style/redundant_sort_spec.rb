@@ -329,6 +329,41 @@ RSpec.describe RuboCop::Cop::Style::RedundantSort, :config do
     RUBY
   end
 
+  it 'does not autocorrect when a heredoc separates the dot from the accessor' do
+    expect_offense(<<~RUBY)
+      items(<<~KEY).sort.
+                    ^^^^^ Use `min` instead of `sort...first`.
+        key
+      KEY
+        first
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect when a comment separates the safe navigation operator from the accessor' do
+    expect_offense(<<~RUBY)
+      items&.sort&.
+             ^^^^^^ Use `max` instead of `sort...last`.
+        # Keep the largest item.
+        last if ready
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'autocorrects when only whitespace separates the dot from the accessor' do
+    expect_offense(<<~RUBY)
+      items.sort.
+            ^^^^^ Use `min` instead of `sort...first`.
+        first if ready
+    RUBY
+
+    expect_correction(<<~RUBY)
+      items.min if ready
+    RUBY
+  end
+
   it 'registers an offense when first is called on sort_by with a heredoc before the line break' do
     expect_offense(<<~RUBY)
       x = obj.sort_by { |a| a.include?(<<~STR) }

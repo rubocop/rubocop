@@ -171,7 +171,9 @@ module RuboCop
         end
 
         def autocorrect(corrector, node, sort_node, sorter, accessor)
-          # Replace "sort" or "sort_by" with the appropriate min/max method.
+          dot = node.loc.dot
+          return if dot && dot.end.join(node.loc.selector.begin).source.match?(/\S/)
+
           corrector.replace(sort_node.loc.selector, suggestion(sorter, accessor, arg_value(node)))
           remove_accessor(corrector, node)
         end
