@@ -6,7 +6,8 @@ everything RuboCop prints ends up in the agent's context. They can drive it in
 two ways: from the command line, which works with any agent that can run a
 shell command, or through the xref:usage/mcp.adoc[MCP server], which keeps
 RuboCop loaded and answers with structured tool results. This page covers what
-makes either work well.
+makes either work well, and how to have RuboCop run without the agent having
+to remember it.
 
 == Command Line
 
@@ -110,6 +111,81 @@ guessing how the project wants it run:
   and don't regenerate the todo file.
 - When an offense has to stay, disable the cop on that line and say why:
   `# rubocop:disable Department/CopName -- the reason`.
+----
+
+== Hooks
+
+Instructions are a request, and an agent deep in a task can forget them. Most
+agents can also run a command at fixed points of their work, whatever the model
+decides, which makes a hook the dependable way to get RuboCop run. The two
+points that matter are right after the agent edits a file and right before it
+says it's done.
+
+The examples are for Claude Code. Other agents have hooks too, with their own
+event names and their own input, so the scripts need adapting there. Claude
+Code hands a hook a JSON description of what happened on standard input, and
+shows the model what the hook wrote to standard error when the hook exits with
+status `2`. RuboCop exits with `1` when it finds offenses, so each script turns
+that into a `2`, and `--stderr` puts the report where the model will see it.
+
+The first script runs after each edit. It fixes what's safe to fix in the file
+that was edited and reports what's left:
+
+[source,sh]
+----
+#!/bin/sh
+# .claude/hooks/rubocop-after-edit
+file=$(ruby -rjson -e 'puts JSON.parse($stdin.read).dig("tool_input", "file_path")')
+cd "$CLAUDE_PROJECT_DIR" || exit 0
+bundle exec rubocop -a --editor-mode --force-exclusion --only-recognized-file-types --stderr "$file" || exit 2
+----
+
+`--editor-mode` matters here: the agent is in the middle of its work, and
+without it `-a` would, for instance, delete a variable that the next edit was
+about to use. `--force-exclusion` and `--only-recognized-file-types` make
+RuboCop skip a file it wouldn't inspect in a normal run, so the hook can be
+given every file the agent touches. If the leftover offenses distract the agent
+more than they help at this point, end the script with `exit 0` and leave the
+reporting to the second hook.
+
+The second script runs when the agent is about to stop, and sends it back to
+work if the files it changed still have offenses:
+
+[source,sh]
+----
+#!/bin/sh
+# .claude/hooks/rubocop-before-stop
+ruby -rjson -e 'exit 1 if JSON.parse($stdin.read)["stop_hook_active"]' || exit 0
+cd "$CLAUDE_PROJECT_DIR" || exit 0
+bundle exec rubocop --changed --stderr || exit 2
+----
+
+The first line lets the agent stop when it has already been sent back once, so
+an offense it can't fix doesn't keep it going in circles.
+
+Both are registered in `.claude/settings.json`:
+
+[source,json]
+----
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/rubocop-after-edit" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/rubocop-before-stop" }
+        ]
+      }
+    ]
+  }
+}
 ----
 
 == Justified Suppressions
