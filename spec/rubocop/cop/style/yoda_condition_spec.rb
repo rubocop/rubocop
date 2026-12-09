@@ -16,6 +16,52 @@ RSpec.describe RuboCop::Cop::Style::YodaCondition, :config do
       RUBY
     end
 
+    it 'does not drop a trailing comment after the operator' do
+      expect_offense(<<~RUBY)
+        nil == # why
+        ^^^^^^^^^^^^ Reverse the order of the operands [...]
+          lookup
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not reverse the order of two heredoc openers' do
+      expect_offense(<<~RUBY)
+        <<~A == lookup(<<~B)
+        ^^^^^^^^^^^^^^^^^^^^ Reverse the order of the operands [...]
+          a
+        A
+          b
+        B
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not move a heredoc opener past the start of a multiline operand' do
+      expect_offense(<<~RUBY)
+        [1,
+        ^^^ Reverse the order of the operands [...]
+         2] == lookup(<<~TEXT)
+          key
+        TEXT
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not autocorrect when a comment separates the operands' do
+      expect_offense(<<~RUBY)
+        nil !=
+        ^^^^^^ Reverse the order of the operands [...]
+          # A missing lookup is expected here.
+          lookup
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'accepts method call on receiver on left' do
       expect_no_offenses('b.value == 2')
     end
@@ -300,6 +346,65 @@ RSpec.describe RuboCop::Cop::Style::YodaCondition, :config do
 
       expect_correction(<<~RUBY)
         2 == foo(1 == bar)
+      RUBY
+    end
+
+    it 'does not move a heredoc body as part of the other operand' do
+      expect_offense(<<~RUBY)
+        lookup(<<~TEXT) == [
+        ^^^^^^^^^^^^^^^^^^^^ Reverse the order of the operands [...]
+          key
+        TEXT
+          1
+        ]
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'moves a complete heredoc with its operand' do
+      expect_offense(<<~RUBY)
+        lookup(
+        ^^^^^^^ Reverse the order of the operands [...]
+          <<~TEXT
+            key
+          TEXT
+        ) == nil
+      RUBY
+
+      expect_correction(<<~RUBY)
+        nil == lookup(
+          <<~TEXT
+            key
+          TEXT
+        )
+      RUBY
+    end
+
+    it 'does not autocorrect when a heredoc body separates the operands' do
+      expect_offense(<<~RUBY)
+        lookup(<<~TEXT) ==
+        ^^^^^^^^^^^^^^^^^^ Reverse the order of the operands [...]
+          key
+        TEXT
+          nil
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'autocorrects when the heredoc body follows both operands' do
+      expect_offense(<<~RUBY)
+        lookup(<<~TEXT) == nil
+        ^^^^^^^^^^^^^^^^^^^^^^ Reverse the order of the operands `lookup(<<~TEXT) == nil`.
+          key
+        TEXT
+      RUBY
+
+      expect_correction(<<~RUBY)
+        nil == lookup(<<~TEXT)
+          key
+        TEXT
       RUBY
     end
 
