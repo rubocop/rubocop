@@ -54,7 +54,7 @@ module RuboCop
           node = node.block_node if node.block_literal?
 
           add_offense(node, message: format(MSG, count: count)) do |corrector|
-            next if !own_line?(node) || node.parent&.send_type?
+            next if !own_line?(node) || node.parent&.type?(:send, :array)
 
             autocorrect(corrector, count, node, proc_name)
           end

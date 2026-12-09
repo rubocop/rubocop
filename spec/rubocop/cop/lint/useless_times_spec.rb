@@ -48,6 +48,30 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
     RUBY
   end
 
+  it 'does not expand a block into multiple statements inside an array' do
+    expect_offense(<<~RUBY)
+      [
+        1.times { first; second }
+        ^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+      ]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not replace an array element with the return value of the block' do
+    expect_offense(<<~RUBY)
+      [
+        before,
+        1.times { |i| i },
+        ^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+        after
+      ]
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense and corrects with 1.times with block arg' do
     expect_offense(<<~RUBY)
       1.times { |i| something(i) }
