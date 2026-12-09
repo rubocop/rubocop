@@ -128,16 +128,30 @@ module RuboCop
         end
 
         def correct_fetch_to_brackets(corrector, node)
-          key = node.first_argument.source
+          key_start = node.loc.begin || node.first_argument.source_range.begin
+          opening = node.receiver.source_range.end.join(key_start)
+          return if unsafe_opening?(opening)
 
-          corrector.replace(node.receiver.source_range.end.join(node.source_range.end), "[#{key}]")
+          corrector.replace(opening, '[')
+          corrector.replace(node.loc.end || node.source_range.end, ']')
+        end
+
+        def unsafe_opening?(range)
+          return false if range.single_line?
+
+          processed_source.tokens_within(range).any? do |token|
+            token.comment? || token.type == :tSTRING_END
+          end
         end
 
         def correct_brackets_to_fetch(corrector, node)
-          key = node.first_argument.source
-          replacement = node.loc.dot ? "fetch(#{key})" : ".fetch(#{key})"
-
-          corrector.replace(node.loc.selector.join(node.source_range.end), replacement)
+          selector = node.loc.selector
+          if node.loc.dot
+            corrector.replace(selector, 'fetch')
+          else
+            corrector.replace(selector.resize(1), '.fetch(')
+            corrector.replace(selector.end.adjust(begin_pos: -1), ')')
+          end
         end
       end
     end

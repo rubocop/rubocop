@@ -15,6 +15,72 @@ RSpec.describe RuboCop::Cop::Style::HashLookupMethod, :config do
       RUBY
     end
 
+    it 'preserves a heredoc key before the closing parenthesis' do
+      expect_offense(<<~RUBY)
+        hash.fetch(<<~KEY
+             ^^^^^ Use `Hash#[]` instead of `Hash#fetch`.
+          name
+        KEY
+        ).value
+      RUBY
+
+      expect_correction(<<~RUBY)
+        hash[<<~KEY
+          name
+        KEY
+        ].value
+      RUBY
+    end
+
+    it 'preserves a comment after the key in a parenthesized call' do
+      expect_offense(<<~RUBY)
+        hash.fetch(
+             ^^^^^ Use `Hash#[]` instead of `Hash#fetch`.
+          key, # lookup key
+        )
+      RUBY
+
+      expect_correction(<<~RUBY)
+        hash[
+          key, # lookup key
+        ]
+      RUBY
+    end
+
+    it 'keeps the block on the key of a fetch call without parentheses' do
+      expect_offense(<<~RUBY)
+        hash.fetch keys.find { |key| key.valid? }
+             ^^^^^ Use `Hash#[]` instead of `Hash#fetch`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        hash[keys.find { |key| key.valid? }]
+      RUBY
+    end
+
+    it 'does not discard a heredoc body between the receiver and the dot' do
+      expect_offense(<<~RUBY)
+        lookup(<<~NAME)
+          values
+        NAME
+          .fetch(key)
+           ^^^^^ Use `Hash#[]` instead of `Hash#fetch`.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not discard a comment between the dot and the selector' do
+      expect_offense(<<~RUBY)
+        hash.
+          # lookup key
+          fetch(key)
+          ^^^^^ Use `Hash#[]` instead of `Hash#fetch`.
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'registers an offense for fetch with one argument and receiver chain' do
       expect_offense(<<~RUBY)
         some_method.hash.fetch(key)
@@ -223,6 +289,38 @@ RSpec.describe RuboCop::Cop::Style::HashLookupMethod, :config do
       RUBY
     end
 
+    it 'preserves a heredoc key and code following the closing bracket' do
+      expect_offense(<<~RUBY)
+        hash[<<~KEY
+        ^^^^^^^^^^^ Use `Hash#fetch` instead of `Hash#[]`.
+          name
+        KEY
+        ]; other
+      RUBY
+
+      expect_correction(<<~RUBY)
+        hash.fetch(<<~KEY
+          name
+        KEY
+        ); other
+      RUBY
+    end
+
+    it 'preserves a comment before the key' do
+      expect_offense(<<~RUBY)
+        hash[ # lookup key
+        ^^^^^^^^^^^^^^^^^^ Use `Hash#fetch` instead of `Hash#[]`.
+          key
+        ]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        hash.fetch( # lookup key
+          key
+        )
+      RUBY
+    end
+
     it 'registers an offense for bracket access with receiver chain' do
       expect_offense(<<~RUBY)
         some_method.hash[key]
@@ -288,6 +386,17 @@ RSpec.describe RuboCop::Cop::Style::HashLookupMethod, :config do
     end
 
     context 'when using safe navigation operator' do
+      it 'preserves the arguments of an explicit call without parentheses' do
+        expect_offense(<<~RUBY)
+          hash&.[] key || fallback
+          ^^^^^^^^^^^^^^^^^^^^^^^^ Use `Hash#fetch` instead of `Hash#[]`.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          hash&.fetch key || fallback
+        RUBY
+      end
+
       it 'registers an offense for bracket access' do
         expect_offense(<<~RUBY)
           hash&.[](key)
