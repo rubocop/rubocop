@@ -57,7 +57,7 @@ module RuboCop
 
           if correct_to_endless?(node.body)
             correct_to_endless(corrector, node)
-          else
+          elsif !heredoc_open_before?(node.loc.end.begin)
             correct_to_multiline(corrector, node)
           end
         end
