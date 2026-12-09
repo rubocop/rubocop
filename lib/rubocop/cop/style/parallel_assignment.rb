@@ -10,6 +10,8 @@ module RuboCop
       #
       # This will only complain when the number of variables
       # being assigned matched the number of assigning variables.
+      # Autocorrection only splits assignments whose result is discarded: the last
+      # individual assignment does not return the original array.
       #
       # @example
       #   # bad
@@ -51,10 +53,41 @@ module RuboCop
         private
 
         def autocorrect(corrector, node, rhs)
+          return if rescue_modifier?(node.parent) || !value_discarded?(node)
+
           order = find_valid_order(node.assignments, Array(rhs).compact)
           correction = assignment_corrector(node, rhs, order)
 
           corrector.replace(correction.correction_range, correction.correction)
+        end
+
+        def value_discarded?(node)
+          parent = node.parent
+          return true if !parent || discards_value?(parent, node)
+
+          forwards_value?(parent, node) && value_discarded?(parent)
+        end
+
+        def discards_value?(parent, node)
+          case parent.type
+          when :begin, :kwbegin then !parent.children.last.equal?(node)
+          when :while, :until, :while_post, :until_post then parent.body.equal?(node)
+          when :ensure then parent.branch.equal?(node)
+          else parent.type?(:preexe, :postexe)
+          end
+        end
+
+        def forwards_value?(parent, node)
+          case parent.type
+          when :begin, :kwbegin, :ensure, :rescue
+            true
+          when :if, :case, :case_match
+            !parent.condition.equal?(node)
+          when :class, :module, :sclass, :when, :in_pattern, :resbody
+            parent.body.equal?(node)
+          else
+            false
+          end
         end
 
         def allowed_masign?(lhs_elements, rhs_elements)
@@ -262,34 +295,16 @@ module RuboCop
         # protected by rescue
         class RescueCorrector < GenericCorrector
           def correction
-            # If the parallel assignment uses a rescue modifier and it is the
-            # only contents of a method, then we want to make use of the
-            # implicit begin
-            if rhs.parent.parent.parent&.def_type?
-              super + def_correction(rescue_result)
-            else
-              begin_correction(rescue_result)
-            end
-          end
-
-          def correction_range
-            rhs.parent.parent.source_range
-          end
-
-          private
-
-          def def_correction(rescue_result)
-            "\nrescue" \
-              "\n#{offset(node)}#{rescue_result.source}"
-          end
-
-          def begin_correction(rescue_result)
             "begin\n" \
               "#{indentation(node)}" \
               "#{assignment.join("\n#{indentation(node)}")}" \
               "\n#{offset(node)}rescue\n" \
               "#{indentation(node)}#{rescue_result.source}" \
               "\n#{offset(node)}end"
+          end
+
+          def correction_range
+            rhs.parent.parent.source_range
           end
         end
 
