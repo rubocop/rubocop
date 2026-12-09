@@ -2,15 +2,24 @@
 
 module RuboCop
   module Cop
-    # Common functionality for checking whether a method body can become the
-    # body of an endless method definition without changing its meaning.
+    # Common checks for converting between endless and multiline method definitions.
     module EndlessMethodBodyHelp
+      STRING_BEGIN_TYPES = %i[tSTRING_BEG tXSTRING_BEG].freeze
       STATEMENT_BODY_PARENT_TYPES = %i[
         resbody when in_pattern while until for class module sclass any_block
       ].freeze
       NON_ENDLESS_BODY_TYPES = %i[begin kwbegin rescue ensure masgn alias undef postexe].freeze
 
       private
+
+      def heredoc_open_before?(position)
+        return false unless position.source_line.include?('<<')
+
+        range = position.adjust(begin_pos: -position.column)
+        processed_source.tokens_within(range).any? do |token|
+          STRING_BEGIN_TYPES.include?(token.type) && token.text.start_with?('<<')
+        end
+      end
 
       def endless_method_body?(body)
         return false if body.type?(*NON_ENDLESS_BODY_TYPES)

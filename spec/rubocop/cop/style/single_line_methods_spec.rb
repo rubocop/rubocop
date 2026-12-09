@@ -45,8 +45,47 @@ RSpec.describe RuboCop::Cop::Style::SingleLineMethods, :config do
     RUBY
   end
 
+  it 'does not split a singleton method with a heredoc body' do
+    expect_offense(<<~RUBY)
+      def self.render; <<~TEXT; end
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid single-line method definitions.
+        Welcome
+      TEXT
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'splits a method before a heredoc opener on the same line' do
+    expect_offense(<<~RUBY)
+      def render; body; end; with(<<~TEXT)
+      ^^^^^^^^^^^^^^^^^^^^^ Avoid single-line method definitions.
+        Welcome
+      TEXT
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def render;#{trailing_whitespace}
+        body;#{trailing_whitespace}
+      end; with(<<~TEXT)
+        Welcome
+      TEXT
+    RUBY
+  end
+
   context 'when AllowIfMethodIsEmpty is disabled' do
     let(:cop_config) { { 'AllowIfMethodIsEmpty' => false } }
+
+    it 'does not split an empty method after a heredoc opener' do
+      expect_offense(<<~RUBY)
+        with(<<~TEXT) { def render; end }
+                        ^^^^^^^^^^^^^^^ Avoid single-line method definitions.
+          Welcome
+        TEXT
+      RUBY
+
+      expect_no_corrections
+    end
 
     it 'registers an offense for an empty method' do
       expect_offense(<<~RUBY)
