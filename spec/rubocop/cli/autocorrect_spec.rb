@@ -8010,6 +8010,28 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'does not double the comma between arrays when correcting a concat call' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArrayLiteral:
+        EnforcedStyleForMultiline: comma
+    YAML
+
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~RUBY)
+      arr.concat([
+        a
+      ], [b])
+    RUBY
+
+    cops = 'Style/ConcatArrayLiterals,Style/TrailingCommaInArrayLiteral'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(source_file.read).to eq(<<~RUBY)
+      arr.push(
+        a, b)
+    RUBY
+    expect(cli.run(['--only', cops])).to eq(0)
+  end
+
   it 'corrects `Style/MapToHash` and `Layout/SingleLineBlockChain` offenses' do
     source_file = Pathname('example.rb')
     create_file(source_file, <<~RUBY)
