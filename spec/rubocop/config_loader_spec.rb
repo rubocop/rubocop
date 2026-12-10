@@ -1989,6 +1989,50 @@ RSpec.describe RuboCop::ConfigLoader do
       expect(configuration['Style/Encoding']).to eq('Enabled' => true)
     end
 
+    context 'when a file inherits from a file that inherits from it' do
+      before do
+        create_file(configuration_path, 'inherit_from: base.yml')
+        create_file('base.yml', 'inherit_from: .rubocop.yml')
+      end
+
+      it 'fails with a ValidationError that names the files' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError,
+          'Circular `inherit_from`: .rubocop.yml -> base.yml -> .rubocop.yml'
+        )
+      end
+    end
+
+    context 'when a file inherits from itself' do
+      before { create_file(configuration_path, 'inherit_from: .rubocop.yml') }
+
+      it 'fails with a ValidationError' do
+        expect { load_file }.to raise_error(
+          RuboCop::ValidationError, 'Circular `inherit_from`: .rubocop.yml -> .rubocop.yml'
+        )
+      end
+    end
+
+    context 'when two inherited files inherit from the same file' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          inherit_from:
+            - one.yml
+            - two.yml
+        YAML
+        create_file('one.yml', 'inherit_from: shared.yml')
+        create_file('two.yml', 'inherit_from: shared.yml')
+        create_file('shared.yml', <<~YAML)
+          Style/Encoding:
+            Enabled: true
+        YAML
+      end
+
+      it 'loads the configuration' do
+        expect(load_file['Style/Encoding']).to eq('Enabled' => true)
+      end
+    end
+
     it 'does ERB pre-processing of the configuration file' do
       %w[a.rb b.rb].each { |file| create_file(file, 'puts 1') }
       create_file(configuration_path, <<~YAML)
