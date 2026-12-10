@@ -66,7 +66,7 @@ module RuboCop
         needed.map { |force_class, joining_cops| force_class.new(joining_cops) }
       end
 
-      attr_reader :errors, :warnings, :updated_source_file, :cops
+      attr_reader :errors, :warnings, :updated_source_file, :cops, :deferred_investigations
 
       # When set to true, the corrected source is not written back to the
       # inspected file; it is exposed through `#updated_source` instead.
@@ -124,6 +124,7 @@ module RuboCop
       # @return [Commissioner::InvestigationReport]
       def investigate(processed_source, offset: 0, original: processed_source)
         result = investigate_with_corrector(processed_source, offset: offset, original: original)
+        @deferred_investigations = result.report.deferred_investigations
         autocorrect(processed_source, result.corrector)
         result.report
       end
@@ -132,14 +133,15 @@ module RuboCop
       def investigate_fragments(fragments, original:)
         @updated_source_file = false
 
-        offenses, errors, warnings, corrector =
-          fragments.each_with_object([[], [], [], nil]) do |fragment, data|
+        offenses, errors, warnings, corrector, deferred =
+          fragments.each_with_object([[], [], [], nil, []]) do |fragment, data|
             investigate_fragment(fragment, original, data)
           end
 
         autocorrect(original, corrector)
         @errors = errors
         @warnings = warnings
+        @deferred_investigations = deferred
 
         offenses
       end
@@ -198,6 +200,7 @@ module RuboCop
       def reset
         @errors = []
         @warnings = []
+        @deferred_investigations = []
       end
 
       # @return [Commissioner::InvestigationReport]
@@ -237,21 +240,22 @@ module RuboCop
       end
 
       def investigate_fragment(fragment, original, data)
-        offenses, errors, warnings, corrector = data
+        offenses, errors, warnings, _, deferred = data
         result = investigate_with_corrector(
-          fragment[:processed_source],
-          offset: fragment[:offset],
-          original: original
+          fragment[:processed_source], offset: fragment[:offset], original: original
         )
-
         offenses.concat(result.report.offenses)
-        if result.corrector
-          corrector ||= Corrector.new(original)
-          merge_corrector!(corrector, result.corrector, offset: 0)
-          data[3] = corrector
-        end
+        deferred.concat(result.report.deferred_investigations)
+        append_fragment_corrector(data, result.corrector, original)
         errors.concat(@errors)
         warnings.concat(@warnings)
+      end
+
+      def append_fragment_corrector(data, fragment_corrector, original)
+        return unless fragment_corrector
+
+        data[3] ||= Corrector.new(original)
+        merge_corrector!(data[3], fragment_corrector, offset: 0)
       end
 
       # @return [Array<cop>]
