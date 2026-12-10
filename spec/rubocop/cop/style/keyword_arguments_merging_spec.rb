@@ -113,4 +113,53 @@ RSpec.describe RuboCop::Cop::Style::KeywordArgumentsMerging, :config do
       foo(x, **options.merge())
     RUBY
   end
+
+  it 'does not register an offense when `merge` has a splat argument' do
+    expect_no_offenses(<<~RUBY)
+      foo(x, **options.merge(*other))
+    RUBY
+  end
+
+  it 'does not register an offense when `merge` has forwarded arguments', :ruby27 do
+    expect_no_offenses(<<~RUBY)
+      def bar(...)
+        foo(x, **options.merge(...))
+      end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when `merge` has an empty hash argument' do
+    expect_offense(<<~RUBY)
+      foo **options.merge({})
+            ^^^^^^^^^^^^^^^^^ Provide additional arguments directly rather than using `merge`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo **options
+    RUBY
+  end
+
+  it 'registers an offense and corrects when `merge` has an empty hash alongside other arguments' do
+    expect_offense(<<~RUBY)
+      foo(**options.merge({}, a: 1))
+            ^^^^^^^^^^^^^^^^^^^^^^^ Provide additional arguments directly rather than using `merge`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(**options, a: 1)
+    RUBY
+  end
+
+  it 'registers an offense but does not autocorrect when `merge` contains a heredoc argument' do
+    expect_offense(<<~RUBY)
+      foo(**options.merge(
+            ^^^^^^^^^^^^^^ Provide additional arguments directly rather than using `merge`.
+        a: <<~TXT
+          hi
+        TXT
+      ))
+    RUBY
+
+    expect_no_corrections
+  end
 end
