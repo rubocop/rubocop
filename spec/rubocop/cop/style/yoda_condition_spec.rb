@@ -16,6 +16,17 @@ RSpec.describe RuboCop::Cop::Style::YodaCondition, :config do
       RUBY
     end
 
+    it 'does not autocorrect when a comment separates the operands' do
+      expect_offense(<<~RUBY)
+        nil !=
+        ^^^^^^ Reverse the order of the operands [...]
+          # A missing lookup is expected here.
+          lookup
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'accepts method call on receiver on left' do
       expect_no_offenses('b.value == 2')
     end
@@ -300,6 +311,33 @@ RSpec.describe RuboCop::Cop::Style::YodaCondition, :config do
 
       expect_correction(<<~RUBY)
         2 == foo(1 == bar)
+      RUBY
+    end
+
+    it 'does not autocorrect when a heredoc body separates the operands' do
+      expect_offense(<<~RUBY)
+        lookup(<<~TEXT) ==
+        ^^^^^^^^^^^^^^^^^^ Reverse the order of the operands [...]
+          key
+        TEXT
+          nil
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'autocorrects when the heredoc body follows both operands' do
+      expect_offense(<<~RUBY)
+        lookup(<<~TEXT) == nil
+        ^^^^^^^^^^^^^^^^^^^^^^ Reverse the order of the operands `lookup(<<~TEXT) == nil`.
+          key
+        TEXT
+      RUBY
+
+      expect_correction(<<~RUBY)
+        nil == lookup(<<~TEXT)
+          key
+        TEXT
       RUBY
     end
 
