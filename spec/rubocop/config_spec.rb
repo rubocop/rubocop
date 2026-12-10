@@ -296,6 +296,40 @@ RSpec.describe RuboCop::Config do
       end
     end
 
+    context 'when a department has an unquoted version for `NewCops`' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          Style:
+            NewCops: 1.50
+        YAML
+      end
+
+      it 'prints a warning message' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq(<<~OUTPUT)
+          Warning: Style/NewCops in .rubocop.yml is a number, and a version written as a number loses its trailing zeros. Quote it, as in `NewCops: '1.50'`.
+        OUTPUT
+      end
+    end
+
+    context 'when a department has a quoted version for `NewCops`' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          Style:
+            NewCops: '1.50'
+        YAML
+      end
+
+      it 'prints no warning' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq('')
+      end
+    end
+
     context 'when the configuration includes any common parameter' do
       # Common parameters are parameters that are not in the default
       # configuration, but are nonetheless allowed for any cop.

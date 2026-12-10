@@ -293,6 +293,10 @@ module RuboCop
     def validate_department_new_cops_parameters
       @config.each do |name, section|
         value = new_cops_value_for_department(name, section)
+        if value.is_a?(Float)
+          warn_about_unquoted_version(name) if own_section(name)['NewCops'].is_a?(Float)
+          next
+        end
         next if value.nil? || NEW_COPS_VALUES.include?(value) || new_cops_version_value?(value)
 
         raise ValidationError,
@@ -300,6 +304,15 @@ module RuboCop
               "Valid choices for a department are: #{NEW_COPS_VALUES.join(', ')}, " \
               "or a version string like '1.50'"
       end
+    end
+
+    # YAML reads an unquoted `1.50` as the number 1.5, which then covers the
+    # cops added up to 1.5 only.
+    def warn_about_unquoted_version(department)
+      warn Rainbow(<<~MESSAGE).yellow
+        Warning: #{department}/NewCops in #{smart_loaded_path} is a number, and a version \
+        written as a number loses its trailing zeros. Quote it, as in `NewCops: '1.50'`.
+      MESSAGE
     end
 
     def new_cops_value_for_department(name, section)
@@ -311,7 +324,7 @@ module RuboCop
 
     def new_cops_version_value?(value)
       case value
-      when Float, Integer then true
+      when Integer then true
       when String then NEW_COPS_VERSION_PATTERN.match?(value)
       else false
       end
