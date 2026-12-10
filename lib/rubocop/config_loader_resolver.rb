@@ -37,7 +37,7 @@ module RuboCop
 
     def resolve_inheritance(path, hash, file, debug) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       inherited_files = Array(hash['inherit_from'])
-      base_configs = base_configs(path, inherited_files, file)
+      base_configs = following_inheritance(path) { base_configs(path, inherited_files, file) }
       preview = inherited_preview?(hash, base_configs)
       base_configs.each_with_index.reverse_each do |base_config, index|
         override_department_setting_for_cops(base_config, hash)
@@ -190,6 +190,24 @@ module RuboCop
     end
 
     private
+
+    # Keeps track of the files whose inheritance is being resolved, so that a
+    # file that ends up inheriting from itself is reported.
+    def following_inheritance(path)
+      @inheritance_chain ||= []
+      if @inheritance_chain.include?(path)
+        chain = [*@inheritance_chain, path].map { |file| PathUtil.smart_path(file) }
+
+        raise ValidationError, "Circular `inherit_from`: #{chain.join(' -> ')}"
+      end
+
+      @inheritance_chain.push(path)
+      begin
+        yield
+      ensure
+        @inheritance_chain.pop
+      end
+    end
 
     def defaults_with_preview(config, resolve_preview)
       defaults = ConfigLoader.default_configuration
