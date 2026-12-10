@@ -62,11 +62,11 @@ module RuboCop
         def_node_matcher :redundant_with_object?, <<~PATTERN
           {
             (block
-              $(call _ {:each_with_object :with_object} _) (args (arg _)) ...)
+              ${(call _ :each_with_object _) (call !nil? :with_object _)} (args (arg _)) ...)
             (numblock
-              $(call _ {:each_with_object :with_object} _) 1 ...)
+              ${(call _ :each_with_object _) (call !nil? :with_object _)} 1 ...)
             (itblock
-              $(call _ {:each_with_object :with_object} _) _ ...)
+              ${(call _ :each_with_object _) (call !nil? :with_object _)} _ ...)
           }
         PATTERN
 
