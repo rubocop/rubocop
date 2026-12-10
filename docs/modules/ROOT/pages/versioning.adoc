@@ -113,6 +113,10 @@ Style/SomethingExperimental:
   Enabled: preview
 ----
 
+It also makes configuration checks stricter. A value of the wrong type for a
+parameter, like a string where a number is expected, is a warning in a regular
+run and an error under preview.
+
 === Preview or Pending?
 
 Both settings mean "not on by default", so the line between them matters:

@@ -182,6 +182,44 @@ RSpec.describe RuboCop::Config do
       end
     end
 
+    context 'when the configuration includes a parameter of the wrong type under preview' do
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            Preview: true
+          Metrics/MethodLength:
+            Max: ten
+            CountAsOne: array
+        YAML
+      end
+
+      it 'raises a validation error that lists all of them' do
+        expect { configuration }.to raise_error(RuboCop::ValidationError, <<~MESSAGE.chomp)
+          Metrics/MethodLength/Max in .rubocop.yml is supposed to be a number and "ten" is not.
+          Metrics/MethodLength/CountAsOne in .rubocop.yml is supposed to be an array and "array" is not.
+        MESSAGE
+      end
+    end
+
+    context 'when the configuration includes a parameter of the wrong type with `--preview`' do
+      before do
+        RuboCop::ConfigLoader.preview = true
+        create_file(configuration_path, <<~YAML)
+          Metrics/MethodLength:
+            Max: ten
+        YAML
+      end
+
+      after { RuboCop::ConfigLoader.preview = nil }
+
+      it 'raises a validation error' do
+        expect { configuration }.to raise_error(
+          RuboCop::ValidationError,
+          'Metrics/MethodLength/Max in .rubocop.yml is supposed to be a number and "ten" is not.'
+        )
+      end
+    end
+
     context 'when an inherited file includes a parameter of the wrong type' do
       include_context 'mock console output'
 
