@@ -29,7 +29,7 @@ module RuboCop
             ...
             (hash
               (kwsplat
-                $(send $_ :merge $...))
+                $(send $!nil? :merge $_+))
               ...))
         PATTERN
 
