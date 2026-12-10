@@ -321,6 +321,25 @@ RSpec.describe RuboCop::Cop::Lint::CopDirectiveSyntax, :config do
     end
   end
 
+  context 'with the old name of a cop renamed with a warning', :isolated_environment, :mock_obsoletion do
+    include FileHelper
+
+    before do
+      create_file(obsoletion_configuration_path, <<~YAML)
+        renamed:
+          Style/OldFor:
+            new_name: Style/For
+            severity: warning
+      YAML
+    end
+
+    it 'does not register an offense' do
+      expect_no_offenses(<<~RUBY)
+        # rubocop:disable Style/OldFor
+      RUBY
+    end
+  end
+
   context 'with more than one directive on a line' do
     let(:msg) do
       'Malformed directive comment detected. Only the first directive on a line takes effect. ' \

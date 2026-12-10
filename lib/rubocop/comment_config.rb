@@ -227,12 +227,17 @@ module RuboCop
     end
 
     def qualified_cop_name(cop_name)
+      cop_name = cop_name.strip
+      renamed = ConfigObsoletion.renamed_cop_name(cop_name)
+      return renamed if renamed
+
       # A directive naming a cop under the wrong department is not honored -
       # the mistake is surfaced by `Lint/RedundantCopDisableDirective` (with a
       # did-you-mean hint) instead of a stderr warning that is easy to miss
       # and disappears entirely on cached runs.
-      Cop::Registry.qualified_cop_name(cop_name.strip, processed_source.file_path,
-                                       correct_namespace: false)
+      Cop::Registry.qualified_cop_name(
+        cop_name, processed_source.file_path, correct_namespace: false
+      )
     end
 
     # `Style/DisableCopsWithinSourceCodeDirective` cannot be disabled via
@@ -265,12 +270,15 @@ module RuboCop
 
     # Collect cops that have been disabled or enabled by name in a directive comment
     # so that `Lint/RedundantCopEnableDirective` can register offenses correctly.
+    # A renamed cop is counted under its new name, so that an `enable` closes a `disable` that
+    # names it by its old name, but reported under the name the directive uses.
     def handle_switch(directive, names, extras)
       directive.cop_names.each do |name|
+        key = ConfigObsoletion.renamed_cop_name(name) || name
         if directive.disabled?
-          names[name] += 1
-        elsif names[name].positive?
-          names[name] -= 1
+          names[key] += 1
+        elsif names[key].positive?
+          names[key] -= 1
         else
           extras[directive.comment] << name
         end
