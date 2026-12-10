@@ -414,6 +414,158 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
       RUBY
     end
 
+    it 'does not try to correct `0.times` as the value of an assignment' do
+      expect_offense(<<~RUBY)
+        x =
+          0.times do
+          ^^^^^^^^^^ Useless call to `0.times` detected.
+            do_something
+          end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `0.times` as the body of an endless method', :ruby30 do
+      expect_offense(<<~RUBY)
+        def my_method =
+          0.times { do_something }
+          ^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `0.times` detected.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `1.times` as an array element' do
+      expect_offense(<<~RUBY)
+        [
+          1.times do
+          ^^^^^^^^^^ Useless call to `1.times` detected.
+            do_something
+            do_something_else
+          end
+        ]
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `0.times` as a branch of a ternary operator' do
+      expect_offense(<<~RUBY)
+        x = condition ?
+          0.times do
+          ^^^^^^^^^^ Useless call to `0.times` detected.
+            do_something
+          end : 1
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `0.times` as a condition of `when`' do
+      expect_offense(<<~RUBY)
+        case
+        when
+          0.times do
+          ^^^^^^^^^^ Useless call to `0.times` detected.
+            do_something
+          end
+          foo
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `0.times` in parentheses used as a value' do
+      expect_offense(<<~RUBY)
+        x = (
+          0.times do
+          ^^^^^^^^^^ Useless call to `0.times` detected.
+            do_something
+          end
+        )
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `1.times` in a branch of `if` used as a value' do
+      expect_offense(<<~RUBY)
+        x = if condition
+          1.times do
+          ^^^^^^^^^^ Useless call to `1.times` detected.
+            do_something
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not try to correct `1.times` with multiple statements in modifier form' do
+      expect_offense(<<~RUBY)
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something
+          do_something_else
+        end if condition
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'corrects `1.times` with a single statement in modifier form' do
+      expect_offense(<<~RUBY)
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something
+        end if condition
+      RUBY
+
+      expect_correction(<<~RUBY)
+        do_something if condition
+      RUBY
+    end
+
+    it 'corrects `1.times` in the body of `when`' do
+      expect_offense(<<~RUBY)
+        case x
+        when foo
+          1.times do
+          ^^^^^^^^^^ Useless call to `1.times` detected.
+            do_something
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        case x
+        when foo
+          do_something
+        end
+      RUBY
+    end
+
+    it 'corrects `1.times` in a block body' do
+      expect_offense(<<~RUBY)
+        foo do
+          1.times do
+          ^^^^^^^^^^ Useless call to `1.times` detected.
+            do_something
+            do_something_else
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo do
+          do_something
+          do_something_else
+        end
+      RUBY
+    end
+
     context 'inline `Integer#times` calls' do
       it 'does not try to correct `0.times`' do
         expect_offense(<<~RUBY)
@@ -458,13 +610,25 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
           1.times do
           ^^^^^^^^^^ Useless call to `1.times` detected.
             do_something
-          end}"
+          end; bar}"
         RUBY
 
         expect_correction(<<~'RUBY')
           "#{foo
-          do_something}"
+          do_something; bar}"
         RUBY
+      end
+
+      it 'does not try to correct `1.times` as the value of an interpolation' do
+        expect_offense(<<~'RUBY')
+          "#{foo
+          1.times do
+          ^^^^^^^^^^ Useless call to `1.times` detected.
+            do_something
+          end}"
+        RUBY
+
+        expect_no_corrections
       end
 
       it 'corrects `1.times` followed by a statement on the same line' do
