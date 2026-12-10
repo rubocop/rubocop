@@ -71,7 +71,8 @@ module RuboCop
         end
 
         def operator_send_with_dot?(node)
-          node.send_type? && node.loc.dot && RESTRICT_ON_SEND.include?(node.method_name)
+          node.send_type? && node.loc.dot && RESTRICT_ON_SEND.include?(node.method_name) &&
+            node.receiver.last_line == node.loc.selector.line
         end
 
         # Checks for an acceptable case of `foo.+(bar).baz`.

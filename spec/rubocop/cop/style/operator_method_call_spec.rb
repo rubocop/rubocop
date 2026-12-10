@@ -153,6 +153,35 @@ RSpec.describe RuboCop::Cop::Style::OperatorMethodCall, :config do
     RUBY
   end
 
+  it 'does not register an offense when a leading dot continues the call' do
+    expect_no_offenses(<<~RUBY)
+      foo
+        .!=(nil)
+    RUBY
+  end
+
+  it 'does not register an offense when a trailing dot continues the call' do
+    expect_no_offenses(<<~RUBY)
+      foo.
+        +(1)
+    RUBY
+  end
+
+  it 'corrects an operator on the last line of a multiline receiver' do
+    expect_offense(<<~RUBY)
+      foo(
+        bar
+      ).+(1)
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(
+        bar
+      ) + (1)
+    RUBY
+  end
+
   it 'registers an offense when using `foo.+ @bar.to_s`' do
     expect_offense(<<~RUBY)
       foo.+ @bar.to_s
