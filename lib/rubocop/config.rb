@@ -20,8 +20,14 @@ module RuboCop
     DEFAULT_RAILS_VERSION = 5.0
     attr_reader :loaded_path
 
-    def self.create(hash, path, check: true)
+    # @api private
+    attr_writer :own_hash
+
+    # `own_hash` is what the file at `path` sets itself, when `hash` also holds
+    # what it inherits.
+    def self.create(hash, path, check: true, own_hash: hash)
       config = new(hash, path)
+      config.own_hash = own_hash
       config.check if check
 
       config
@@ -67,6 +73,13 @@ module RuboCop
 
       @badge_config_cache = {}.compare_by_identity
       @clusivity_config_exists_cache = {}
+    end
+
+    # @return [Hash] the settings of the file this configuration was loaded from,
+    #   without the ones it inherits
+    # @api private
+    def own_hash
+      @own_hash || @hash
     end
 
     def loaded_plugins
