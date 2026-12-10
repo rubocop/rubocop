@@ -240,6 +240,62 @@ RSpec.describe RuboCop::Config do
       end
     end
 
+    context 'when the configuration includes an unrecognized parameter for a department' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          Style:
+            Foo: false
+        YAML
+      end
+
+      it 'prints a warning message' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to include('Warning: Style does not support Foo parameter.')
+        expect($stderr.string).to include("Supported parameters are:\n\n  - Exclude\n")
+      end
+    end
+
+    context 'when the configuration includes the parameters a department takes' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          Style:
+            Enabled: true
+            Exclude:
+              - lib/file.rb
+            Severity: warning
+            NewCops: enable
+            DocumentationBaseURL: https://example.com
+        YAML
+      end
+
+      it 'prints no warning' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq('')
+      end
+    end
+
+    context 'when the configuration includes parameters for a department of custom cops' do
+      include_context 'mock console output'
+      include_context 'maintain registry'
+
+      before do
+        stub_cop_class('RuboCop::Cop::Custom::Example')
+        create_file(configuration_path, <<~YAML)
+          Custom:
+            Setting: 1
+        YAML
+      end
+
+      it 'prints no warning' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq('')
+      end
+    end
+
     context 'when the configuration includes any common parameter' do
       # Common parameters are parameters that are not in the default
       # configuration, but are nonetheless allowed for any cop.
