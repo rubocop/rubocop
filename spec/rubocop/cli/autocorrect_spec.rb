@@ -1593,6 +1593,113 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  context 'when a modifier makes an otherwise fitting body too long' do
+    let(:config) do
+      <<~YAML
+        AllCops:
+          NewCops: enable
+        Layout/LineLength:
+          Max: 45
+      YAML
+    end
+
+    let(:modifier_cops) { 'Layout/LineLength,Style/IfUnlessModifier' }
+    let(:long_modifier) { "values.map { |value| value - 1 } if ready_to_process?\n" }
+    let(:split_block) { "values.map { |value|\n value - 1 } if ready_to_process?\n" }
+
+    before { create_file('.rubocop.yml', config) }
+
+    it 'preserves a single-line block when expanding the conditional' do
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        values.map { |value| value - 1 } if ready_to_process?
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        if ready_to_process?
+          values.map { |value| value - 1 }
+        end
+      RUBY
+    end
+
+    it 'preserves an indexed assignment when expanding the conditional' do
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        values[:name] = 'hello' unless already_filled? && previously_valid?
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        unless already_filled? && previously_valid?
+          values[:name] = 'hello'
+        end
+      RUBY
+    end
+
+    it 'still breaks a body that exceeds the limit after expansion' do
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        values.map { |value| transform_the_element(value) } if ready_to_process?
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        if ready_to_process?
+          values.map do |value|
+            transform_the_element(value)
+          end
+        end
+      RUBY
+    end
+
+    it 'still breaks the block when running only the line length cop' do
+      create_file('example.rb', long_modifier)
+
+      expect(cli.run(['-a', '--only', 'Layout/LineLength', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(split_block)
+    end
+
+    it 'still breaks the block when the modifier cop is disabled' do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          DisabledByDefault: true
+        Layout/LineLength:
+          Enabled: true
+          Max: 45
+      YAML
+      create_file('example.rb', long_modifier)
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(split_block)
+    end
+
+    it 'respects inline directives for the modifier cop' do
+      create_file('example.rb', <<~RUBY)
+        # rubocop:disable Style/IfUnlessModifier
+        values.map { |value| value - 1 } if ready_to_process?
+        # rubocop:enable Style/IfUnlessModifier
+      RUBY
+
+      expect(cli.run(['-a', '--only', modifier_cops, 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # rubocop:disable Style/IfUnlessModifier
+        values.map { |value|
+         value - 1 } if ready_to_process?
+        # rubocop:enable Style/IfUnlessModifier
+      RUBY
+    end
+  end
+
   it 'corrects `Layout/LineLength` with `Style/MultilineIfModifier` when a heredoc is opened on the modifier line' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/LineLength:
