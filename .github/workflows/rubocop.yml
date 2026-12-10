@@ -15,95 +15,126 @@ concurrency:
   cancel-in-progress: true
 
 # `timeout-minutes` on each job is a guard against intermittent CI hangs:
-# a job hitting its limit is hung, not slow. A normal run finishes in about
-# 1-2 minutes on ubuntu, 4-5 minutes on Windows, and 15 minutes on JRuby.
+# a job hitting its limit is hung, not slow. A normal run of a spec job
+# finishes in about 3-5 minutes.
 jobs:
-  spec-ubuntu:
-    name: Spec - ubuntu ${{ matrix.ruby }}
+  # The builds: each is a queue of the spec files, and `workers` is how many
+  # runners take files from it at once (https://github.com/dblock/bored-ci).
+  # To give a build more runners, or fewer, change its number. Each runner
+  # runs the specs in a process for each of its cores but one, which
+  # `processes` on a build changes: JRuby is faster with one process on
+  # each of more runners.
+  #
+  # Every build runs what `rake spec` runs. `encoding` is the external
+  # encoding (`rake ascii_spec` runs with ASCII), and `env` is a variable
+  # for the whole job (`rake prism_spec` and `rake native_prism_spec` set
+  # PARSER_ENGINE). 'ruby' is the latest stable CRuby version, 'jruby' the
+  # latest stable JRuby version, and 2.7 the oldest supported version,
+  # which Prism needs at least. JRuby's queue hands out at most 5 files at
+  # once, so that its workers finish together.
+  spec-builds:
+    name: Spec - builds
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby: ['2.7', '3.0', '3.1', '3.2', '3.3', '3.4', '4.0', 'head']
-
+    timeout-minutes: 5
+    outputs:
+      queues: ${{ steps.builds.outputs.queues }}
+      workers: ${{ steps.builds.outputs.workers }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: ${{ matrix.ruby }}
-          bundler-cache: true
-      - name: Check requiring libraries successfully
-        # See https://github.com/rubocop/rubocop/pull/4523#issuecomment-309136113
-        run: ruby -I lib -r bundler/setup -r rubocop -e 'exit 0'
-      - name: spec
+      - id: builds
         env:
-          CI_RUBY_VERSION: ${{ matrix.ruby }}
-          STRICT_WARNINGS: 1
-        run: bundle exec rake spec
+          BUILDS: |
+            [
+              { "name": "Spec - JRuby", "os": "ubuntu", "ruby": "jruby", "workers": 3, "processes": 1, "batch": "auto:5" },
+              { "name": "Spec - windows 2.7", "os": "windows", "ruby": "2.7", "workers": 1 },
+              { "name": "Spec - windows ruby", "os": "windows", "ruby": "ruby", "workers": 1 },
+              { "name": "Ascii Spec - windows 2.7", "os": "windows", "ruby": "2.7", "encoding": "ASCII", "workers": 1 },
+              { "name": "Ascii Spec - windows ruby", "os": "windows", "ruby": "ruby", "encoding": "ASCII", "workers": 1 },
+              { "name": "Spec - ubuntu 2.7", "os": "ubuntu", "ruby": "2.7", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 3.0", "os": "ubuntu", "ruby": "3.0", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 3.1", "os": "ubuntu", "ruby": "3.1", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 3.2", "os": "ubuntu", "ruby": "3.2", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 3.3", "os": "ubuntu", "ruby": "3.3", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 3.4", "os": "ubuntu", "ruby": "3.4", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu 4.0", "os": "ubuntu", "ruby": "4.0", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Spec - ubuntu head", "os": "ubuntu", "ruby": "head", "env": "STRICT_WARNINGS=1", "workers": 1 },
+              { "name": "Ascii Spec - ubuntu 2.7", "os": "ubuntu", "ruby": "2.7", "encoding": "ASCII", "workers": 1 },
+              { "name": "Ascii Spec - ubuntu ruby", "os": "ubuntu", "ruby": "ruby", "encoding": "ASCII", "workers": 1 },
+              { "name": "Prism", "os": "ubuntu", "ruby": "2.7", "env": "PARSER_ENGINE=parser_prism", "workers": 1 },
+              { "name": "Prism (native)", "os": "ubuntu", "ruby": "ruby", "env": "PARSER_ENGINE=prism", "workers": 1 }
+            ]
+        # One entry for each worker, with its build's queue.
+        run: |
+          echo "queues=$(jq 'length' <<< "$BUILDS")" >> "$GITHUB_OUTPUT"
+          echo "workers=$(jq -c '[.[] | . as $build | range(1; .workers + 1) | {encoding: "UTF-8", processes: "auto"} + $build + {
+            worker: .,
+            queue: ($build.name | ascii_downcase | gsub("[^a-z0-9.]+"; "-") | sub("-$"; ""))
+          }]' <<< "$BUILDS")" >> "$GITHUB_OUTPUT"
 
-  spec-jruby:
-    name: Spec - JRuby
+  # This job holds the queues: it lists the spec files of each, slowest first
+  # by the time they took in the last run, and waits for the workers below.
+  spec-queues:
+    needs: spec-builds
+    name: Spec - queues
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # The queues let in only the jobs of this run, which prove it with a
+      # token that GitHub signs. A pull request from a fork gets no token:
+      # its queues are open, with a warning.
+      id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: dblock/bored-ci/coordinator@v0
         with:
-          ruby-version: 'jruby' # Latest stable JRuby version
-          bundler-cache: true
-      - name: spec
-        run: bundle exec rake spec
+          list: files
+          queues: ${{ needs.spec-builds.outputs.queues }}
 
-  spec-windows:
-    needs: spec-ubuntu # Don't spend CI resources on slow Windows specs if CI won't pass anyway.
-    name: Spec - windows ${{ matrix.ruby }}
-    runs-on: windows-latest
-    timeout-minutes: 20
+  # The specs: each job is one worker of its build's queue.
+  spec:
+    needs: spec-builds
+    name: ${{ matrix.entry.name }} (${{ matrix.entry.worker }} of ${{ matrix.entry.workers }})
+    runs-on: ${{ matrix.entry.os }}-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
-        ruby:
-          - '2.7'  # Oldest supported version
-          - 'ruby' # Latest stable CRuby version
+        entry: ${{ fromJSON(needs.spec-builds.outputs.workers) }}
 
     steps:
       - uses: actions/checkout@v7
+      - name: Set ${{ matrix.entry.env }}
+        # Set for the whole job, because PARSER_ENGINE changes what the Gemfile resolves to.
+        if: matrix.entry.env
+        shell: bash
+        run: echo "${{ matrix.entry.env }}" >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ matrix.ruby }}
+          ruby-version: ${{ matrix.entry.ruby }}
           bundler-cache: true
       - name: Check requiring libraries successfully
         # See https://github.com/rubocop/rubocop/pull/4523#issuecomment-309136113
+        if: matrix.entry.ruby != 'jruby'
         run: ruby -I lib -r bundler/setup -r rubocop -e 'exit 0'
+      # Each worker loads RSpec once and runs the spec files it takes in
+      # that process, with the external encoding of its build.
       - name: spec
+        uses: dblock/bored-ci/worker@v0
         env:
-          CI_RUBY_VERSION: ${{ matrix.ruby }}
-        run: bundle exec rake spec
-
-  ascii_spec:
-    name: Ascii Spec - ${{ matrix.os }} ${{ matrix.ruby }}
-    runs-on: ${{ matrix.os }}-latest
-    timeout-minutes: 20
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu, windows]
-        ruby:
-          - '2.7'  # Oldest supported version
-          - 'ruby' # Latest stable CRuby version
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+          CI_RUBY_VERSION: ${{ matrix.entry.ruby }}
+          SPEC_ENCODING: ${{ matrix.entry.encoding }}
         with:
-          ruby-version: ${{ matrix.ruby }}
-          bundler-cache: true
-      - name: ascii_spec
-        env:
-          CI_RUBY_VERSION: ${{ matrix.ruby }}
-        run: bundle exec rake ascii_spec
+          queue: ${{ matrix.entry.queue }}
+          workers: ${{ matrix.entry.workers }}
+          batch: ${{ matrix.entry.batch }}
+          processes: ${{ matrix.entry.processes }}
+          # RuboCop is loaded before the encoding is set, as `rake spec` does.
+          serve: >-
+            bundle exec ruby -e 'require "rubocop"; Encoding.default_external = ENV.fetch("SPEC_ENCODING");
+            load File.join(ENV.fetch("BORED_CI_ADAPTERS"), "rspec.rb")'
 
   documentation_check:
     name: Documentation Check
@@ -117,35 +148,3 @@ jobs:
           bundler-cache: true
       - name: Check documentation syntax
         run: bundle exec rake documentation_syntax_check
-
-  prism:
-    runs-on: ubuntu-latest
-    name: Prism
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
-        with:
-          # Specify the minimum Ruby version 2.7 required for Prism to run.
-          ruby-version: 2.7
-          bundler-cache: true
-      - name: spec
-        env:
-          PARSER_ENGINE: parser_prism
-        run: bundle exec rake prism_spec
-
-  native_prism:
-    runs-on: ubuntu-latest
-    name: Prism (native)
-    timeout-minutes: 20
-    env:
-      # Set for the whole job, because it changes what the Gemfile resolves to.
-      PARSER_ENGINE: prism
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: ruby # Latest stable CRuby version
-          bundler-cache: true
-      - name: spec
-        run: bundle exec rake native_prism_spec
