@@ -767,6 +767,69 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
         expect_no_corrections
       end
 
+      it 'does not autocorrect a chained block in a `for` collection' do
+        expect_offense(<<~RUBY)
+          for item in items.map { |value|
+                                ^ Avoid using `{...}` for multi-line blocks.
+            value.name
+          }.compact do
+            use(item)
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'does not autocorrect the receiver of another block in a parenthesized `for` collection' do
+        expect_offense(<<~RUBY)
+          for item in (items&.map { |value|
+                                  ^ Avoid using `{...}` for multi-line blocks.
+            value.name
+          }&.sort_by { |name| name.size }) do
+            use(item)
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'still corrects inside the body of a chained block in a `for` collection' do
+        expect_offense(<<~RUBY)
+          for group in groups.map { |items|
+                                  ^ Avoid using `{...}` for multi-line blocks.
+            items.map { |item|
+                      ^ Avoid using `{...}` for multi-line blocks.
+              item.name
+            }
+          }.compact do
+            use(group)
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          for group in groups.map { |items|
+            items.map do |item|
+              item.name
+            end
+          }.compact do
+            use(group)
+          end
+        RUBY
+      end
+
+      it 'does not autocorrect the receiver of another block in a `while` condition' do
+        expect_offense(<<~RUBY)
+          while items.map { |item|
+                          ^ Avoid using `{...}` for multi-line blocks.
+            item.name
+          }.any? { |name| name }
+            work
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
       it 'registers an offense but does not autocorrect in a parenthesized `until` condition' do
         expect_offense(<<~RUBY)
           until (foo && baz.any? { |x|
@@ -1377,6 +1440,22 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
       RUBY
 
       expect_no_corrections
+    end
+
+    it 'corrects a nested block even when the outer block needs do-end' do
+      expect_offense(<<~RUBY)
+        foo :a do
+               ^^ Prefer `{...}` over `do...end` for blocks.
+          bar do |x| x end
+              ^^ Prefer `{...}` over `do...end` for blocks.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo :a do
+          bar { |x| x }
+        end
+      RUBY
     end
 
     it 'accepts a multi-line block that needs braces to be valid ruby' do
