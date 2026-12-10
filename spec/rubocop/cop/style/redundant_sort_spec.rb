@@ -434,6 +434,86 @@ RSpec.describe RuboCop::Cop::Style::RedundantSort, :config do
     RUBY
   end
 
+  it 'registers an offense when first is called on sort_by with a heredoc after a trailing dot' do
+    expect_offense(<<~RUBY)
+      x = obj.sort_by { |a| a.include?(<<~STR) }.
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `min_by` instead of `sort_by...first`.
+        foo
+      STR
+        first
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = obj.min_by { |a| a.include?(<<~STR) }
+        foo
+      STR
+      #{'  '}
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort with a comment after a trailing dot' do
+    expect_offense(<<~RUBY)
+      x = obj.sort. # comment
+              ^^^^^^^^^^^^^^^ Use `min` instead of `sort...first`.
+        first
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = obj.min # comment
+      #{'  '}
+    RUBY
+  end
+
+  it 'does not register an offense when first is called on sort with a comment after a trailing dot and a modifier `if`' do
+    expect_no_offenses(<<~RUBY)
+      x = obj.sort. # comment
+        first if foo
+    RUBY
+  end
+
+  it 'does not register an offense when first is called on sort with a comment after a trailing dot and a comma' do
+    expect_no_offenses(<<~RUBY)
+      x = foo(obj.sort. # comment
+        first, bar)
+    RUBY
+  end
+
+  it 'does not register an offense when `[]` is called on sort_by with a heredoc body inside the brackets' do
+    expect_no_offenses(<<~RUBY)
+      x = obj.sort_by { |a| a.include?(<<~STR) }[
+        foo
+      STR
+        0]
+    RUBY
+  end
+
+  it 'does not register an offense when `[]` is called on sort with a heredoc body of a sibling argument inside the brackets' do
+    expect_no_offenses(<<~RUBY)
+      foo(<<~STR, obj.sort[
+        bar
+      STR
+        0])
+    RUBY
+  end
+
+  it 'registers an offense when first is called on sort with a comment after the accessor' do
+    expect_offense(<<~RUBY)
+      x = obj.sort.first # comment
+              ^^^^^^^^^^ Use `min` instead of `sort...first`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = obj.min # comment
+    RUBY
+  end
+
+  it 'does not register an offense when `at` is called on sort with a comment in the arguments' do
+    expect_no_offenses(<<~RUBY)
+      x = obj.sort.at( # comment
+        0)
+    RUBY
+  end
+
   it 'registers an offense when first is called on sort_by no block' do
     expect_offense(<<~RUBY)
       [1, 2].sort_by(&:something).first

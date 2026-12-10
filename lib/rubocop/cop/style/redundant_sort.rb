@@ -102,7 +102,12 @@ module RuboCop
         MATCHER
 
         def self.autocorrect_incompatible_with
-          [Style::TrailingCommaInArguments, Style::TrailingCommaInArrayLiteral, Style::TrailingCommaInHashLiteral]
+          [
+            Layout::DotPosition,
+            Style::TrailingCommaInArguments,
+            Style::TrailingCommaInArrayLiteral,
+            Style::TrailingCommaInHashLiteral
+          ]
         end
 
         def on_send(node)
@@ -128,6 +133,7 @@ module RuboCop
 
         def register_offense(node, sort_node, sorter, accessor)
           return if code_after_accessor_kept_apart?(node)
+          return if comment_or_heredoc_body_in_accessor?(node)
 
           message = message(node, sorter, accessor)
           add_offense(offense_range(sort_node, node), message: message) do |corrector|
@@ -152,6 +158,25 @@ module RuboCop
 
         def code_after_accessor(node)
           processed_source.lines[node.last_line - 1][node.source_range.last_column..].strip
+        end
+
+        def comment_or_heredoc_body_in_accessor?(node)
+          range = accessor_range(node)
+          comment_in?(range) || heredoc_body_in?(range)
+        end
+
+        def comment_in?(range)
+          processed_source.comments.any? { |comment| range.contains?(comment.source_range) }
+        end
+
+        def heredoc_body_in?(range)
+          processed_source.ast.each_node(:any_str).any? do |str_node|
+            str_node.heredoc? && range.contains?(str_node.loc.heredoc_body)
+          end
+        end
+
+        def accessor_range(node)
+          node.loc.selector.join(node.source_range.end)
         end
 
         def offense_range(sort_node, node)
@@ -180,12 +205,17 @@ module RuboCop
           if removable_line_break_before_accessor?(node)
             corrector.remove(node.receiver.source_range.end.join(node.source_range.end))
           else
-            corrector.remove(range_between(accessor_start(node), node.source_range.end_pos))
+            remove_dot_and_accessor(corrector, node)
 
             if unremovable_line_break_before_accessor?(node) && with_logical_operator?(node)
               replace_with_logical_operator(corrector, node)
             end
           end
+        end
+
+        def remove_dot_and_accessor(corrector, node)
+          corrector.remove(node.loc.dot) if node.loc.dot
+          corrector.remove(accessor_range(node))
         end
 
         def removable_line_break_before_accessor?(node)
@@ -195,7 +225,11 @@ module RuboCop
         end
 
         def before_accessor_source(node)
-          node.receiver.source_range.end.join((node.loc.dot || node.loc.selector).begin).source
+          selector = node.loc.selector
+          dot = node.loc.dot || selector.begin
+          gap_before_dot = node.receiver.source_range.end.join(dot.begin)
+
+          gap_before_dot.source + dot.end.join(selector.begin).source
         end
 
         def replace_with_logical_operator(corrector, node)
@@ -230,16 +264,6 @@ module RuboCop
 
         def arg_value(node)
           arg_node(node)&.node_parts&.first
-        end
-
-        # This gets the start of the accessor whether it has a dot
-        # (e.g. `.first`) or doesn't (e.g. `[0]`)
-        def accessor_start(node)
-          if node.loc.dot
-            node.loc.dot.begin_pos
-          else
-            node.loc.selector.begin_pos
-          end
         end
 
         def with_logical_operator?(node)
