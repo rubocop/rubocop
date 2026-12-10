@@ -37,14 +37,22 @@ module RuboCop
                         '`always`, `contextual`, `disabled`, or a boolean']
     }.freeze
     PATH_PARAMS = %w[Include Exclude].freeze
-    # Parameters that take more kinds of values than their default shows.
+    # Parameters that take more kinds of values than their default shows, and
+    # the ones that have no default to show any.
     PARAMETER_TYPES = {
-      'AllCops' => { 'SuggestExtensions' => %i[hash boolean] },
+      'AllCops' => { 'SuggestExtensions' => %i[hash boolean],
+                     'CacheRootDirectory' => %i[string],
+                     'TargetRubyVersion' => %i[number string],
+                     'StringLiteralsFrozenByDefault' => %i[boolean] },
       'Layout/EmptyLineBetweenDefs' => { 'NumberOfEmptyLines' => %i[number array] },
       'Layout/LineLength' => { 'AllowHeredoc' => %i[boolean array] },
       'Lint/Debugger' => { 'DebuggerMethods' => %i[hash array],
-                           'DebuggerRequires' => %i[hash array] }
+                           'DebuggerRequires' => %i[hash array] },
+      'Naming/FileName' => { 'Regex' => %i[regexp] },
+      'Style/MagicCommentFormat' => { 'ValueCapitalization' => %i[string] }
     }.freeze
+    # Parameters that many cops have, with no default in any of them.
+    SHARED_PARAMETER_TYPES = { 'IndentationWidth' => %i[number] }.freeze
     TYPE_DESCRIPTIONS = {
       boolean: 'a boolean', number: 'a number', string: 'a string', regexp: 'a regexp',
       array: 'an array', hash: 'a hash'
@@ -52,7 +60,7 @@ module RuboCop
     PRISM_PARSER_ENGINES = %i[parser_prism prism].freeze
     PARSER_GEM_ENGINES = %i[parser_whitequark parser_prism].freeze
     private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS, :BOOLEANS,
-                     :PARAMETER_TYPES, :TYPE_DESCRIPTIONS,
+                     :PARAMETER_TYPES, :SHARED_PARAMETER_TYPES, :TYPE_DESCRIPTIONS,
                      :PRISM_PARSER_ENGINES, :PARSER_GEM_ENGINES
 
     class << self
@@ -60,7 +68,8 @@ module RuboCop
       # the kind its default value is. Empty when nothing says.
       # @api private
       def parameter_types(section, param, default)
-        PARAMETER_TYPES.dig(section, param) || [type_of(default)].compact
+        PARAMETER_TYPES.dig(section, param) || SHARED_PARAMETER_TYPES[param] ||
+          [type_of(default)].compact
       end
 
       # @api private

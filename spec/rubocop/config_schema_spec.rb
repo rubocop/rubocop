@@ -57,6 +57,11 @@ RSpec.describe RuboCop::ConfigSchema do
       .to eq('type' => %w[boolean array null], 'default' => true)
   end
 
+  it 'gives a type to a parameter that has no default' do
+    expect(properties['Layout/IndentationStyle']['properties']['IndentationWidth'])
+      .to eq('type' => %w[number null])
+  end
+
   it 'lets a file unset any parameter' do
     expect(errors_for(<<~YAML)).to be_empty
       AllCops:
