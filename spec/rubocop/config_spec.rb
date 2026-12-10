@@ -156,6 +156,90 @@ RSpec.describe RuboCop::Config do
       end
     end
 
+    context 'when the configuration includes a parameter of the wrong type' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            MaxFilesInCache: lots
+          Metrics/MethodLength:
+            Max: ten
+            CountAsOne: array
+          Layout/ExtraSpacing:
+            AllowForAlignment: 3
+        YAML
+      end
+
+      it 'prints a warning message for each of them' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq(<<~OUTPUT)
+          Warning: AllCops/MaxFilesInCache in .rubocop.yml is supposed to be a number and "lots" is not.
+          Warning: Metrics/MethodLength/Max in .rubocop.yml is supposed to be a number and "ten" is not.
+          Warning: Metrics/MethodLength/CountAsOne in .rubocop.yml is supposed to be an array and "array" is not.
+          Warning: Layout/ExtraSpacing/AllowForAlignment in .rubocop.yml is supposed to be a boolean and 3 is not.
+        OUTPUT
+      end
+    end
+
+    context 'when an inherited file includes a parameter of the wrong type' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          inherit_from: base.yml
+          AllCops:
+            Preview: true
+        YAML
+        create_file('base.yml', <<~YAML)
+          Metrics/MethodLength:
+            Max: ten
+        YAML
+      end
+
+      it 'prints a single warning message, for the inherited file' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq(<<~OUTPUT)
+          Warning: Metrics/MethodLength/Max in base.yml is supposed to be a number and "ten" is not.
+        OUTPUT
+      end
+    end
+
+    context 'when the configuration includes parameters of the right type' do
+      include_context 'mock console output'
+
+      before do
+        create_file(configuration_path, <<~YAML)
+          AllCops:
+            SuggestExtensions: false
+            TargetRubyVersion: 3.3
+          Metrics/MethodLength:
+            Max: 20
+            CountAsOne: [array]
+          Layout/EmptyLineBetweenDefs:
+            NumberOfEmptyLines: [1, 2]
+          Layout/HashAlignment:
+            EnforcedColonStyle: [key, table]
+          Layout/LineLength:
+            AllowHeredoc: [SQL]
+          Layout/IndentationStyle:
+            IndentationWidth: 4
+          Lint/Debugger:
+            DebuggerMethods: [my_debugger]
+          Naming/FileName:
+            Regex: !ruby/regexp /foo/
+          Style/WordArray:
+            MinSize: ~
+            WordRegex: '\A\w+\z'
+        YAML
+      end
+
+      it 'prints no warning' do
+        configuration # ConfigLoader.load_file will validate config
+        expect($stderr.string).to eq('')
+      end
+    end
+
     context 'when the configuration includes any common parameter' do
       # Common parameters are parameters that are not in the default
       # configuration, but are nonetheless allowed for any cop.

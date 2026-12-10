@@ -56,6 +56,7 @@ module RuboCop
         path = file_path(file)
 
         hash = load_yaml_configuration(path)
+        own_hash = hash.transform_values(&:dup)
 
         rubocop_config = Config.create(hash, path, check: false)
         plugins = hash.delete('plugins')
@@ -73,7 +74,7 @@ module RuboCop
         # since both can introduce new cops that need to be considered here.
         add_missing_namespaces(path, hash)
 
-        Config.create(hash, path, check: check)
+        Config.create(hash, path, check: check, own_hash: qualify_cop_names(path, own_hash))
       end
 
       def load_yaml_configuration(absolute_path)
@@ -104,6 +105,20 @@ module RuboCop
           next if q == key
 
           hash[q] = hash.delete(key)
+        end
+      end
+
+      # What the file itself sets, under the names `add_missing_namespaces` gave
+      # its sections, and without the directives that are resolved on loading.
+      def qualify_cop_names(path, own_hash)
+        obsoletion = ConfigObsoletion.new(own_hash)
+
+        directives = %w[plugins require inherit_gem inherit_from]
+
+        own_hash.reject { |key, _| directives.include?(key) }.transform_keys do |key|
+          next key if obsoletion.deprecated_cop_name?(key)
+
+          Cop::Registry.qualified_cop_name(key, path, warn: false)
         end
       end
 

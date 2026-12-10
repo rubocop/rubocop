@@ -33,10 +33,22 @@ module RuboCop
                         '`always`, `contextual`, `disabled`, or a boolean']
     }.freeze
     PATH_PARAMS = %w[Include Exclude].freeze
+    # Parameters that take more kinds of values than their default shows.
+    PARAMETER_TYPES = {
+      'AllCops' => { 'SuggestExtensions' => %i[hash boolean] },
+      'Layout/EmptyLineBetweenDefs' => { 'NumberOfEmptyLines' => %i[number array] },
+      'Layout/LineLength' => { 'AllowHeredoc' => %i[boolean array] },
+      'Lint/Debugger' => { 'DebuggerMethods' => %i[hash array],
+                           'DebuggerRequires' => %i[hash array] }
+    }.freeze
+    TYPE_DESCRIPTIONS = {
+      boolean: 'a boolean', number: 'a number', string: 'a string', regexp: 'a regexp',
+      array: 'an array', hash: 'a hash'
+    }.freeze
     PRISM_PARSER_ENGINES = %i[parser_prism prism].freeze
     PARSER_GEM_ENGINES = %i[parser_whitequark parser_prism].freeze
     private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS, :BOOLEANS,
-                     :CONFIG_CHECK_VALUES,
+                     :CONFIG_CHECK_VALUES, :PARAMETER_TYPES, :TYPE_DESCRIPTIONS,
                      :PRISM_PARSER_ENGINES, :PARSER_GEM_ENGINES
 
     def_delegators :@config, :smart_loaded_path, :for_all_cops
@@ -63,6 +75,7 @@ module RuboCop
       alert_about_unrecognized_cops(invalid_cop_names)
       validate_all_cops_parameters
       validate_parameter_names(valid_cop_names)
+      validate_parameter_types(valid_cop_names)
       validate_enforced_styles(valid_cop_names)
       validate_syntax_cop
       reject_mutually_exclusive_defaults
@@ -341,6 +354,65 @@ module RuboCop
         supported_params = default_config.keys - INTERNAL_PARAMS
 
         yield param, supported_params
+      end
+    end
+
+    # A value of the wrong type either makes the cop fail while it inspects a
+    # file, or is quietly read as something else: a string in place of a list
+    # matches by substring. The type is taken from the default value.
+    def validate_parameter_types(valid_cop_names)
+      valid_cop_names.each do |name|
+        each_mistyped_parameter(name) do |param, value, types|
+          description = types.map { |type| TYPE_DESCRIPTIONS.fetch(type) }.join(' or ')
+
+          warn Rainbow(<<~MESSAGE).yellow
+            Warning: #{name}/#{param} in #{smart_loaded_path} is supposed to be #{description} \
+            and #{value.inspect} is not.
+          MESSAGE
+        end
+      end
+    end
+
+    def each_mistyped_parameter(name)
+      defaults = ConfigLoader.default_configuration[name]
+
+      own_section(name).each do |param, value|
+        next if value.nil? || untyped_parameter?(param)
+
+        types = PARAMETER_TYPES.dig(name, param) || [type_of(defaults[param])].compact
+        yield param, value, types unless types.empty? || accepted_by?(types, value)
+      end
+    end
+
+    # What the file sets itself. Inherited values are checked, and reported, with
+    # the file they come from.
+    def own_section(name)
+      section = @config.own_hash[name]
+
+      section.is_a?(Hash) ? section : {}
+    end
+
+    # Common parameters have checks of their own, and so do enforced styles,
+    # which take a list when the cop allows multiple styles.
+    def untyped_parameter?(param)
+      COMMON_PARAMS.include?(param) || INTERNAL_PARAMS.include?(param) ||
+        param.start_with?('Enforced')
+    end
+
+    def accepted_by?(types, value)
+      type = type_of(value)
+
+      types.include?(type) || (type == :string && types.include?(:regexp))
+    end
+
+    def type_of(value)
+      case value
+      when true, false then :boolean
+      when Numeric then :number
+      when String, Symbol then :string
+      when Regexp then :regexp
+      when Array then :array
+      when Hash then :hash
       end
     end
 
