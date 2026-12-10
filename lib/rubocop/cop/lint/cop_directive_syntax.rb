@@ -214,7 +214,7 @@ module RuboCop
 
           registry = directive_comment.cop_registry
           directive_names(directive_comment).find do |name|
-            next false if registry.department?(name)
+            next false if registry.department?(name) || ConfigObsoletion.renamed_cop_name(name)
 
             qualified = registry.qualified_cop_name(name, nil, warn: false)
             !registry.contains_cop_matching?([qualified])

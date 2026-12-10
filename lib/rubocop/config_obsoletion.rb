@@ -30,6 +30,7 @@ module RuboCop
       def reset!
         @global = nil
         @deprecated_names = {}
+        @renamed_cop_names = nil
         LOAD_RULES_CACHE[rules_cache_key] = nil
       end
 
@@ -57,6 +58,14 @@ module RuboCop
 
           rule.old_name
         end
+      end
+
+      def renamed_cop_name(old_name)
+        @renamed_cop_names ||= global.rules.each_with_object({}) do |rule, names|
+          names[rule.old_name] = rule.new_name if rule.is_a?(RenamedCop) && rule.warning?
+        end
+
+        @renamed_cop_names[old_name]
       end
     end
 

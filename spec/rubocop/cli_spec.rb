@@ -595,6 +595,57 @@ RSpec.describe RuboCop::CLI, :isolated_environment do
       RESULT
     end
 
+    context 'when a directive names a cop by the old name it was renamed from with a warning', :mock_obsoletion do
+      before do
+        create_file(obsoletion_configuration_path, <<~YAML)
+          renamed:
+            Style/OldFor:
+              new_name: Style/For
+              severity: warning
+        YAML
+        create_file('example.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          for x in [1] do puts x end # rubocop:disable Style/OldFor
+          puts 123456 # rubocop:disable Style/OldFor, Style/NumericLiterals
+        RUBY
+      end
+
+      it 'disables the renamed cop and reports the old name when it is redundant' do
+        expect(cli.run(['--format', 'emacs', 'example.rb'])).to eq(1)
+        expect($stdout.string).to eq(<<~RESULT)
+          #{abs('example.rb')}:4:31: W: [Correctable] Lint/RedundantCopDisableDirective: Unnecessary disabling of `Style/For`.
+        RESULT
+      end
+
+      it 'does not report an enable that closes a disable by the other name' do
+        create_file('example.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          # rubocop:disable Style/OldFor
+          for x in [1] do puts x end
+          # rubocop:enable Style/For
+          for y in [2] do puts y end
+        RUBY
+
+        expect(cli.run(['--format', 'emacs', 'example.rb'])).to eq(1)
+        expect($stdout.string).to eq(<<~RESULT)
+          #{abs('example.rb')}:6:1: C: [Correctable] Style/For: Prefer `each` over `for`.
+        RESULT
+      end
+
+      it 'removes the old name when it is redundant' do
+        cli.run(['--autocorrect', '--format', 'emacs', 'example.rb'])
+
+        expect(File.read('example.rb')).to eq(<<~RUBY)
+          # frozen_string_literal: true
+
+          for x in [1] do puts x end # rubocop:disable Style/OldFor
+          puts 123456 # rubocop:disable Style/NumericLiterals
+        RUBY
+      end
+    end
+
     it 'can disable cops for the following statement with `disable-next`' do
       create_file('example.rb', <<~RUBY)
         # frozen_string_literal: true

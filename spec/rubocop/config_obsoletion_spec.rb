@@ -793,6 +793,30 @@ RSpec.describe RuboCop::ConfigObsoletion do
     end
   end
 
+  describe '.renamed_cop_name', :isolated_environment, :mock_obsoletion do
+    before do
+      create_file(obsoletion_configuration_path, <<~YAML)
+        renamed:
+          Lint/ErrorCop: Lint/NewErrorCop
+          Lint/WarningCop:
+            new_name: Lint/NewWarningCop
+            severity: warning
+      YAML
+    end
+
+    it 'returns the new name of a cop renamed with a warning' do
+      expect(described_class.renamed_cop_name('Lint/WarningCop')).to eq('Lint/NewWarningCop')
+    end
+
+    it 'returns nil for a cop renamed with an error' do
+      expect(described_class.renamed_cop_name('Lint/ErrorCop')).to be_nil
+    end
+
+    it 'returns nil for a cop that has not been renamed' do
+      expect(described_class.renamed_cop_name('Lint/NewWarningCop')).to be_nil
+    end
+  end
+
   describe '#messages', :isolated_environment, :mock_obsoletion do
     let(:hash) do
       { 'Lint/ErrorCop' => { 'Enabled' => true }, 'Lint/WarningCop' => { 'Enabled' => true } }
