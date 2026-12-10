@@ -406,16 +406,23 @@ module RuboCop
     # file, or is quietly read as something else: a string in place of a list
     # matches by substring. The type is taken from the default value.
     def validate_parameter_types(valid_cop_names)
-      valid_cop_names.each do |name|
-        each_mistyped_parameter(name) do |param, value, types|
-          description = types.map { |type| TYPE_DESCRIPTIONS.fetch(type) }.join(' or ')
+      messages = valid_cop_names.flat_map { |name| mistyped_parameter_messages(name) }
+      return if messages.empty?
+      # Under `Preview` these are errors, as they will be in the next major release.
+      raise ValidationError, messages.join("\n") if @config.preview?(preview: ConfigLoader.preview)
 
-          warn Rainbow(<<~MESSAGE).yellow
-            Warning: #{name}/#{param} in #{smart_loaded_path} is supposed to be #{description} \
-            and #{value.inspect} is not.
-          MESSAGE
-        end
+      messages.each { |message| warn Rainbow("Warning: #{message}").yellow }
+    end
+
+    def mistyped_parameter_messages(name)
+      messages = []
+      each_mistyped_parameter(name) do |param, value, types|
+        description = types.map { |type| TYPE_DESCRIPTIONS.fetch(type) }.join(' or ')
+
+        messages << "#{name}/#{param} in #{smart_loaded_path} is supposed to be #{description} " \
+                    "and #{value.inspect} is not."
       end
+      messages
     end
 
     def each_mistyped_parameter(name)
