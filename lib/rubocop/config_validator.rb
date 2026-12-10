@@ -15,6 +15,9 @@ module RuboCop
                          VersionAdded VersionChanged VersionRemoved
                          Reference References Safe SafeAutoCorrect].freeze
     # @api private
+    DEPARTMENT_PARAMS = (COMMON_PARAMS + %w[NewCops StyleGuideBaseURL DocumentationBaseURL
+                                            DocumentationExtension]).freeze
+    # @api private
     NEW_COPS_VALUES = %w[pending disable enable].freeze
     # @api private
     NEW_COPS_VERSION_PATTERN = /\A\d+(\.\d+)*\z/.freeze
@@ -74,8 +77,8 @@ module RuboCop
       check_obsoletions
       alert_about_unrecognized_cops(invalid_cop_names)
       validate_all_cops_parameters
-      validate_parameter_names(valid_cop_names)
-      validate_parameter_types(valid_cop_names)
+      validate_parameters(valid_cop_names)
+      validate_department_parameter_names(invalid_cop_names)
       validate_enforced_styles(valid_cop_names)
       validate_syntax_cop
       reject_mutually_exclusive_defaults
@@ -328,6 +331,11 @@ module RuboCop
       end
     end
 
+    def validate_parameters(valid_cop_names)
+      validate_parameter_names(valid_cop_names)
+      validate_parameter_types(valid_cop_names)
+    end
+
     def validate_parameter_names(valid_cop_names)
       valid_cop_names.each do |name|
         each_invalid_parameter(name) do |param, supported_params|
@@ -340,6 +348,30 @@ module RuboCop
           MESSAGE
         end
       end
+    end
+
+    # A department that the default configuration has no section for takes only
+    # the parameters that are common to its cops. Departments of custom cops
+    # are left alone, as nothing says what those cops read.
+    def validate_department_parameter_names(names)
+      names.each do |name|
+        next unless configured_department?(name)
+
+        (own_section(name).keys - DEPARTMENT_PARAMS).each do |param|
+          warn Rainbow(<<~MESSAGE).yellow
+            Warning: #{name} does not support #{param} parameter.
+
+            Supported parameters are:
+
+              - #{DEPARTMENT_PARAMS.join("\n  - ")}
+          MESSAGE
+        end
+      end
+    end
+
+    def configured_department?(name)
+      Cop::Registry.global.department?(name) &&
+        ConfigLoader.default_configuration.keys.any? { |key| key.start_with?("#{name}/") }
     end
 
     def each_invalid_parameter(cop_name)
