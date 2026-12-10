@@ -71,15 +71,11 @@ module RuboCop
           new_argument = replacement(regexp_node)
 
           if new_argument.include?('"')
-            new_argument.gsub!("'", "\\\\'")
+            escape_single_quotes!(new_argument)
             new_argument.gsub!('\"', '"')
             quote = "'"
           elsif new_argument.include?("\\'")
-            # Add a backslash before single quotes preceded by an even number of backslashes.
-            # An even number (including zero) of backslashes before a quote means the quote itself
-            # is not escaped.
-            # Otherwise an odd number means the quote is already escaped so this doesn't touch it.
-            new_argument.gsub!(/(?<!\\)((?:\\\\)*)'/) { "#{::Regexp.last_match(1)}\\'" }
+            escape_single_quotes!(new_argument)
             quote = "'"
           elsif new_argument.include?('\'')
             new_argument.gsub!("'", "\\\\'")
@@ -110,6 +106,14 @@ module RuboCop
             char.delete!('\\') unless STR_SPECIAL_CHARS.include?(char)
             char
           end.join
+        end
+
+        # Add a backslash before single quotes preceded by an even number of backslashes.
+        # An even number (including zero) of backslashes before a quote means the quote itself
+        # is not escaped.
+        # Otherwise an odd number means the quote is already escaped so this doesn't touch it.
+        def escape_single_quotes!(string)
+          string.gsub!(/(?<!\\)((?:\\\\)*)'/) { "#{::Regexp.last_match(1)}\\'" }
         end
 
         # `#{`, `#$` and `#@` would start an interpolation in a double-quoted string.

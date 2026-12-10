@@ -36,6 +36,39 @@ RSpec.describe RuboCop::Cop::Style::RedundantRegexpArgument, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects when using double quote and escaped single quote characters' do
+    expect_offense(<<~'RUBY')
+      str.gsub(/"\'/, '')
+               ^^^^^ Use string `'"\''` as argument instead of regexp `/"\'/`.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      str.gsub('"\'', '')
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using escaped single quote and escaped double quote characters' do
+    expect_offense(<<~'RUBY')
+      str.gsub(/\'\"/, '')
+               ^^^^^^ Use string `'\'"'` as argument instead of regexp `/\'\"/`.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      str.gsub('\'"', '')
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using backslash, escaped single quote and double quote characters' do
+    expect_offense(<<~'RUBY')
+      str.gsub(/\\\'"/, '')
+               ^^^^^^^ Use string `'\\\'"'` as argument instead of regexp `/\\\'"/`.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      str.gsub('\\\'"', '')
+    RUBY
+  end
+
   it 'registers an offense and corrects when using double quote character' do
     expect_offense(<<~RUBY)
       str.gsub(/"/)
