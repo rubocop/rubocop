@@ -51,6 +51,8 @@ module RuboCop
           selector = node.loc.selector
 
           add_offense(selector) do |corrector|
+            next if heredoc_before_sort?(node, selector)
+
             autocorrect(corrector, node.loc.dot, selector)
           end
         end
@@ -70,6 +72,13 @@ module RuboCop
 
         def sort_with_comparator?(node)
           node.parent&.any_block_type? || node.last_argument&.block_pass_type?
+        end
+
+        def heredoc_before_sort?(node, selector)
+          gap = node.receiver.source_range.end.join(selector.begin)
+          return false if gap.single_line?
+
+          processed_source.tokens_within(gap).any? { |token| token.type == :tSTRING_END }
         end
 
         def autocorrect(corrector, dot, selector)
