@@ -111,6 +111,19 @@ at the top of `.rubocop.yml`:
 
 Make the schema again after you upgrade RuboCop or one of its plugins.
 
+If you'd rather not keep a file around, every release publishes a schema for
+RuboCop's own cops:
+
+[source,yaml]
+----
+# yaml-language-server: $schema=https://docs.rubocop.org/rubocop/_attachments/config_schema.json
+----
+
+That one doesn't know the cops of any extension. It checks only the common
+parameters of a cop that isn't RuboCop's, like `Enabled` and `Exclude`. The
+address above is that of the latest release, and the schema of an earlier one
+has the version in it, as in `rubocop/1.94/_attachments/config_schema.json`.
+
 [#fail-level]
 == Choosing what fails a run
 
