@@ -294,6 +294,80 @@ RSpec.describe RuboCop::Cop::Style::RedundantSelf, :config do
   end
 
   context 'Ruby 3.4', :ruby34 do
+    it 'allows `self.it` in a block with explicit parameters' do
+      expect_no_offenses('items.each { |item| self.it }')
+    end
+
+    it 'allows `self.it` in a block with an explicitly empty parameter list' do
+      expect_no_offenses('items.each { || self.it }')
+    end
+
+    it 'allows `self.it` in a block with numbered parameters' do
+      expect_no_offenses('items.map { [_1, self.it] }')
+    end
+
+    it 'allows `self.it` in a block with an implicit `it` parameter' do
+      expect_no_offenses('items.map { [it, self.it] }')
+    end
+
+    it 'allows `self.it()` in a block with explicit parameters' do
+      expect_no_offenses('items.each { |item| self.it() }')
+    end
+
+    it 'allows `self.it` in a block parameter default' do
+      expect_no_offenses('items.each { |item = self.it| item }')
+    end
+
+    it 'registers an offense when `it` is called with an argument or a block' do
+      expect_offense(<<~RUBY)
+        items.each do |item|
+          self.it(item)
+          ^^^^ Redundant `self` detected.
+          self.it { item }
+          ^^^^ Redundant `self` detected.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        items.each do |item|
+          it(item)
+          it { item }
+        end
+      RUBY
+    end
+
+    it 'uses the outer scope for the call to which a block is passed' do
+      expect_no_offenses('items.each { |item| self.it.map { |value| value } }')
+
+      expect_offense(<<~RUBY)
+        self.it.map { |value| value }
+        ^^^^ Redundant `self` detected.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        it.map { |value| value }
+      RUBY
+    end
+
+    it 'registers an offense in a method defined inside a block' do
+      expect_offense(<<~RUBY)
+        items.each do |item|
+          def lookup
+            self.it
+            ^^^^ Redundant `self` detected.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        items.each do |item|
+          def lookup
+            it
+          end
+        end
+      RUBY
+    end
+
     it 'registers an offense for self usage in itblocks' do
       expect_offense(<<~RUBY)
         %w[x y z].select do
