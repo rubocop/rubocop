@@ -609,6 +609,30 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLinesAroundAccessModifier, :config do
           end
         end
       end
+
+      context 'when access modifier is at the end of file' do
+        it 'does not register an offense when it is the only line without trailing newline' do
+          expect_no_offenses(access_modifier)
+        end
+
+        it 'does not register an offense when it is the only line with trailing newline' do
+          expect_no_offenses("#{access_modifier}\n")
+        end
+
+        it 'registers an offense and corrects when preceded by code' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            foo
+            %{access_modifier}
+            ^{access_modifier} Keep a blank line before and after `%{access_modifier}`.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            foo
+
+            #{access_modifier}
+          RUBY
+        end
+      end
     end
   end
 
@@ -878,6 +902,26 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLinesAroundAccessModifier, :config do
         expect_no_offenses(<<~RUBY)
           #{access_modifier}
         RUBY
+      end
+
+      context 'when access modifier is at the end of file' do
+        it 'does not register an offense when it is the only line without trailing newline' do
+          expect_no_offenses(access_modifier)
+        end
+
+        it 'registers an offense and corrects when preceded by code' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            foo
+            %{access_modifier}
+            ^{access_modifier} Keep a blank line before `%{access_modifier}`.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            foo
+
+            #{access_modifier}
+          RUBY
+        end
       end
     end
   end
