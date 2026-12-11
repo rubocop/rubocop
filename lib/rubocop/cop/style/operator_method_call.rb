@@ -28,23 +28,31 @@ module RuboCop
         INVALID_SYNTAX_ARG_TYPES = %i[
           splat kwsplat forwarded_args forwarded_restarg forwarded_kwrestarg block_pass
         ].freeze
+        OPERATOR_PRECEDENCE = {
+          :** => 8,
+          :* => 7, :/ => 7, :% => 7,
+          :+ => 6, :- => 6,
+          :<< => 5, :>> => 5,
+          :& => 4,
+          :| => 3, :^ => 3,
+          :> => 2, :>= => 2, :< => 2, :<= => 2,
+          :<=> => 1, :== => 1, :=== => 1, :!= => 1, :=~ => 1, :!~ => 1
+        }.freeze
 
         def self.autocorrect_incompatible_with
           [Style::TrailingCommaInArguments]
         end
 
-        # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         def on_send(node)
-          return unless (dot = node.loc.dot)
-          return if node.receiver.const_type? || !node.arguments.one? || node.block_literal?
+          return unless target_operator_method_call?(node)
 
-          return unless (rhs = node.first_argument)
-          return if method_call_with_parenthesized_arg?(rhs)
-          return if invalid_syntax_argument?(rhs)
+          dot = node.loc.dot
+          rhs = node.first_argument
 
           add_offense(dot) do |corrector|
             remove_trailing_comma(corrector, node)
-            wrap_in_parentheses_if_chained(corrector, node)
+            wrap_in_parentheses_if_chained(corrector, node, rhs)
+            wrap_rhs_in_parentheses_if_needed(corrector, node, rhs)
             corrector.replace(dot, ' ')
 
             selector = node.loc.selector
@@ -53,6 +61,18 @@ module RuboCop
         end
 
         private
+
+        def target_operator_method_call?(node)
+          return false unless operator_send_with_dot?(node)
+          return false if node.receiver.const_type? || !node.arguments.one? || node.block_literal?
+          return false unless (rhs = node.first_argument)
+
+          !method_call_with_parenthesized_arg?(rhs) && !invalid_syntax_argument?(rhs)
+        end
+
+        def operator_send_with_dot?(node)
+          node.send_type? && node.loc.dot && RESTRICT_ON_SEND.include?(node.method_name)
+        end
 
         # Checks for an acceptable case of `foo.+(bar).baz`.
         def method_call_with_parenthesized_arg?(argument)
@@ -76,14 +96,61 @@ module RuboCop
           corrector.remove(comma.pos) if comma&.comma?
         end
 
-        def wrap_in_parentheses_if_chained(corrector, node)
+        def wrap_in_parentheses_if_chained(corrector, node, rhs)
           return unless chained?(node)
 
           if node.parenthesized?
-            ParenthesesCorrector.correct(corrector, node)
+            unless require_parentheses_for_rhs?(node, rhs)
+              ParenthesesCorrector.correct(corrector, node)
+            end
             corrector.insert_after(node.loc.selector, ' ')
           end
           corrector.wrap(node, '(', ')')
+        end
+
+        def wrap_rhs_in_parentheses_if_needed(corrector, node, rhs)
+          return if node.parenthesized? || !require_parentheses_for_rhs?(node, rhs)
+
+          corrector.wrap(rhs, '(', ')')
+        end
+
+        def require_parentheses_for_rhs?(node, rhs)
+          return false if rhs.begin_type?
+          return true if low_precedence_rhs?(rhs)
+          return false unless rhs.type?(:call, :super, :yield)
+
+          return lower_or_equal_precedence_operator?(node, rhs) if binary_operator_without_dot?(rhs)
+
+          unparenthesized_call_argument?(rhs)
+        end
+
+        def low_precedence_rhs?(rhs)
+          rhs.assignment? ||
+            rhs.type?(:and, :or, :range, :rescue) ||
+            (rhs.if_type? && (rhs.ternary? || rhs.modifier_form?)) ||
+            (rhs.defined_type? && !rhs.parenthesized?)
+        end
+
+        def binary_operator_without_dot?(rhs)
+          rhs.send_type? && !rhs.loc.dot &&
+            OPERATOR_PRECEDENCE.key?(rhs.method_name) && rhs.arguments.one?
+        end
+
+        def lower_or_equal_precedence_operator?(node, rhs)
+          rhs_prec = OPERATOR_PRECEDENCE[rhs.method_name]
+          node_prec = OPERATOR_PRECEDENCE[node.method_name]
+          return rhs_prec < node_prec if node.method?(:**)
+
+          rhs_prec <= node_prec
+        end
+
+        def unparenthesized_call_argument?(rhs)
+          return false if rhs.parenthesized?
+          return true if rhs.call_type? && rhs.prefix_not?
+
+          rhs.arguments? &&
+            !(rhs.call_type? && rhs.method?(:[])) &&
+            !target_operator_method_call?(rhs)
         end
 
         def insert_space_after?(node)

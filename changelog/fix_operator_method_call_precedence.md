@@ -1,0 +1,1 @@
+* [#16633](https://github.com/rubocop/rubocop/pull/16633): Fix an incorrect autocorrect for `Style/OperatorMethodCall` when the right-hand side requires parentheses to preserve operator precedence or valid syntax. ([@ken3ypa][])
