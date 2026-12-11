@@ -1445,6 +1445,75 @@ RSpec.describe 'RuboCop::CLI --auto-gen-config', :isolated_environment do # rubo
       expect(File.readlines('.rubocop_todo.yml')[1].chomp).to eq(command)
     end
 
+    # A parallel worker inspects files in its own process.
+    if RUBY_ENGINE == 'ruby' && !RuboCop::Platform.windows?
+      context 'when --parallel is given' do
+        let(:dotfile) { "AllCops:\n  SuggestExtensions: false\n" }
+        let(:only_exclude_args) do
+          %w[--auto-gen-config --auto-gen-only-exclude --exclude-limit 2 --no-auto-gen-timestamp]
+        end
+
+        before do
+          # `Style/StringLiterals` (an `EnforcedStyle` cop) sees both styles,
+          # each style in a different file.
+          create_file('quotes_double.rb', ['x = "double"', 'y = "quotes"', 'puts x, y'])
+          create_file('quotes_single.rb', ["puts 'single'"])
+          # `Style/WordArray` and `Style/SymbolArray` detect a `MinSize` from
+          # the brackets and the percent literals they see.
+          create_file('arrays_brackets.rb', ["A = ['a', 'b'].freeze", 'B = [:a, :b].freeze'])
+          create_file('arrays_percent.rb', ['A = %w[a b c].freeze', 'B = %i[a b c].freeze'])
+          # `Metrics/MethodLength` has offenses in more files than the exclude
+          # limit, so a `Max` is generated from the longest method.
+          [11, 13, 15].each do |length|
+            create_file("method_#{length}.rb",
+                        ['def long', *Array.new(length) { |i| "  puts #{i}" }, 'end'])
+          end
+        end
+
+        # Generates the todo file from the same starting point every time.
+        def generate_todo(args)
+          create_file('.rubocop.yml', dotfile)
+          FileUtils.rm_f('.rubocop_todo.yml')
+          reset_process_state
+          $stdout = StringIO.new
+
+          expect(cli.run([*args, '--debug'])).to eq(0)
+          File.read('.rubocop_todo.yml')
+        end
+
+        # Clears the state an earlier run in this process leaves behind.
+        def reset_process_state
+          RuboCop::Formatter::DisabledConfigFormatter.config_to_allow_offenses = {}
+          RuboCop::Formatter::DisabledConfigFormatter.detected_styles = {}
+          RuboCop::ConfigLoader.default_configuration = nil
+          RuboCop::ConfigFinder.project_root = nil
+          RuboCop::ExcludeLimit.tmp_dir = nil
+          RuboCop::PathUtil.reset_pwd
+        end
+
+        it 'generates the same file as a serial run with --auto-gen-only-exclude' do
+          serial_todo = generate_todo(only_exclude_args)
+          expect($stdout.string).not_to include('Running parallel inspection')
+
+          parallel_todo = generate_todo([*only_exclude_args, '--parallel'])
+          expect($stdout.string).to include('Running parallel inspection')
+
+          expect(parallel_todo).to eq(serial_todo)
+          expect(serial_todo.lines.grep(/^[^#]/).join).to include(<<~YAML)
+            Metrics/MethodLength:
+              Max: 15
+          YAML
+          expect(serial_todo).not_to match(/EnforcedStyle:|MinSize:/)
+        end
+
+        it 'inspects the files serially without --auto-gen-only-exclude' do
+          generate_todo(%w[--auto-gen-config --no-auto-gen-timestamp --parallel])
+
+          expect($stdout.string).not_to include('Running parallel inspection')
+        end
+      end
+    end
+
     it 'does not include a timestamp when --no-auto-gen-timestamp is used' do
       create_file('example1.rb', ['$!'])
       expect(cli.run(['--auto-gen-config', '--no-auto-gen-timestamp'])).to eq(0)

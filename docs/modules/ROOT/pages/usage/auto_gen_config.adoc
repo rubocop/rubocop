@@ -85,3 +85,14 @@ By default, when generating the `.rubocop_todo.yml`, if one style is used
 for all files, these cops will add the settings for the style being used.
 If you want to exclude on a file-by-file basis,
 add the `--no-auto-gen-enforced-style` option along with `--auto-gen-config`.
+`--auto-gen-only-exclude` does the same, and also leaves out the other
+settings cops work out from the code, such as `MinSize`.
+
+== Running in parallel
+
+`--auto-gen-config` inspects files one at a time, even with `--parallel`,
+because the settings that cops work out from the code (such as
+`EnforcedStyle`) are collected in a single process. With
+`--auto-gen-only-exclude` the todo file is built from the offenses alone, so
+`rubocop --auto-gen-config --auto-gen-only-exclude --parallel` inspects the
+files in parallel and generates the same file as a serial run.
