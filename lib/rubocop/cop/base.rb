@@ -234,7 +234,10 @@ module RuboCop
       #
       # Overriding this method allows the cop to indicate to RuboCop's
       # ResultCache system when those external dependencies change,
-      # ie when the ResultCache should be invalidated.
+      # ie when the ResultCache should be invalidated. With the project
+      # index, only the results of the cops that return a checksum are
+      # invalidated: the others keep theirs, so a cop that reads anything
+      # besides the inspected file must override this method.
       def external_dependency_checksum
         nil
       end
