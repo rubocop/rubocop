@@ -112,6 +112,32 @@ module RuboCop
       File.basename(gem_dir).delete_prefix('rbs-')
     end
 
+    # The directories of the gems in the project's bundle, without those sourced from
+    # a path inside the project: their code is the project's, like that of its own
+    # gem. The result is memoized for the lifetime of the process.
+    def bundled_gem_directories
+      @bundled_gem_directories ||= find_bundled_gem_directories.freeze
+    end
+
+    def find_bundled_gem_directories
+      return [] unless defined?(Bundler) && Bundler::SharedHelpers.in_bundle?
+
+      root = File.join(Bundler.root.to_s, '')
+      Bundler.load.specs.reject { |spec| project_sourced?(spec, root) }.map(&:full_gem_path)
+    rescue StandardError
+      []
+    end
+
+    # `gemspec` in a Gemfile is a path source too. A git source inherits from
+    # the path one, but its checkout is not part of the project.
+    def project_sourced?(spec, root)
+      source = spec.source
+      return false unless source.is_a?(Bundler::Source::Path)
+      return false if source.is_a?(Bundler::Source::Git)
+
+      File.join(spec.full_gem_path, '').start_with?(root)
+    end
+
     # The Ruby source files of every gem in the project's bundle, for
     # `AllCops/ProjectIndexIncludesGems`. Returns an empty array when RuboCop
     # does not run inside Bundler, so the option silently degrades to
