@@ -17,7 +17,8 @@ module RuboCop
                       'cops are enabled (via eg. Include/Exclude), and so that certain cops ' \
                       'like Naming/FileName can be checked.'
     EXITING_OPTIONS = %i[
-      version verbose_version show_cops list_enabled_cops_for show_docs_url explain lsp mcp
+      version verbose_version show_cops list_enabled_cops_for show_docs_url show_config_schema
+      explain lsp mcp
     ].freeze
     DEFAULT_MAXIMUM_EXCLUSION_ITEMS = 15
 
@@ -280,6 +281,7 @@ module RuboCop
         option(opts, '--show-docs-url [COP1,COP2,...]') do |list|
           @options[:show_docs_url] = list.nil? ? [] : list.split(',')
         end
+        option(opts, '--show-config-schema')
         option(opts, '--explain COP1,COP2,...') do |list|
           @options[:explain] = list.split(',')
         end
@@ -711,6 +713,9 @@ module RuboCop
                                          'documentation.'],
       show_docs_url:                    ['Display url to documentation for the given',
                                          'cops, or base url by default.'],
+      show_config_schema:               ['Print a JSON schema for configuration files,',
+                                         'for editors to complete and check them with.',
+                                         'It covers the cops of the loaded plugins.'],
       fail_fast:                        ['Inspect files in order of modification',
                                          'time and stop after the first file',
                                          'containing offenses.'],

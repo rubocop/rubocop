@@ -86,6 +86,44 @@ default settings that all configurations inherit from. Project and personal
 default ones. If there is no `.rubocop.yml` file in the project, home or XDG
 directories, `config/default.yml` will be used.
 
+[#config-schema]
+== Checking the configuration in your editor
+
+RuboCop can print a https://json-schema.org[JSON schema] for its configuration
+files. An editor that runs the
+https://github.com/redhat-developer/yaml-language-server[YAML language server]
+uses it to complete the names of cops and parameters, to show what a cop does,
+and to mark a misspelled name or a value of the wrong type as you write it.
+
+[source,sh]
+----
+$ rubocop --show-config-schema > .rubocop.schema.json
+----
+
+The schema is made for the project you run the command in, so it has the cops
+of the plugins that the project loads. Point the editor at it with a comment
+at the top of `.rubocop.yml`:
+
+[source,yaml]
+----
+# yaml-language-server: $schema=.rubocop.schema.json
+----
+
+Make the schema again after you upgrade RuboCop or one of its plugins.
+
+If you'd rather not keep a file around, every release publishes a schema for
+RuboCop's own cops:
+
+[source,yaml]
+----
+# yaml-language-server: $schema=https://docs.rubocop.org/rubocop/_attachments/config_schema.json
+----
+
+That one doesn't know the cops of any extension. It checks only the common
+parameters of a cop that isn't RuboCop's, like `Enabled` and `Exclude`. The
+address above is that of the latest release, and the schema of an earlier one
+has the version in it, as in `rubocop/1.94/_attachments/config_schema.json`.
+
 [#fail-level]
 == Choosing what fails a run
 
