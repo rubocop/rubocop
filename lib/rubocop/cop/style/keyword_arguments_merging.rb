@@ -37,11 +37,11 @@ module RuboCop
           return unless (ancestor = node.parent&.parent)
 
           merge_kwargs?(ancestor) do |merge_node, hash_node, other_hash_node|
-            # A block-pass argument (e.g. `merge(other, &block)`) has no keyword
-            # equivalent, so spreading it would produce invalid Ruby (`**&block`).
-            next if other_hash_node.any?(&:block_pass_type?)
+            next if other_hash_node.any? { |arg| arg.type?(:block_pass, :splat, :forwarded_args) }
 
             add_offense(merge_node) do |corrector|
+              next if contains_heredoc?(node)
+
               autocorrect(corrector, node, hash_node, other_hash_node)
             end
           end
@@ -49,21 +49,22 @@ module RuboCop
 
         private
 
-        def autocorrect(corrector, kwsplat_node, hash_node, other_hash_node)
-          other_hash_node_replacement =
-            other_hash_node.map do |node|
-              if node.hash_type?
-                if node.braces?
-                  node.source[1...-1]
-                else
-                  node.source
-                end
-              else
-                "**#{node.source}"
-              end
-            end.join(', ')
+        def contains_heredoc?(node)
+          node.each_descendant(:any_str).any?(&:heredoc?)
+        end
 
-          corrector.replace(kwsplat_node, "**#{hash_node.source}, #{other_hash_node_replacement}")
+        def autocorrect(corrector, kwsplat_node, hash_node, other_hash_node)
+          replacements = other_hash_node.filter_map { |arg| format_argument(arg) }
+          replacement = ["**#{hash_node.source}", *replacements].join(', ')
+
+          corrector.replace(kwsplat_node, replacement)
+        end
+
+        def format_argument(node)
+          return "**#{node.source}" unless node.hash_type?
+          return if node.children.empty?
+
+          node.braces? ? node.source[1...-1] : node.source
         end
       end
     end
