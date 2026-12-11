@@ -64,6 +64,11 @@ module RuboCop
           message
         end
 
+        # A change can break the syntax of a line far from it.
+        def on_changed_lines?(_range)
+          true
+        end
+
         def find_severity(_range, _severity)
           :fatal
         end

@@ -48,6 +48,9 @@ $ rubocop --only Rails/Blank,Layout/HeredocIndentation,Naming/FileName
 | `--changed[=REVISION]`
 | Inspect only the files that differ from a git revision, defaulting to `HEAD`. Untracked files count as changed.
 
+| `--changed-lines`
+| Like `--changed`, and report only the offenses on the lines that differ. See xref:usage/getting_started.adoc#changed-lines[Only the Changed Lines].
+
 | `-d/--debug`
 | Displays some extra debug output.
 

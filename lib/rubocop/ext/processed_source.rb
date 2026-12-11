@@ -6,6 +6,12 @@ module RuboCop
     module ProcessedSource
       attr_accessor :registry, :config
 
+      # The lines `--changed-lines` narrows the offenses to, counted from 1.
+      # `nil` when the option isn't used or the whole file is new.
+      #
+      # @return [Set<Integer>, nil]
+      attr_accessor :changed_lines
+
       def comment_config
         @comment_config ||= CommentConfig.new(self)
       end
