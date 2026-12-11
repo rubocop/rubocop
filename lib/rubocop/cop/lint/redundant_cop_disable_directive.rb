@@ -414,8 +414,20 @@ module RuboCop
         def cop_range(comment, cop)
           cop = remove_department_marker(cop)
           matching_range(comment.source_range, cop) ||
+            deprecated_name_range(comment, cop) ||
             matching_range(comment.source_range, Badge.parse(cop).cop_name) ||
             raise("Couldn't find #{cop} in comment: #{comment.text}")
+        end
+
+        # A directive can name a renamed cop by its old name. It is looked for before the
+        # unqualified name, which could match the end of the old name.
+        def deprecated_name_range(comment, cop)
+          ConfigObsoletion.deprecated_names_for(cop).each do |name|
+            range = matching_range(comment.source_range, name)
+            return range if range
+          end
+
+          nil
         end
 
         def matching_range(haystack, needle)
