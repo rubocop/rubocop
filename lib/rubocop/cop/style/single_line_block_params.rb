@@ -70,9 +70,19 @@ module RuboCop
           corrector.replace(node.arguments, "|#{joined_block_arguments}|")
 
           node.each_descendant(:lvar) do |lvar|
-            if (preferred_lvar = preferred_block_arguments[lvar.source])
-              corrector.replace(lvar, preferred_lvar)
-            end
+            next unless (preferred_lvar = preferred_block_arguments[lvar.name.to_s])
+
+            replace_lvar(corrector, lvar, preferred_lvar)
+          end
+        end
+
+        def replace_lvar(corrector, lvar, preferred_lvar)
+          parent = lvar.parent
+
+          if parent.pair_type? && parent.value_omission?
+            corrector.insert_after(parent, " #{preferred_lvar}")
+          else
+            corrector.replace(lvar, preferred_lvar)
           end
         end
 

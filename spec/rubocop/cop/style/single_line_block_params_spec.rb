@@ -143,4 +143,15 @@ RSpec.describe RuboCop::Cop::Style::SingleLineBlockParams, :config do
       test.reduce(x) { |a| foo(a) }
     RUBY
   end
+
+  it 'expands hash value omission when renaming a block param used in it', :ruby31 do
+    expect_offense(<<~RUBY)
+      test.reduce { |x, y| bar(x:, y:) }
+                    ^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      test.reduce { |a, e| bar(x: a, y: e) }
+    RUBY
+  end
 end
