@@ -84,7 +84,7 @@ module RuboCop
         private
 
         def only_closing_parenthesis_is_last_line?(condition)
-          condition.source.split("\n").last == ')'
+          condition.source.split("\n").last.strip == ')'
         end
 
         def condition_as_parenthesized_one_line_pattern_matching?(condition)

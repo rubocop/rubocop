@@ -290,6 +290,16 @@ RSpec.describe RuboCop::Cop::Style::TernaryParentheses, :config do
           ) ? a : b
         RUBY
       end
+
+      it 'accepts multi-line boolean expression with an indented closing parenthesis on its own line' do
+        expect_no_offenses(<<~RUBY)
+          def foo
+            (
+              bar || baz
+            ) ? a : b
+          end
+        RUBY
+      end
     end
 
     context 'with a complex condition' do
