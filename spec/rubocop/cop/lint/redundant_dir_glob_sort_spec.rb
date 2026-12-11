@@ -128,6 +128,45 @@ RSpec.describe RuboCop::Cop::Lint::RedundantDirGlobSort, :config do
       RUBY
     end
 
+    it 'does not autocorrect when the glob pattern ends between the dot and `sort`' do
+      expect_offense(<<~RUBY)
+        Dir.glob(<<~PATTERN).
+          *.rb
+        PATTERN
+          sort[0]
+          ^^^^ Remove redundant `sort`.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not autocorrect when a previous argument has a heredoc before the leading dot' do
+      expect_offense(<<~RUBY)
+        use(<<~OTHER, Dir['*.rb']
+          other
+        OTHER
+          .sort.first)
+           ^^^^ Remove redundant `sort`.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'autocorrects when `sort` precedes the heredoc body' do
+      expect_offense(<<~RUBY)
+        Dir.glob(<<~PATTERN).sort.first
+                             ^^^^ Remove redundant `sort`.
+          *.rb
+        PATTERN
+      RUBY
+
+      expect_correction(<<~RUBY)
+        Dir.glob(<<~PATTERN).first
+          *.rb
+        PATTERN
+      RUBY
+    end
+
     it 'does not register an offense when not using `sort` with `sort: false` option for `Dir`' do
       expect_no_offenses(<<~RUBY)
         Dir.glob(Rails.root.join('test', '*.rb'), sort: false).each do
