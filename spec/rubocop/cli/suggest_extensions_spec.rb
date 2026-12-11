@@ -425,6 +425,14 @@ RSpec.describe 'RuboCop::CLI SuggestExtensions', :isolated_environment do # rubo
       end
     end
 
+    context 'when an AI coding agent reads the output' do
+      before { allow(RuboCop::AgentEnvironment).to receive(:compact_output?).and_return(true) }
+
+      it 'does not show the suggestion' do
+        expect { cli.run(['example.rb']) }.not_to suggest_extensions
+      end
+    end
+
     context 'when given an invalid path' do
       it 'does not show the suggestion' do
         expect { cli.run(['example1.rb']) }.not_to suggest_extensions
