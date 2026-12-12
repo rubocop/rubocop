@@ -146,7 +146,6 @@ module RuboCop
 
         def unparenthesized_call_argument?(rhs)
           return false if rhs.parenthesized?
-          return true if rhs.call_type? && rhs.prefix_not?
 
           rhs.arguments? &&
             !(rhs.call_type? && rhs.method?(:[])) &&

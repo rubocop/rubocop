@@ -493,17 +493,6 @@ RSpec.describe RuboCop::Cop::Style::OperatorMethodCall, :config do
     RUBY
   end
 
-  it 'wraps an unparenthesized `not` rhs in parentheses', broken_on: :parser do
-    expect_offense(<<~RUBY)
-      a.+ not b
-       ^ Redundant dot detected.
-    RUBY
-
-    expect_correction(<<~RUBY)
-      a + (not b)
-    RUBY
-  end
-
   it 'does not wrap a parenthesized `not` rhs in parentheses' do
     expect_offense(<<~RUBY)
       a.+ not(b)
