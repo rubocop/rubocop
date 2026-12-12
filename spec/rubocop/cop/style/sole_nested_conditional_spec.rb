@@ -740,6 +740,89 @@ RSpec.describe RuboCop::Cop::Style::SoleNestedConditional, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects when using nested `if` and a ternary in the inner condition' do
+    expect_offense(<<~RUBY)
+      if foo
+        if bar ? baz : qux
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo && (bar ? baz : qux)
+          do_something
+        end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using nested `if` and a ternary in the outer condition' do
+    expect_offense(<<~RUBY)
+      if foo ? bar : baz
+        if qux
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if (foo ? bar : baz) && qux
+          do_something
+        end
+    RUBY
+  end
+
+  it 'parenthesizes a ternary at the end of an `and` condition' do
+    expect_offense(<<~RUBY)
+      if foo and bar ? baz : qux
+        if quux
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo and (bar ? baz : qux) && quux
+          do_something
+        end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using nested `unless` and a ternary in the inner condition' do
+    expect_offense(<<~RUBY)
+      if foo
+        unless bar ? baz : qux
+        ^^^^^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo && !(bar ? baz : qux)
+          do_something
+        end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using nested `if` modifier with a ternary condition' do
+    expect_offense(<<~RUBY)
+      if foo
+        do_something if bar ? baz : qux
+                     ^^ Consider merging nested conditions into outer `if` conditions.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo && (bar ? baz : qux)
+        do_something
+      end
+    RUBY
+  end
+
   it 'registers an offense and corrects when using nested single line `if`' do
     expect_offense(<<~RUBY)
       if foo; if bar; end; end
