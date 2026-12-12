@@ -1,0 +1,1 @@
+* [#16624](https://github.com/rubocop/rubocop/issues/16624): Fix an incorrect autocorrect for `Lint/NumberConversion` when the method call with a conversion method symbol argument has a block. ([@minilan677-netizen][])

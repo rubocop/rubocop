@@ -338,6 +338,18 @@ RSpec.describe RuboCop::Cop::Lint::NumberConversion, :config do
       RUBY
     end
 
+    it 'does not register an offense when the method call has a block' do
+      expect_no_offenses(<<~RUBY)
+        define_method(:to_i) { @value }
+        foo.send(:to_f) { |x| x }
+        foo.public_send(:to_c) do
+          bar
+        end
+        foo.try(:to_r) { _1 }
+        foo.try(:to_i) { it }
+      RUBY
+    end
+
     it 'registers an offense with send' do
       expect_offense(<<~RUBY)
         "foo".send(:to_c)
