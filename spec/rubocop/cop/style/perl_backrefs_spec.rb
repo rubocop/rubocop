@@ -104,6 +104,31 @@ RSpec.describe RuboCop::Cop::Style::PerlBackrefs, :config do
     RUBY
   end
 
+  it 'does not register an offense for back references checked with `defined?`' do
+    expect_no_offenses(<<~RUBY)
+      defined?($1)
+      defined? ($1)
+      defined?(($1))
+      defined?([$1])
+      defined?($1.to_s)
+      defined?(!$1)
+      defined?($&)
+      defined?($MATCH)
+      defined?($POSTMATCH)
+    RUBY
+  end
+
+  it 'corrects the back reference outside the `defined?` check' do
+    expect_offense(<<~RUBY)
+      puts $1 if defined?($1)
+           ^^ Prefer `Regexp.last_match(1)` over `$1`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      puts Regexp.last_match(1) if defined?($1)
+    RUBY
+  end
+
   it 'does not register an offense for $LAST_PAREN_MATCH, which has no concise equivalent' do
     expect_no_offenses(<<~RUBY)
       $LAST_PAREN_MATCH

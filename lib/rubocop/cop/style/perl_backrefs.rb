@@ -115,6 +115,9 @@ module RuboCop
           preferred_expression = preferred_expression_to_node_with_constant_prefix(node)
           return unless preferred_expression
 
+          # `defined?($1)` checks whether the group matched. The method call is always defined.
+          return if node.each_ancestor(:defined?).any?
+
           add_offense(
             node,
             message: format_message(node: node, preferred_expression: preferred_expression)
