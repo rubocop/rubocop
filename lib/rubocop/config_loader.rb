@@ -154,6 +154,7 @@ module RuboCop
 
         config = load_file(config_file, check: check)
         config.validate_after_resolution if check
+        config.warn_about_parent_file if check
 
         if ignore_parent_exclusion? || config.root?
           print 'Ignoring AllCops/Exclude from parent folders' if debug?
