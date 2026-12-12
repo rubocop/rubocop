@@ -1464,7 +1464,7 @@ RSpec.describe RuboCop::CLI, :isolated_environment do
         end
         expect($stderr.string).to eq('')
         expect($stdout.string.lines.last(3).map(&:strip).join("\n")).to eq(<<~TEXT)
-          Include:
+          Include: # .rubocop.yml
           - "*.rb"
         TEXT
       end
