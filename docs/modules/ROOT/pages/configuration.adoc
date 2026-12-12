@@ -61,6 +61,27 @@ NOTE: All the previous logic does not apply if a specific configuration file is 
 on the command line through the `--config` flag. In that case, the resolved
 configuration file will be the one passed to the CLI.
 
+[#root]
+=== A project inside another project
+
+A `.rubocop.yml` in a subdirectory replaces the one above it, with one
+exception: the `AllCops/Exclude` of the outermost `.rubocop.yml` still applies,
+so RuboCop reads that file as well. That is what you want in a directory of
+your own project, and it gets in the way when the directory holds a project of
+its own, like a gem that is developed inside an application. The outer file may
+then load extensions that the inner project doesn't have.
+
+Say so in the inner project's file, and RuboCop reads nothing above it:
+
+[source,yaml]
+----
+# engines/billing/.rubocop.yml
+root: true
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+----
+
 == Pre-processing
 
 Configuration files are pre-processed using the ERB templating mechanism. This
