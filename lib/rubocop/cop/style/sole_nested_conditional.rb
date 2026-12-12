@@ -219,17 +219,17 @@ module RuboCop
         end
 
         def add_parentheses?(node)
-          return true if node.assignment? || node.or_type?
-          return true if assignment_in_and?(node)
+          return true if lower_precedence_than_and?(node)
           return false unless node.call_type?
 
           (node.arguments.any? && !node.parenthesized?) || node.prefix_not?
         end
 
-        def assignment_in_and?(node)
-          return false unless node.and_type?
+        def lower_precedence_than_and?(node)
+          # Merging conditions only affects the last clause of an `and` chain.
+          return lower_precedence_than_and?(node.rhs) if node.and_type?
 
-          node.each_descendant.any?(&:assignment?)
+          node.assignment? || node.or_type? || (node.if_type? && node.ternary?)
         end
 
         def parenthesized_method_arguments(node)
@@ -240,23 +240,11 @@ module RuboCop
         end
 
         def parenthesized_and(node)
-          # We only need to add parentheses around the last clause if it's an assignment,
-          # because other clauses will be unchanged by merging conditionals.
           lhs = node.lhs.source
-          rhs = parenthesized_and_clause(node.rhs)
+          rhs = node.rhs.and_type? ? parenthesized_and(node.rhs) : "(#{node.rhs.source})"
           operator = range_with_surrounding_space(node.loc.operator, whitespace: true).source
 
           "#{lhs}#{operator}#{rhs}"
-        end
-
-        def parenthesized_and_clause(node)
-          if node.and_type?
-            parenthesized_and(node)
-          elsif node.assignment?
-            "(#{node.source})"
-          else
-            node.source
-          end
         end
 
         def allow_modifier?
