@@ -90,7 +90,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         def foo
           something
         rescue StandardError, RuntimeError
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `StandardError` shadows `RuntimeError`.
           handle_exception
         end
       RUBY
@@ -101,7 +101,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           something
         rescue NonStandardError, Exception
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `NonStandardError`.
           handle_exception
         end
       RUBY
@@ -112,7 +112,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           something
         rescue Exception
-        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `StandardError`.
           handle_exception
         rescue
           handle_standard_error
@@ -172,7 +172,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
           begin
             something
           rescue StandardError, NameError
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `StandardError` shadows `NameError`.
             foo
           end
         RUBY
@@ -183,7 +183,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
           begin
             something
           rescue StandardError, NameError, NoMethodError
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `StandardError` shadows `NameError`, `NoMethodError`.
             foo
           end
         RUBY
@@ -195,8 +195,44 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           something
         rescue NameError, NameError
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `NameError` shadows `NameError`.
           foo
+        end
+      RUBY
+    end
+
+    it 'names only the exceptions that are shadowed when there are unrelated exceptions' do
+      expect_offense(<<~RUBY)
+        begin
+          something
+        rescue IOError, NameError, KeyError, UnknownError, IndexError, NoMethodError
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `IndexError` shadows `KeyError`; `NameError` shadows `NoMethodError`.
+          handle_exception
+        end
+      RUBY
+    end
+
+    it 'names an exception rescued more than twice only once' do
+      expect_offense(<<~RUBY)
+        begin
+          something
+        rescue NameError, NameError, NameError
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `NameError` shadows `NameError`.
+          handle_exception
+        end
+      RUBY
+    end
+
+    it 'does not name same error code exceptions as shadowing each other' do
+      # System dependent error code depends on runtime environment.
+      stub_const('Errno::EWOULDBLOCK', Errno::EAGAIN)
+
+      expect_offense(<<~RUBY)
+        begin
+          something
+        rescue Errno::EAGAIN, Errno::EWOULDBLOCK, NameError, NoMethodError
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `NameError` shadows `NoMethodError`.
+          handle_exception
         end
       RUBY
     end
@@ -221,7 +257,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         rescue NoMethodError
           handle_no_method_error
         rescue Exception
-        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `StandardError`.
           handle_exception
         rescue StandardError
           handle_standard_error
@@ -236,7 +272,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           something
         rescue Exception
-        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `NoMethodError`, `ZeroDivisionError`.
           handle_exception
         rescue NoMethodError, ZeroDivisionError
           handle_standard_error
@@ -252,7 +288,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         rescue ZeroDivisionError
           handle_exception
         rescue NoMethodError, StandardError
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `StandardError` shadows `NoMethodError`.
           handle_standard_error
         end
       RUBY
@@ -263,12 +299,40 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           something
         rescue Exception
-        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `StandardError`.
           handle_exception
         rescue StandardError
           handle_standard_error
         ensure
           everything_is_ok
+        end
+      RUBY
+    end
+
+    it 'names the shadowed exceptions of all the following rescues' do
+      expect_offense(<<~RUBY)
+        begin
+          something
+        rescue ZeroDivisionError, StandardError
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `StandardError` shadows `ZeroDivisionError`, `NameError`, `IOError`.
+          handle_exception
+        rescue NameError
+          handle_name_error
+        rescue SignalException, IOError
+          handle_io_error
+        end
+      RUBY
+    end
+
+    it 'names an exception that is rescued again in the following rescue' do
+      expect_offense(<<~RUBY)
+        begin
+          something
+        rescue Errno::ENOENT, IOError
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Errno::ENOENT` shadows `Errno::ENOENT`.
+          handle_exception
+        rescue Errno::ENOENT
+          handle_missing_file
         end
       RUBY
     end
@@ -375,7 +439,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
           begin
             a
           rescue Exception
-          ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+          ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `*BAR`.
             b
           rescue *BAR
             c
@@ -453,7 +517,7 @@ RSpec.describe RuboCop::Cop::Lint::ShadowedException, :config do
         begin
           a
         rescue Exception
-        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions.
+        ^^^^^^^^^^^^^^^^ Do not shadow rescued Exceptions. `Exception` shadows `UnknownException`.
           b
         rescue UnknownException
           c
