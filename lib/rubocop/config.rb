@@ -21,7 +21,7 @@ module RuboCop
     attr_reader :loaded_path
 
     # @api private
-    attr_writer :own_hash, :root, :loaded_files
+    attr_writer :own_hash, :root, :base_configs, :sources
 
     # `own_hash` is what the file at `path` sets itself, when `hash` also holds
     # what it inherits.
@@ -89,11 +89,20 @@ module RuboCop
       @root == true
     end
 
+    # @return [Hash] for each section, the file that each of its parameters was
+    #   last set in. The parameters that keep their default are not there.
+    # @api private
+    def sources
+      @sources ||= base_configs.map(&:sources).push(own_sources).reduce({}) do |sources, added|
+        sources.merge(added) { |_section, params, added_params| params.merge(added_params) }
+      end
+    end
+
     # @return [Array<String>] the file this configuration was loaded from, and
     #   the ones it inherits from
     # @api private
     def loaded_files
-      @loaded_files || [loaded_path]
+      [loaded_path, *base_configs.flat_map(&:loaded_files)]
     end
 
     # A `.rubocop.yml` in a subdirectory replaces the one above it, which is
@@ -443,6 +452,19 @@ module RuboCop
     end
 
     private
+
+    # The configurations of the files that this one inherits from, with the
+    # ones that override the others last.
+    def base_configs
+      @base_configs || []
+    end
+
+    def own_sources
+      # Only a configuration that is loaded from a file knows what the file sets.
+      sections = (@own_hash || {}).select { |_section, params| params.is_a?(Hash) }
+
+      sections.transform_values { |params| params.transform_values { loaded_path } }
+    end
 
     def unrelated_parent_file
       project_root = ConfigFinder.project_root

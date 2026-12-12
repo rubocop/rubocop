@@ -434,6 +434,35 @@ RSpec.describe RuboCop::ConfigLoader do
         YAML
       end
 
+      it 'knows the file that each parameter was set in' do
+        expect(configuration_from_file.sources).to eq(
+          'AllCops' => { 'Exclude' => File.expand_path('.rubocop.yml') },
+          'Style/StringLiterals' => { 'Include' => File.expand_path('.rubocop.yml') },
+          'Style/FrozenStringLiteralComment' => { 'Include' => File.expand_path(file_path) }
+        )
+      end
+
+      it 'goes by the last file that sets a parameter' do
+        create_file('dir/other.yml', <<~YAML)
+          Style/StringLiterals:
+            Include:
+              - lib/**/*.rb
+            EnforcedStyle: double_quotes
+        YAML
+        create_file(file_path, <<~YAML)
+          inherit_from:
+            - ../.rubocop.yml
+            - other.yml
+          Style/StringLiterals:
+            EnforcedStyle: single_quotes
+        YAML
+
+        expect(configuration_from_file.sources['Style/StringLiterals']).to eq(
+          'Include' => File.expand_path('dir/other.yml'),
+          'EnforcedStyle' => File.expand_path(file_path)
+        )
+      end
+
       it 'gets an absolute AllCops/Exclude' do
         excludes = configuration_from_file['AllCops']['Exclude']
         expect(excludes).to eq([File.expand_path('vendor/**'), /[A-Z]/])

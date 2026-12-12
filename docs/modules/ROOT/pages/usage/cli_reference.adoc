@@ -178,7 +178,7 @@ $ rubocop --only Rails/Blank,Layout/HeredocIndentation,Naming/FileName
 | Deprecated alias of `-a/--autocorrect`.
 
 | `--show-cops`
-| Shows available cops and their configuration. You can use `*` as a wildcard.
+| Shows available cops and their configuration. You can use `*` as a wildcard. A parameter that a configuration file sets has that file in a comment.
 
 | `--show-docs-url`
 | Shows URLs for documentation pages of supplied cops.
