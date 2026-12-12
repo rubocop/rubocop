@@ -238,6 +238,66 @@ RSpec.describe RuboCop::ConfigLoader do
         expect(excludes).to eq([File.expand_path('vendor/**')])
       end
 
+      context 'and the file says that it is the root' do
+        before do
+          create_file('.rubocop.yml', <<~YAML)
+            require: not_installed_in_the_nested_project
+            AllCops:
+              Exclude:
+                - vendor/**
+          YAML
+
+          create_file(file_path, <<~YAML)
+            root: true
+            AllCops:
+              Exclude: []
+          YAML
+        end
+
+        it 'does not read the files above it' do
+          expect(configuration_from_file['AllCops']['Exclude']).to eq([])
+        end
+
+        it 'still inherits from a file above it that it names' do
+          create_file('shared.yml', <<~YAML)
+            Style/StringLiterals:
+              EnforcedStyle: double_quotes
+          YAML
+          create_file(file_path, <<~YAML)
+            root: true
+            inherit_from: ../shared.yml
+          YAML
+
+          expect(configuration_from_file['Style/StringLiterals']['EnforcedStyle'])
+            .to eq('double_quotes')
+          expect(configuration_from_file['AllCops']['Exclude'])
+            .not_to include(File.expand_path('vendor/**'))
+        end
+
+        it 'does not read the files above it for a file in a directory below it' do
+          create_file('dir/spec/.rubocop.yml', "inherit_from: ../.rubocop.yml\n")
+          nested_file = File.expand_path('dir/spec/.rubocop.yml')
+          config = described_class.configuration_from_file(nested_file)
+
+          expect(config['AllCops']['Exclude']).to eq([])
+        end
+
+        it 'does not keep `root` as a section' do
+          expect(configuration_from_file.to_h).not_to have_key('root')
+        end
+      end
+
+      context 'and the file sets `root` to something that is not a boolean' do
+        before { create_file(file_path, "root: 'yes'\n") }
+
+        it 'fails with a message that names the file' do
+          expect { configuration_from_file }.to raise_error(
+            RuboCop::ValidationError,
+            'root in dir/.rubocop.yml is supposed to be a boolean and "yes" is not.'
+          )
+        end
+      end
+
       context 'and there is a personal config file in the home folder' do
         before do
           create_file('~/.rubocop.yml', <<~YAML)

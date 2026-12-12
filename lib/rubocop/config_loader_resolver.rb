@@ -35,6 +35,17 @@ module RuboCop
       end
     end
 
+    # `root: true` is for a project that lives in a directory of another one.
+    def resolve_root(path, hash)
+      root = hash.delete('root')
+      return root if [nil, true, false].include?(root)
+
+      raise ValidationError, "root in #{PathUtil.smart_path(path)} is supposed to be a boolean " \
+                             "and #{root.inspect} is not."
+    end
+
+    # Merges what the file inherits into `hash`, and returns the configurations
+    # it inherits from.
     def resolve_inheritance(path, hash, file, debug) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       inherited_files = Array(hash['inherit_from'])
       base_configs = following_inheritance(path) { base_configs(path, inherited_files, file) }
@@ -57,6 +68,8 @@ module RuboCop
           fix_include_paths(base_config.loaded_path, hash, path, k, v) if only_base_has_include
         end
       end
+
+      base_configs
     end
 
     # When one .rubocop.yml file inherits from another .rubocop.yml file, the Include paths in the

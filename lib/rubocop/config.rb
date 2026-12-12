@@ -21,7 +21,7 @@ module RuboCop
     attr_reader :loaded_path
 
     # @api private
-    attr_writer :own_hash
+    attr_writer :own_hash, :root, :loaded_files
 
     # `own_hash` is what the file at `path` sets itself, when `hash` also holds
     # what it inherits.
@@ -80,6 +80,20 @@ module RuboCop
     # @api private
     def own_hash
       @own_hash || @hash
+    end
+
+    # Whether the file says `root: true`: it stands alone, and no configuration
+    # file in a directory above it has a say.
+    # @api private
+    def root?
+      @root == true
+    end
+
+    # @return [Array<String>] the file this configuration was loaded from, and
+    #   the ones it inherits from
+    # @api private
+    def loaded_files
+      @loaded_files || [loaded_path]
     end
 
     def loaded_plugins
