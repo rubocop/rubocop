@@ -209,6 +209,8 @@ module RuboCop
 
           message = message(node)
           add_offense(node.loc.begin, message: message) do |corrector|
+            next if correction_would_break_code?(node)
+
             autocorrect(corrector, node)
             ignore_node(node)
           end
@@ -220,8 +222,6 @@ module RuboCop
         private
 
         def autocorrect(corrector, node)
-          return if correction_would_break_code?(node)
-
           if node.braces?
             replace_braces_with_do_end(corrector, node.loc)
           else
@@ -455,18 +455,27 @@ module RuboCop
         end
 
         def correction_would_break_code?(node)
-          return loop_condition?(node) if node.braces?
+          return loop_header?(node) if node.braces?
 
           node.send_node.arguments? && !node.send_node.parenthesized?
         end
 
-        # A `do` in the condition of `while` or `until` is taken as the start of
-        # the loop body. Inside the body of another block it is unambiguous again.
-        def loop_condition?(node)
-          ancestors = node.each_ancestor.take_while { |ancestor| !ancestor.any_block_type? }
-          [node, *ancestors].each_cons(2).any? do |child, parent|
-            parent.type?(:while, :until) && parent.condition.equal?(child)
+        # A `do` in a loop header starts the loop body. Grouping parentheses
+        # can disappear in the same correction pass, but a block body is separate.
+        def loop_header?(node)
+          while (parent = node.parent)
+            return true if loop_header_expression(parent).equal?(node)
+            return false if parent.any_block_type? && parent.body.equal?(node)
+
+            node = parent
           end
+          false
+        end
+
+        def loop_header_expression(node)
+          return node.collection if node.for_type?
+
+          node.condition if node.type?(:while, :until)
         end
 
         def functional_method?(method_name)
