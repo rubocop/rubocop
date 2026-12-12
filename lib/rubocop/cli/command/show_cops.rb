@@ -93,8 +93,27 @@ module RuboCop
         end
 
         def config_lines(cop)
-          cnf = @config.for_cop(cop)
-          cnf.to_yaml.lines.to_a.drop(1).map { |line| "  #{line}" }
+          sources = @config.sources.fetch(cop.cop_name, {})
+
+          @config.for_cop(cop).flat_map do |param, value|
+            lines = { param => value }.to_yaml.lines.drop(1)
+            with_source(lines, value, sources[param])
+          end
+        end
+
+        # The file that sets a parameter goes after its value, and above the
+        # parameter when the value is a scalar that runs on to the next line.
+        def with_source(lines, value, source)
+          lines = lines.map { |line| "  #{line}" }
+          return lines unless source
+
+          source = PathUtil.smart_path(source)
+          if lines.one? || value.is_a?(Hash) || value.is_a?(Array)
+            lines[0] = "#{lines[0].chomp} # #{source}\n"
+            lines
+          else
+            ["  # #{source}\n", *lines]
+          end
         end
       end
     end

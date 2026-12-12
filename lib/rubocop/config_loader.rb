@@ -62,7 +62,7 @@ module RuboCop
         config = Config.create(hash, path, check: check,
                                            own_hash: qualify_cop_names(path, own_hash))
         config.root = root
-        config.loaded_files = [path, *base_configs.flat_map(&:loaded_files)]
+        config.base_configs = base_configs
         config
       end
 
@@ -219,9 +219,11 @@ module RuboCop
 
       # Merges the given configuration with the default one.
       def merge_with_default(config, config_file, unset_nil: true, resolve_preview: true)
-        resolver.merge_with_default(
+        merged = resolver.merge_with_default(
           config, config_file, unset_nil: unset_nil, resolve_preview: resolve_preview
         )
+        merged.sources = config.sources
+        merged
       end
 
       # Applies CLI overrides for `AllCops/EnabledByDefault` and
