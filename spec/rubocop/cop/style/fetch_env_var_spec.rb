@@ -36,6 +36,56 @@ RSpec.describe RuboCop::Cop::Style::FetchEnvVar, :config do
     end
   end
 
+  it 'does not remove a heredoc body between the key and the closing bracket' do
+    expect_offense(<<~RUBY)
+      ENV[<<~KEY
+      ^^^^^^^^^^ Use `ENV.fetch(<<~KEY, nil)` instead of `ENV[<<~KEY]`.
+        value
+      KEY
+      ]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects a lookup that closes before the heredoc body' do
+    expect_offense(<<~RUBY)
+      lookup(ENV[<<~KEY], other)
+             ^^^^^^^^^^^ Use `ENV.fetch(<<~KEY, nil)` instead of `ENV[<<~KEY]`.
+        value
+      KEY
+    RUBY
+
+    expect_correction(<<~RUBY)
+      lookup(ENV.fetch(<<~KEY, nil), other)
+        value
+      KEY
+    RUBY
+  end
+
+  it 'does not turn a block on a heredoc lookup into a fetch fallback' do
+    expect_offense(<<~RUBY)
+      ENV[<<~KEY] { fallback }
+      ^^^^^^^^^^^ Use `ENV.fetch(<<~KEY, nil)` instead of `ENV[<<~KEY]`.
+        value
+      KEY
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not remove a comment before a heredoc key' do
+    expect_offense(<<~RUBY)
+      ENV[ # Keep this comment.
+      ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `ENV.fetch(<<~KEY, nil)` instead of `ENV[<<~KEY]`.
+        <<~KEY]
+          value
+        KEY
+    RUBY
+
+    expect_no_corrections
+  end
+
   context 'with negation' do
     it 'registers no offenses' do
       expect_no_offenses(<<~RUBY)
@@ -500,6 +550,18 @@ RSpec.describe RuboCop::Cop::Style::FetchEnvVar, :config do
 
   context 'when `DefaultToNil` is false' do
     let(:cop_config) { { 'DefaultToNil' => false } }
+
+    it 'does not remove the body of a heredoc used to build the key' do
+      expect_offense(<<~RUBY)
+        ENV[<<~KEY.chomp
+        ^^^^^^^^^^^^^^^^ Use `ENV.fetch(<<~KEY.chomp)` instead of `ENV[<<~KEY.chomp]`.
+          value
+        KEY
+        ]
+      RUBY
+
+      expect_no_corrections
+    end
 
     it 'registers an offense and corrects to ENV.fetch without nil' do
       expect_offense(<<~RUBY)
