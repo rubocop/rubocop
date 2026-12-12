@@ -371,4 +371,213 @@ RSpec.describe RuboCop::Cop::Style::OperatorMethodCall, :config do
       (foo + bar).baz
     RUBY
   end
+
+  it 'wraps a lower-precedence binary operator rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      2.* 3 + 4
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      2 * (3 + 4)
+    RUBY
+  end
+
+  it 'wraps a same-precedence left-associative binary operator rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      10.- 3 - 2
+        ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      10 - (3 - 2)
+    RUBY
+  end
+
+  it 'does not wrap a higher-precedence binary operator rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      2.+ 3 * 4
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      2 + 3 * 4
+    RUBY
+  end
+
+  it 'does not wrap a right-associative `**` rhs in parentheses for `**`' do
+    expect_offense(<<~RUBY)
+      2.** 3 ** 4
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      2 ** 3 ** 4
+    RUBY
+  end
+
+  it 'wraps a lower-precedence rhs in parentheses for `**`' do
+    expect_offense(<<~RUBY)
+      2.** 3 * 4
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      2 ** (3 * 4)
+    RUBY
+  end
+
+  it 'wraps an assignment rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ b = 1
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (b = 1)
+    RUBY
+  end
+
+  it 'wraps an operator assignment rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ b += 1
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (b += 1)
+    RUBY
+  end
+
+  it 'wraps a setter method call rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ foo.bar = 1
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (foo.bar = 1)
+    RUBY
+  end
+
+  it 'wraps a ternary operator rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ b ? 1 : 2
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (b ? 1 : 2)
+    RUBY
+  end
+
+  it 'wraps a logical operator rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.== b && c
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a == (b && c)
+    RUBY
+  end
+
+  it 'wraps a range rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ 1..2
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (1..2)
+    RUBY
+  end
+
+  it 'does not wrap a parenthesized `not` rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ not(b)
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + not(b)
+    RUBY
+  end
+
+  it 'does not wrap a `!` rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ !b
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + !b
+    RUBY
+  end
+
+  it 'wraps an unparenthesized method call with arguments rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ foo bar
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (foo bar)
+    RUBY
+  end
+
+  it 'does not wrap a parenthesized method call rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ foo(bar)
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + foo(bar)
+    RUBY
+  end
+
+  it 'does not wrap an indexed call rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ foo[bar]
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + foo[bar]
+    RUBY
+  end
+
+  it 'wraps an unparenthesized `defined?` rhs in parentheses' do
+    expect_offense(<<~RUBY)
+      a.+ defined? x
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + (defined? x)
+    RUBY
+  end
+
+  it 'does not wrap an already parenthesized rhs in extra parentheses' do
+    expect_offense(<<~RUBY)
+      2.* (3 + 4)
+       ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      2 * (3 + 4)
+    RUBY
+  end
+
+  it 'preserves rhs parentheses in a chained safe navigation call when needed for precedence' do
+    expect_offense(<<~RUBY)
+      foo.*(bar + baz)&.to_s
+         ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (foo * (bar + baz))&.to_s
+    RUBY
+  end
 end
