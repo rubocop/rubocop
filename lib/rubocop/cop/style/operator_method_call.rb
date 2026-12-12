@@ -36,6 +36,7 @@ module RuboCop
         # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         def on_send(node)
           return unless (dot = node.loc.dot)
+          return if node.receiver.last_line != node.loc.selector.line
           return if node.receiver.const_type? || !node.arguments.one? || node.block_literal?
 
           return unless (rhs = node.first_argument)
