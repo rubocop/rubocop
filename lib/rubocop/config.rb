@@ -96,6 +96,26 @@ module RuboCop
       @loaded_files || [loaded_path]
     end
 
+    # A `.rubocop.yml` in a subdirectory replaces the one above it, which is
+    # easy to take for adding to it. This tells the user when the file neither
+    # inherits from the nearest `.rubocop.yml` above it nor says that it is
+    # the root.
+    # @api private
+    def warn_about_parent_file
+      parent = unrelated_parent_file
+      return unless parent
+
+      dir = File.dirname(loaded_path)
+      inherit_from = Pathname.new(parent).relative_path_from(Pathname.new(dir))
+
+      warn Rainbow(<<~MESSAGE).yellow
+        Warning: #{smart_loaded_path} does not inherit from #{inherit_from}, so \
+        the settings there do not apply to the files that this one covers. Add \
+        `inherit_from: #{inherit_from}` to build on them, or `root: true` if the directory is \
+        a project of its own.
+      MESSAGE
+    end
+
     def loaded_plugins
       @loaded_plugins ||= ConfigLoader.loaded_plugins
     end
@@ -423,6 +443,21 @@ module RuboCop
     end
 
     private
+
+    def unrelated_parent_file
+      project_root = ConfigFinder.project_root
+      dir = File.dirname(loaded_path)
+      return if root? || File.basename(loaded_path) != ConfigFinder::DOTFILE
+      # Above the project there is nothing that the file could be taken to add to.
+      return unless project_root && dir.start_with?("#{project_root}/")
+
+      parent = find_file_upwards(ConfigFinder::DOTFILE, File.dirname(dir), project_root)
+      parent unless parent.nil? || loaded_file?(parent)
+    end
+
+    def loaded_file?(path)
+      loaded_files.any? { |file| File.identical?(file, path) }
+    end
 
     # A file without an `AllCops` section needs one to hold the excludes.
     def own_excludes

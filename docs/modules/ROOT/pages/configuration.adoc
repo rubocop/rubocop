@@ -71,7 +71,22 @@ your own project, and it gets in the way when the directory holds a project of
 its own, like a gem that is developed inside an application. The outer file may
 then load extensions that the inner project doesn't have.
 
-Say so in the inner project's file, and RuboCop reads nothing above it:
+RuboCop can't tell the two apart, so it asks. A `.rubocop.yml` below the
+project's own that doesn't inherit from it gets a warning, which goes away once
+the file says what it is. If the directory is part of the project, build on the
+settings above:
+
+[source,yaml]
+----
+# spec/.rubocop.yml
+inherit_from: ../.rubocop.yml
+
+Metrics/BlockLength:
+  Enabled: false
+----
+
+If it holds a project of its own, say so, and RuboCop reads nothing above it,
+for that file and for any `.rubocop.yml` in the directories below it:
 
 [source,yaml]
 ----

@@ -271,6 +271,46 @@ RSpec.describe RuboCop::ConfigLoader do
         end
       end
 
+      context 'and both files are in a project' do
+        let(:warning) do
+          'Warning: dir/.rubocop.yml does not inherit from ../.rubocop.yml, so the settings ' \
+            'there do not apply to the files that this one covers. Add ' \
+            '`inherit_from: ../.rubocop.yml` to build on them, or `root: true` if the ' \
+            "directory is a project of its own.\n"
+        end
+
+        before { create_empty_file('Gemfile') }
+
+        it 'says that the file does not build on the one above it' do
+          expect { configuration_from_file }.to output(warning).to_stderr
+        end
+
+        it 'says nothing when the file inherits from the one above it' do
+          create_file(file_path, "inherit_from: ../.rubocop.yml\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing when the file inherits from the one above it through another file' do
+          create_file('dir/shared.yml', "inherit_from: ../.rubocop.yml\n")
+          create_file(file_path, "inherit_from: shared.yml\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing when the file is the root' do
+          create_file(file_path, "root: true\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing about the file at the root of the project' do
+          root_file = File.expand_path('.rubocop.yml')
+
+          expect { described_class.configuration_from_file(root_file) }.not_to output.to_stderr
+        end
+      end
+
       context 'and the file sets `root` to something that is not a boolean' do
         before { create_file(file_path, "root: 'yes'\n") }
 
