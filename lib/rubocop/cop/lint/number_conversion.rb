@@ -146,7 +146,7 @@ module RuboCop
 
         def handle_as_symbol(node)
           to_method_symbol(node) do |receiver, sym_node, to_method|
-            next if receiver.nil? || !node.arguments.one? || node.operator_method?
+            next if receiver.nil? || ignored_symbol_form?(node)
 
             message = format(
               MSG,
@@ -161,6 +161,11 @@ module RuboCop
               corrector.replace(sym_node, correct_sym_method(to_method))
             end
           end
+        end
+
+        # A call that already has a block cannot take the replacement block.
+        def ignored_symbol_form?(node)
+          !node.arguments.one? || node.operator_method? || node.block_literal?
         end
 
         def correct_method(node, receiver)
