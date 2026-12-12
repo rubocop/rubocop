@@ -135,6 +135,8 @@ module RuboCop
         end
 
         def previous_line_ignoring_comments(processed_source, send_line)
+          return nil if send_line <= 1
+
           processed_source[0..(send_line - 2)].reverse.find { |line| !comment_line?(line) }
         end
 
@@ -147,6 +149,7 @@ module RuboCop
 
         def next_line_empty?(last_send_line)
           next_line = processed_source[last_send_line]
+          return true unless next_line
 
           body_end?(last_send_line) || next_line.blank?
         end
@@ -227,7 +230,7 @@ module RuboCop
         end
 
         def next_line_blank_and_exists?(last_send_line)
-          return false unless processed_source[last_send_line].blank?
+          return false unless processed_source[last_send_line]&.blank?
 
           processed_source.lines.drop(last_send_line).any? { |source_line| !source_line.blank? }
         end
