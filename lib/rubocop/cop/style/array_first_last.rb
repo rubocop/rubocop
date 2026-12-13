@@ -46,7 +46,7 @@ module RuboCop
           offense_range = find_offense_range(node)
 
           add_offense(offense_range, message: format(MSG, preferred: preferred)) do |corrector|
-            corrector.replace(offense_range, preferred_value(node, preferred))
+            autocorrect(corrector, node, offense_range, preferred)
           end
         end
         alias on_csend on_send
@@ -55,6 +55,19 @@ module RuboCop
 
         def preferred_name(value)
           value.zero? ? 'first' : 'last'
+        end
+
+        def autocorrect(corrector, node, range, preferred)
+          return if comment_or_heredoc_in?(range)
+
+          corrector.replace(range, preferred_value(node, preferred))
+        end
+
+        def comment_or_heredoc_in?(range)
+          return false if range.single_line?
+
+          processed_source.comments.any? { |comment| range.contains?(comment.source_range) } ||
+            processed_source.tokens_within(range).any? { |token| token.type == :tSTRING_END }
         end
 
         def preferred_value(node, value)
