@@ -171,14 +171,16 @@ module RuboCop
           end
         end
 
-        def on_and(node) # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
+        def on_and(node) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
           collect_and_clauses(node).each do |(lhs, lhs_operator_range), (rhs, _rhs_operator_range)|
             lhs_not_nil_check = not_nil_check?(lhs)
             lhs_receiver = lhs_not_nil_check || lhs
-            rhs_receiver = find_matching_receiver_invocation(strip_begin(rhs), lhs_receiver)
+            rhs_method_chain = find_rhs_method_chain(rhs, lhs_not_nil_check)
+            next unless rhs_method_chain
 
-            next if !cop_config['ConvertCodeThatCanStartToReturnNil'] && lhs_not_nil_check
-            next unless offending_node?(node, lhs_receiver, rhs, rhs_receiver)
+            rhs_receiver = find_matching_receiver_invocation(strip_begin(rhs_method_chain),
+                                                             lhs_receiver)
+            next unless offending_node?(node, lhs_receiver, rhs_method_chain, rhs_receiver)
 
             # Since we are evaluating every clause in potentially a complex chain of `and` nodes,
             # we need to ensure that there isn't an object check happening
@@ -246,6 +248,16 @@ module RuboCop
           parts << node.rhs unless and_inside_begin?(node.rhs)
           parts << node.lhs unless node.lhs.and_type? || and_inside_begin?(node.lhs)
           parts
+        end
+
+        # `!foo.nil? && foo.bar` can start to return `nil` as `foo&.bar`, but
+        # `!foo.nil? && !foo.bar.nil?` returns the same value as `!foo&.bar.nil?`,
+        # because `nil.nil?` is `true`. The method chain of that RHS is `foo.bar`.
+        def find_rhs_method_chain(rhs, lhs_not_nil_check)
+          return rhs unless lhs_not_nil_check
+
+          not_nil_check?(strip_begin(rhs)) ||
+            (rhs if cop_config['ConvertCodeThatCanStartToReturnNil'])
         end
 
         def offending_node?(node, lhs_receiver, rhs, rhs_receiver) # rubocop:disable Metrics/CyclomaticComplexity
@@ -377,6 +389,8 @@ module RuboCop
           return true if unsafe_method?(node, method)
 
           method.each_ancestor(:send) do |ancestor|
+            # The `nil?` call of `!foo.bar.nil?` is outside the method chain `foo.bar`.
+            return false if ancestor == method_chain.parent
             return true unless config.cop_enabled?('Lint/SafeNavigationChain')
             return true if unsafe_method?(node, ancestor)
             return true if nil_methods.include?(ancestor.method_name)
@@ -395,7 +409,7 @@ module RuboCop
         end
 
         def negated?(send_node)
-          if method_called?(send_node)
+          if method_called?(send_node) && !not_nil_check_operand?(send_node)
             negated?(send_node.parent)
           else
             send_node.send_type? && send_node.method?(:!)
@@ -404,6 +418,14 @@ module RuboCop
 
         def method_called?(send_node)
           send_node&.parent&.send_type?
+        end
+
+        # In `!foo.bar.nil?`, the `!` negates the `nil?` check, not the value of `foo.bar`.
+        def not_nil_check_operand?(node)
+          grandparent = node.parent&.parent
+          return false unless grandparent
+
+          not_nil_check?(grandparent).equal?(node)
         end
 
         def begin_range(node, method_call)
@@ -419,11 +441,10 @@ module RuboCop
                                                  method_chain)
           start_method.each_ancestor do |ancestor|
             break unless ancestor.type?(:call, :any_block)
-            next unless ancestor.send_type? && ancestor.dot?
 
-            corrector.insert_before(ancestor.loc.dot, '&')
+            corrector.insert_before(ancestor.loc.dot, '&') if ancestor.send_type? && ancestor.dot?
 
-            break if ancestor == method_chain
+            break if ancestor == method_chain || not_nil_check_operand?(ancestor)
           end
         end
 
