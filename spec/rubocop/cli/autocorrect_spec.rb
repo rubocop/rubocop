@@ -7462,6 +7462,23 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     expect(source_file.read).to eq("var = \n  do_something\n")
   end
 
+  it 'corrects `Lint/RedundantStringCoercion` and `Style/RedundantSelf` offenses for `self.to_s` in an interpolation' do
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~'RUBY')
+      def message
+        "got: #{self.to_s}"
+      end
+    RUBY
+
+    expect(cli.run(['-a', '--only', 'Lint/RedundantStringCoercion,Style/RedundantSelf'])).to eq(0)
+
+    expect(source_file.read).to eq(<<~'RUBY')
+      def message
+        "got: #{self}"
+      end
+    RUBY
+  end
+
   it 'corrects `Layout/DotPosition` with `EnforcedStyle: trailing` and `Style/MapToHash` offenses' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/DotPosition:

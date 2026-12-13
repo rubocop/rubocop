@@ -54,7 +54,7 @@ module RuboCop
                       yield __FILE__ __LINE__ __ENCODING__].freeze
 
         def self.autocorrect_incompatible_with
-          [Layout::DotPosition]
+          [Layout::DotPosition, Lint::RedundantStringCoercion]
         end
 
         def initialize(config = nil, options = nil)
