@@ -419,7 +419,7 @@ module RuboCop
                                                  method_chain)
           start_method.each_ancestor do |ancestor|
             break unless ancestor.type?(:call, :any_block)
-            next if !ancestor.send_type? || ancestor.operator_method?
+            next unless ancestor.send_type? && ancestor.dot?
 
             corrector.insert_before(ancestor.loc.dot, '&')
 
