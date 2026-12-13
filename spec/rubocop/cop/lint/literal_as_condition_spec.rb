@@ -859,6 +859,33 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
     end
   end
 
+  context 'when an `if` with a literal condition is the body of a modifier `if`' do
+    it 'registers an offense but does not autocorrect when the body has multiple statements' do
+      expect_offense(<<~RUBY)
+        if true
+           ^^^^ Literal `true` appeared as a condition.
+          foo
+          bar
+        end if cond
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense and corrects when the body has a single statement' do
+      expect_offense(<<~RUBY)
+        if true
+           ^^^^ Literal `true` appeared as a condition.
+          foo
+        end if cond
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo if cond
+      RUBY
+    end
+  end
+
   context 'when a post-loop that runs once uses loop control keywords' do
     it 'registers an offense but does not autocorrect `redo` and `break` in `while`' do
       expect_offense(<<~RUBY)

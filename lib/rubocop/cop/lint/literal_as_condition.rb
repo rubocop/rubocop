@@ -293,8 +293,16 @@ module RuboCop
                      end
 
           add_offense(cond) do |corrector|
+            next if surviving_branch&.begin_type? && modifier_if?(node.parent)
+
             replace_node(corrector, node, new_node)
           end
+        end
+
+        def modifier_if?(node)
+          return false if node.nil?
+
+          node.if_type? && node.modifier_form?
         end
 
         def removable?(node)
