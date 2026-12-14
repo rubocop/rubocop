@@ -328,6 +328,28 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
         RUBY
       end
 
+      it 'registers an offense for an operator method call with dot safeguarded with a check for the object' do
+        expect_offense(<<~RUBY, variable: variable)
+          %{variable}.+(1) if %{variable}
+          ^{variable}^^^^^^^^^^{variable} Use safe navigation (`&.`) instead [...]
+        RUBY
+
+        expect_correction(<<~RUBY)
+          #{variable}&.+(1)
+        RUBY
+      end
+
+      it 'registers an offense for a chained operator method call with dot safeguarded with a check for the object' do
+        expect_offense(<<~RUBY, variable: variable)
+          %{variable}.bar.+(1) if %{variable}
+          ^{variable}^^^^^^^^^^^^^^{variable} Use safe navigation (`&.`) instead [...]
+        RUBY
+
+        expect_correction(<<~RUBY)
+          #{variable}&.bar&.+(1)
+        RUBY
+      end
+
       it 'registers an offense for a chained method call with numblock safeguarded with a check for the object', :ruby27 do
         expect_offense(<<~RUBY, variable: variable)
           %{variable}.one.two(baz) { _1.qux } if %{variable}
@@ -923,6 +945,17 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
           RUBY
         end
 
+        it 'registers an offense for ternary expression with chained operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            %{variable}.nil? ? nil : %{variable}.bar.*(42)
+            ^{variable}^^^^^^^^^^^^^^^{variable}^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            #{variable}&.bar&.*(42)
+          RUBY
+        end
+
         it 'registers an offense for ternary expressions in a collection assignment' do
           expect_offense(<<~RUBY, variable: variable)
             results[0] = %{variable} ? %{variable}.bar : nil
@@ -1001,6 +1034,28 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
 
           expect_correction(<<~RUBY)
             #{variable}&.bar
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a method call' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.bar.nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.bar.nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of an operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.bar.+(1).nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.bar&.+(1).nil?
           RUBY
         end
 
@@ -1275,6 +1330,103 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
           RUBY
         end
 
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a method call' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.bar.nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.bar.nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a method call in `unless`' do
+          expect_offense(<<~RUBY, variable: variable)
+            foo unless !%{variable}.nil? && !%{variable}.bar.nil?
+                       ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            foo unless !#{variable}&.bar.nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of 2 chained method calls' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.one.two.nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.one&.two.nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a safe navigation call' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}&.bar.nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.bar.nil?
+          RUBY
+        end
+
+        it 'allows a non-nil object check followed by a nil check of a method call' do
+          expect_no_offenses("!#{variable}.nil? && #{variable}.bar.nil?")
+        end
+
+        it 'allows a non-nil object check followed by a negated method call' do
+          expect_no_offenses("!#{variable}.nil? && !#{variable}.bar")
+        end
+
+        it 'allows a non-nil object check followed by a negated method call that nil does not respond to' do
+          expect_no_offenses("!#{variable}.nil? && !#{variable}.bar.empty?")
+        end
+
+        it 'allows a non-nil object check followed by a non-nil check of 3 chained method calls' do
+          expect_no_offenses("!#{variable}.nil? && !#{variable}.one.two.three.nil?")
+        end
+
+        it 'allows a non-nil object check followed by a non-nil check of an index call' do
+          expect_no_offenses("!#{variable}.nil? && !#{variable}[0].nil?")
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of an operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.+(1).nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.+(1).nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a unary operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.-@.nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.-@.nil?
+          RUBY
+        end
+
+        it 'registers an offense for a non-nil object check followed by a non-nil check of a chained operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && !%{variable}.bar.+(1).nil?
+            ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            !#{variable}&.bar&.+(1).nil?
+          RUBY
+        end
+
         it 'registers an offense for an object check followed by a method calls that nil responds to' do
           expect_offense(<<~RUBY, variable: variable)
             %{variable} && %{variable}.to_i
@@ -1294,6 +1446,39 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
 
           expect_correction(<<~RUBY)
             #{variable}&.bar
+          RUBY
+        end
+
+        it 'registers an offense for an object check followed by an operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            %{variable} && %{variable}.+(1)
+            ^{variable}^^^^^{variable}^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            #{variable}&.+(1)
+          RUBY
+        end
+
+        it 'registers an offense for an object check followed by a unary operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            %{variable} && %{variable}.-@
+            ^{variable}^^^^^{variable}^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            #{variable}&.-@
+          RUBY
+        end
+
+        it 'registers an offense for an object check followed by a chained operator method call with dot' do
+          expect_offense(<<~RUBY, variable: variable)
+            %{variable} && %{variable}.bar.+(1)
+            ^{variable}^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            #{variable}&.bar&.+(1)
           RUBY
         end
 
@@ -1503,6 +1688,25 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
             expect_correction(<<~RUBY)
               #{variable}&.bar&.baz
             RUBY
+          end
+
+          context 'MaxChainLength: 1' do
+            let(:cop_config) { super().merge('MaxChainLength' => 1) }
+
+            it 'registers an offense for a non-nil object check followed by a non-nil check of 1 chained method call' do
+              expect_offense(<<~RUBY, variable: variable)
+                !%{variable}.nil? && !%{variable}.one.nil?
+                ^^{variable}^^^^^^^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+              RUBY
+
+              expect_correction(<<~RUBY)
+                !#{variable}&.one.nil?
+              RUBY
+            end
+
+            it 'allows a non-nil object check followed by a non-nil check of 2 chained method calls' do
+              expect_no_offenses("!#{variable}.nil? && !#{variable}.one.two.nil?")
+            end
           end
         end
       end
