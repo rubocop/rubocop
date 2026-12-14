@@ -38,6 +38,27 @@ RSpec.describe RuboCop::Cop::Style::Semicolon, :config do
     RUBY
   end
 
+  it 'only flags the expression separator after a block with local variables' do
+    expect_offense(<<~RUBY)
+      values.reduce { |a; b| a + b }; other
+                                    ^ Do not use semicolons to terminate expressions.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      values.reduce { |a; b| a + b }
+       other
+    RUBY
+  end
+
+  it 'accepts a line break after the block-local variable separator' do
+    expect_no_offenses(<<~RUBY)
+      values.each do |value;
+                      local|
+        local = value
+      end
+    RUBY
+  end
+
   it 'registers an offense for the separator but not a semicolon inside a regexp literal' do
     expect_offense(<<~RUBY)
       x = /a;b/; y = 2

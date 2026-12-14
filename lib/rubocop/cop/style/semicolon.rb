@@ -131,23 +131,22 @@ module RuboCop
 
         def register_semicolon(line, column, after_expression, token_before_semicolon = nil)
           range = source_range(processed_source.buffer, line, column)
+          return if shadowarg_separators.include?(range)
 
           add_offense(range) do |corrector|
             if after_expression
               replace_semicolon_with_line_break(corrector, range)
             else
-              # Prevents becoming one range instance with subsequent line when endless range
-              # without parentheses.
-              # See: https://github.com/rubocop/rubocop/issues/10791
-              if token_before_semicolon&.regexp_dots?
-                node = find_node(range_nodes, token_before_semicolon)
-                corrector.wrap(node, '(', ')') if node
-              elsif token_before_semicolon&.type == :tLABEL
-                parenthesize_arguments(corrector, value_omission_hash(token_before_semicolon))
-              end
-
-              corrector.remove(range)
+              remove_semicolon(corrector, range, token_before_semicolon)
             end
+          end
+        end
+
+        def shadowarg_separators
+          @shadowarg_separators ||= processed_source.ast.each_descendant(:args).filter_map do |args|
+            next unless args.children.last&.shadowarg_type?
+
+            processed_source.tokens_within(args).reverse_each.find(&:semicolon?)&.pos
           end
         end
 
@@ -157,6 +156,20 @@ module RuboCop
           return if heredoc_opened_before_semicolon?(range)
 
           corrector.replace(range, "\n")
+        end
+
+        def remove_semicolon(corrector, range, token_before_semicolon)
+          # Prevents becoming one range instance with subsequent line when endless range
+          # without parentheses.
+          # See: https://github.com/rubocop/rubocop/issues/10791
+          if token_before_semicolon&.regexp_dots?
+            node = find_node(range_nodes, token_before_semicolon)
+            corrector.wrap(node, '(', ')') if node
+          elsif token_before_semicolon&.type == :tLABEL
+            parenthesize_arguments(corrector, value_omission_hash(token_before_semicolon))
+          end
+
+          corrector.remove(range)
         end
 
         def heredoc_opened_before_semicolon?(semicolon_range)
