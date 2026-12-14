@@ -89,6 +89,26 @@ $ rubocop --profile --memory --only Layout/LineLength lib/
 * **Compare before and after** — if you're optimizing a cop, profile it in
   isolation (`--only`) before and after your change to measure the improvement.
 
+== Benchmarking RuboCop
+
+Contributors can measure RuboCop itself with the benchmarks in `benchmark/`,
+which use https://github.com/evanphx/benchmark-ips[benchmark-ips] to report
+iterations per second. They cover parsing, inspecting files with all cops or
+one department's, configuration loading, `# rubocop:disable` comments, and the
+command line in process.
+
+[source,sh]
+----
+$ bundle exec rake benchmark                  # every benchmark, which takes a few minutes
+$ bundle exec rake 'benchmark[parse|inspect]' # the files whose names match
+----
+
+Every benchmark works on the same inputs, kept in `benchmark/fixtures` or
+built by `benchmark/helper.rb` without RuboCop's own code, so two checkouts
+inspect the same files. To compare a change, run the benchmarks on `master` and
+on your branch, in this order and on an idle machine, and look for differences
+larger than the reported error margin.
+
 == Reporting performance problems
 
 If you discover a performance bottleneck in RuboCop, please open an issue or
