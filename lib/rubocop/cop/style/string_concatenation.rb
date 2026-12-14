@@ -187,8 +187,11 @@ module RuboCop
           elsif double_quoted?(part)
             # Reuse the source as written - rebuilding it from the value via
             # `inspect` would rewrite the author's escape notation
-            # (e.g. `\x0a` into `\n`).
+            # (e.g. `\x0a` into `\n`) and, depending on the locale, escape
+            # non-ASCII characters.
             part.source[1..-2]
+          elsif interpolated_in_double_quotes?(part)
+            part.source
           else
             part.value.inspect[1..-2]
           end
@@ -210,6 +213,10 @@ module RuboCop
 
         def double_quoted?(str_node)
           str_node.loc.begin && str_node.source.start_with?('"')
+        end
+
+        def interpolated_in_double_quotes?(str_node)
+          str_node.parent&.dstr_type? && double_quoted?(str_node.parent)
         end
 
         def mode
