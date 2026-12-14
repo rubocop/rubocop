@@ -68,11 +68,15 @@ module RuboCop
         end
 
         def expected_braced_last_array_item?(array, node)
-          return false if array.each_value.all? do |node|
-            node.hash_type? && (braces_style? ? node.braces? : !node.braces?)
+          # Only the last item can offend, and checking that first keeps this
+          # linear in the array's size, not quadratic, as every hash in a long
+          # array of hashes would otherwise scan the array.
+          return false unless array.children.last.equal?(node)
+          return false if array.each_value.all? do |item|
+            item.hash_type? && (braces_style? ? item.braces? : !item.braces?)
           end
 
-          !array.values[-2]&.hash_type? && array.values.last.equal?(node)
+          !array.children[-2]&.hash_type?
         end
 
         def explicit_array?(array)
