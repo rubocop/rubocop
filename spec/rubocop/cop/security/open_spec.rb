@@ -68,6 +68,100 @@ RSpec.describe RuboCop::Cop::Security::Open, :config do
     RUBY
   end
 
+  it 'accepts open when the class defines an `open` instance method' do
+    expect_no_offenses(<<~RUBY)
+      class Foo
+        def read(path)
+          open(path)
+        end
+
+        def open(path)
+          File.open(path)
+        end
+      end
+    RUBY
+  end
+
+  it 'accepts open when the class defines an `open` class method' do
+    expect_no_offenses(<<~RUBY)
+      class Foo
+        def self.read(path)
+          open(path)
+        end
+
+        def self.open(path)
+          File.open(path)
+        end
+      end
+    RUBY
+  end
+
+  it 'registers an offense for open in an instance method when the class only defines an `open` class method' do
+    expect_offense(<<~RUBY)
+      class Foo
+        def self.open(path)
+          File.open(path)
+        end
+
+        def read(path)
+          open(path)
+          ^^^^ The use of `Kernel#open` is a serious security risk.
+        end
+      end
+    RUBY
+  end
+
+  it 'registers an offense for open when only a nested class defines an `open` method' do
+    expect_offense(<<~RUBY)
+      class Foo
+        class Bar
+          def open(path)
+            File.open(path)
+          end
+        end
+
+        def read(path)
+          open(path)
+          ^^^^ The use of `Kernel#open` is a serious security risk.
+        end
+      end
+    RUBY
+  end
+
+  it 'registers an offense for open when only a `class_methods` block defines an `open` method' do
+    expect_offense(<<~RUBY)
+      module Foo
+        extend ActiveSupport::Concern
+
+        class_methods do
+          def open(path)
+            File.open(path)
+          end
+        end
+
+        def read(path)
+          open(path)
+          ^^^^ The use of `Kernel#open` is a serious security risk.
+        end
+      end
+    RUBY
+  end
+
+  it 'registers an offense for `URI.open` when the class defines an `open` method' do
+    expect_offense(<<~RUBY)
+      class Foo
+        def read(path)
+          URI.open(path)
+              ^^^^ The use of `URI.open` is a serious security risk.
+        end
+
+        def open(path)
+          File.open(path)
+        end
+      end
+    RUBY
+  end
+
   it 'accepts open as variable' do
     expect_no_offenses('open = something')
   end
