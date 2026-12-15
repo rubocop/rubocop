@@ -782,6 +782,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the line continuation before `=` when removing empty parentheses from an endless method' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.0
+    YAML
+    create_file('example.rb', <<~'RUBY')
+      def foo() \
+        = do_something
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/DefWithParentheses,Style/RedundantLineContinuation'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~'RUBY')
+      def foo \
+        = do_something
+    RUBY
+  end
+
   it 'does not double the closing parenthesis when `Layout/MultilineMethodDefinitionBraceLayout` ' \
      'and `Style/MultilineMethodSignature` both move it' do
     create_file('.rubocop.yml', <<~YAML)
