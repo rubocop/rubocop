@@ -45,6 +45,10 @@ module RuboCop
         MSG = "Omit the parentheses in defs when the method doesn't accept any arguments."
         SPACES_BEFORE_ASSIGNMENT = /\A(?:[ \t]|\\\n)+\z/.freeze
 
+        def self.autocorrect_incompatible_with
+          [Style::RedundantLineContinuation]
+        end
+
         def on_def(node)
           return unless !node.arguments? && (arguments_range = node.arguments.source_range)
           return if parentheses_required?(node, arguments_range)
