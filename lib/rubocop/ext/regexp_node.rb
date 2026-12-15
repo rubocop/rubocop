@@ -38,6 +38,20 @@ module RuboCop
         self
       end
 
+      # The parsed pattern omits heredoc bodies and the `#` in shorthand interpolations
+      # such as `#@ivar`. Offsets past the first gap no longer map to the original source.
+      def first_gap_offset
+        start = loc.begin.end_pos
+        position = start
+        children[0...-1].each do |child|
+          range = child.source_range
+          return position - start unless range.begin_pos == position
+
+          position = range.end_pos
+        end
+        Float::INFINITY
+      end
+
       private
 
       def named_capturing?(exp, event, named)

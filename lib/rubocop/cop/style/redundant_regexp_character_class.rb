@@ -51,7 +51,9 @@ module RuboCop
         private
 
         def each_redundant_character_class(node)
+          gap_position = node.loc.begin.end_pos + node.first_gap_offset
           each_single_element_character_class(node) do |char_class|
+            next if char_class.loc.body.end_pos > gap_position
             next unless redundant_single_element_character_class?(node, char_class)
 
             yield char_class.loc.body
