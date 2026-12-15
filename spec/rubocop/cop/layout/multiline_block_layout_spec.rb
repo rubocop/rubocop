@@ -29,6 +29,18 @@ RSpec.describe RuboCop::Cop::Layout::MultilineBlockLayout, :config do
     RUBY
   end
 
+  it 'does not move the block body into a heredoc argument' do
+    expect_offense(<<~RUBY)
+      messages.fetch(<<~KEY) { missing
+                               ^^^^^^^ Block body expression is on the same line as the block start.
+        greeting
+      KEY
+      }
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense and corrects for missing newline in do/end block with params' do
     expect_offense(<<~RUBY)
       test do |x| foo
