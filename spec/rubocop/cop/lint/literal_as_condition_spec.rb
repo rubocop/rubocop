@@ -782,6 +782,200 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
     RUBY
   end
 
+  context 'when the surviving branch of an `if` used as a value is not a primary expression' do
+    it 'registers an offense and corrects a modifier `if` in a ternary branch with parentheses' do
+      expect_offense(<<~RUBY)
+        condition ? if false
+                       ^^^^^ Literal `false` appeared as a condition.
+          foo
+        else
+          bar if baz
+        end : nil
+      RUBY
+
+      expect_correction(<<~RUBY)
+        condition ? (bar if baz) : nil
+      RUBY
+    end
+
+    it 'registers an offense and corrects a modifier `if` in an array with parentheses' do
+      expect_offense(<<~RUBY)
+        [if true
+            ^^^^ Literal `true` appeared as a condition.
+          foo if bar
+        end]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        [(foo if bar)]
+      RUBY
+    end
+
+    it 'registers an offense and corrects multiple statements in an assignment with parentheses' do
+      expect_offense(<<~RUBY)
+        x = if true
+               ^^^^ Literal `true` appeared as a condition.
+          foo
+          bar
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = (foo
+          bar)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a method call without parentheses in a hash value with parentheses' do
+      expect_offense(<<~RUBY)
+        { key: if true
+                  ^^^^ Literal `true` appeared as a condition.
+          do_something foo
+        end }
+      RUBY
+
+      expect_correction(<<~RUBY)
+        { key: (do_something foo) }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a modifier `if` in an endless method with parentheses', :ruby30 do
+      expect_offense(<<~RUBY)
+        def foo = if true
+                     ^^^^ Literal `true` appeared as a condition.
+          bar if baz
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo = (bar if baz)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a modifier `if` in a method body without parentheses' do
+      expect_offense(<<~RUBY)
+        def foo
+          if true
+             ^^^^ Literal `true` appeared as a condition.
+            bar if baz
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          bar if baz
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects a modifier `if` in a branch of an `if` without parentheses' do
+      expect_offense(<<~RUBY)
+        if condition
+          if true
+             ^^^^ Literal `true` appeared as a condition.
+            bar if baz
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        if condition
+          bar if baz
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects a multiple assignment in an assignment with parentheses' do
+      expect_offense(<<~RUBY)
+        x = if true
+               ^^^^ Literal `true` appeared as a condition.
+          a, b = c
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = (a, b = c)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a method call without parentheses with a `do` block in an array with parentheses' do
+      expect_offense(<<~RUBY)
+        [if true
+            ^^^^ Literal `true` appeared as a condition.
+          do_something foo do
+          end
+        end]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        [(do_something foo do
+          end)]
+      RUBY
+    end
+
+    it 'registers an offense and corrects an assignment of a method call without parentheses in an array with parentheses' do
+      expect_offense(<<~RUBY)
+        [if true
+            ^^^^ Literal `true` appeared as a condition.
+          x = do_something foo
+        end]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        [(x = do_something foo)]
+      RUBY
+    end
+
+    it 'registers an offense and corrects a binary operation as a receiver with parentheses' do
+      expect_offense(<<~RUBY)
+        x = if true
+               ^^^^ Literal `true` appeared as a condition.
+          a + b
+        end.to_s
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = (a + b).to_s
+      RUBY
+    end
+
+    it 'registers an offense and corrects a logical operation as an operand with parentheses' do
+      expect_offense(<<~RUBY)
+        x = 1 + if true then a || b end
+                   ^^^^ Literal `true` appeared as a condition.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = 1 + (a || b)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a negative number as an operand with parentheses' do
+      expect_offense(<<~RUBY)
+        x = if true then -2 end ** 2
+               ^^^^ Literal `true` appeared as a condition.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = (-2) ** 2
+      RUBY
+    end
+
+    it 'registers an offense and corrects a method call with parentheses as a receiver without parentheses' do
+      expect_offense(<<~RUBY)
+        x = if true
+               ^^^^ Literal `true` appeared as a condition.
+          foo(bar)
+        end.to_s
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x = foo(bar).to_s
+      RUBY
+    end
+  end
+
   context 'when an `if` without a surviving branch is used as a value' do
     it 'registers an offense and corrects to `nil` for an assignment' do
       expect_offense(<<~RUBY)

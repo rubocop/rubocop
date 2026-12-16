@@ -41,6 +41,12 @@ module RuboCop
 
         MSG = 'Literal `%<literal>s` appeared as a condition.'
         RESTRICT_ON_SEND = [:!].freeze
+        STATEMENT_PARENT_TYPES = %i[
+          begin kwbegin block numblock itblock class module sclass ensure
+        ].freeze
+        PRIMARY_TYPES = %i[
+          lvar ivar cvar gvar nth_ref back_ref const self zsuper kwbegin case case_match for
+        ].freeze
 
         def on_and(node)
           return unless node.lhs.truthy_literal?
@@ -281,11 +287,11 @@ module RuboCop
                      elsif node.elsif? && !result
                        "else\n  #{node.else_branch.source}"
                      elsif node.if_branch && result
-                       node.if_branch.source
+                       branch_source(node, node.if_branch)
                      elsif node.elsif_conditional?
                        "#{node.else_branch.source.sub('elsif', 'if')}\nend"
                      elsif node.else? || node.ternary?
-                       node.else_branch.source
+                       branch_source(node, node.else_branch)
                      elsif removable?(node)
                        '' # Equivalent to removing the node
                      else
@@ -295,6 +301,74 @@ module RuboCop
           add_offense(cond) do |corrector|
             replace_node(corrector, node, new_node)
           end
+        end
+
+        def branch_source(node, branch)
+          return branch.source if statement?(node) || primary?(branch)
+
+          "(#{branch.source})"
+        end
+
+        def statement?(node)
+          parent = node.parent
+          return true if parent.nil? || parent.type?(*STATEMENT_PARENT_TYPES)
+          return !parent.endless? if parent.any_def_type?
+          return false if modifier_or_ternary?(parent)
+
+          statement_branch?(node, parent)
+        end
+
+        def modifier_or_ternary?(node)
+          return false unless node.type?(:if, :while, :until)
+
+          node.modifier_form? || (node.if_type? && node.ternary?)
+        end
+
+        def statement_branch?(node, parent)
+          case parent.type
+          when :if
+            !node.equal?(parent.condition)
+          when :when, :in_pattern, :resbody, :for, :while, :until
+            node.equal?(parent.body)
+          when :case, :case_match
+            node.equal?(parent.else_branch)
+          else
+            false
+          end
+        end
+
+        def primary?(node)
+          return true if node.type?(*PRIMARY_TYPES)
+          return primary_literal?(node) if node.literal?
+          return !node.loc.begin.nil? if node.begin_type?
+          return primary_call?(node) if node.type?(:call, :super, :yield)
+
+          primary_compound?(node)
+        end
+
+        def primary_literal?(node)
+          return !node.source.start_with?('-') if node.numeric_type?
+
+          !node.range_type?
+        end
+
+        def primary_compound?(node)
+          case node.type
+          when :if
+            !node.modifier_form? && !node.ternary?
+          when :while, :until
+            !node.modifier_form?
+          when :block, :numblock, :itblock
+            node.braces? && primary_call?(node.send_node)
+          else
+            false
+          end
+        end
+
+        def primary_call?(node)
+          return node.method?(:[]) if node.operator_method?
+
+          node.arguments.empty? || node.parenthesized?
         end
 
         def removable?(node)
