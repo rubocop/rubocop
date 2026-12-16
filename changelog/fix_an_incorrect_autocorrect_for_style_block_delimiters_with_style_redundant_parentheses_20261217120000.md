@@ -1,0 +1,1 @@
+* [#PR_NUMBER](https://github.com/rubocop/rubocop/pull/PR_NUMBER): Fix an incorrect autocorrect for `Style/BlockDelimiters` with `Style/RedundantParentheses` that turned a braced block in a command argument into an invalid `do`...`end` block. ([@aad1tyaaaaa][])

@@ -1453,6 +1453,23 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the parentheses when `Style/BlockDelimiters` converts a block grouped in a command argument to `do`...`end`' do
+    create_file('example.rb', <<~RUBY)
+      foo (bar.map { |x|
+        x
+      }).size, 1
+    RUBY
+    expect(cli.run([
+                     '--autocorrect-all',
+                     '--only', 'Style/BlockDelimiters,Style/RedundantParentheses'
+                   ])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo (bar.map do |x|
+        x
+      end).size, 1
+    RUBY
+  end
+
   it 'adds parentheses and braces when `EnforcedStyle: require_parentheses` meets `Style/BlockDelimiters`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/MethodCallWithArgsParentheses:

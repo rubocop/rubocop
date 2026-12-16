@@ -180,6 +180,7 @@ module RuboCop
           [
             Style::MethodCallWithArgsParentheses,
             Style::RedundantBegin,
+            Style::RedundantParentheses,
             Style::RescueStandardError
           ]
         end
