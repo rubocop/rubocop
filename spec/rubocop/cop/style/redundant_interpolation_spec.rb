@@ -199,6 +199,17 @@ RSpec.describe RuboCop::Cop::Style::RedundantInterpolation, :config do
     RUBY
   end
 
+  it 'preserves a setter assignment in the interpolation' do
+    expect_offense(<<~'RUBY')
+      "#{obj.attr = value}"
+      ^^^^^^^^^^^^^^^^^^^^^ Prefer `to_s` over string interpolation.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (obj.attr = value).to_s
+    RUBY
+  end
+
   it 'registers offenses for a nested interpolation in an argument of a method call without parentheses' do
     expect_offense(<<~'RUBY')
       "#{do_something foo, "#{bar}"}"

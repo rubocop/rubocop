@@ -106,8 +106,11 @@ module RuboCop
           leading_lines = node.first_line...first_child.first_line
           return false if processed_source.each_comment_in_lines(leading_lines).any?
 
-          variable_interpolation?(first_child) ||
-            (first_child.send_type? && !first_child.operator_method?)
+          variable_interpolation?(first_child) || simple_method_call?(first_child)
+        end
+
+        def simple_method_call?(node)
+          node.send_type? && !node.operator_method? && !node.setter_method?
         end
 
         def interpolation?(node)
