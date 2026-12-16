@@ -22,7 +22,7 @@ module RuboCop
         MSG = '`%<argument>s` interpreted as grouped expression.'
 
         def self.autocorrect_incompatible_with
-          [Style::RedundantParentheses]
+          [Style::IfUnlessModifier, Style::RedundantParentheses]
         end
 
         def on_send(node)
