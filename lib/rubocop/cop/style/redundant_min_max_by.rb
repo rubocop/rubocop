@@ -11,11 +11,13 @@ module RuboCop
       #   array.max_by { |x| x }
       #   array.min_by { |x| x }
       #   array.minmax_by { |x| x }
+      #   array.max_by(2) { |x| x }
       #
       #   # good
       #   array.max
       #   array.min
       #   array.minmax
+      #   array.max(2)
       class RedundantMinMaxBy < Base
         include RangeHelp
         extend AutoCorrector
@@ -48,24 +50,25 @@ module RuboCop
 
         # @!method redundant_minmax_by_block(node)
         def_node_matcher :redundant_minmax_by_block, <<~PATTERN
-          (block $(call _ {:max_by :min_by :minmax_by}) (args (arg $_x)) (lvar _x))
+          (block $(call _ {:max_by :min_by :minmax_by} _?) (args (arg $_x)) (lvar _x))
         PATTERN
 
         # @!method redundant_minmax_by_numblock(node)
         def_node_matcher :redundant_minmax_by_numblock, <<~PATTERN
-          (numblock $(call _ {:max_by :min_by :minmax_by}) 1 (lvar :_1))
+          (numblock $(call _ {:max_by :min_by :minmax_by} _?) 1 (lvar :_1))
         PATTERN
 
         # @!method redundant_minmax_by_itblock(node)
         def_node_matcher :redundant_minmax_by_itblock, <<~PATTERN
-          (itblock $(call _ {:max_by :min_by :minmax_by}) _ (lvar :it))
+          (itblock $(call _ {:max_by :min_by :minmax_by} _?) _ (lvar :it))
         PATTERN
 
         def register_offense(send, node, message)
           range = offense_range(send, node)
 
           add_offense(range, message: message) do |corrector|
-            corrector.replace(range, REPLACEMENTS[send.method_name])
+            corrector.replace(send.loc.selector, REPLACEMENTS[send.method_name])
+            corrector.remove(range_between(send.source_range.end_pos, node.loc.end.end_pos))
           end
         end
 

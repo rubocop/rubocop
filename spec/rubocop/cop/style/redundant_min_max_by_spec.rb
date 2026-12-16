@@ -67,6 +67,54 @@ RSpec.describe RuboCop::Cop::Style::RedundantMinMaxBy, :config do
     end
   end
 
+  shared_examples 'redundant method with argument' do |method, replacement|
+    it "autocorrects array.#{method}(2) { |x| x }" do
+      expect_offense(<<~RUBY, method: method, replacement: replacement)
+        array.#{method}(2) { |x| x }
+              ^{method}^^^^^^^^^^^^^ Use `%{replacement}` instead of `%{method} { |x| x }`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        array.#{replacement}(2)
+      RUBY
+    end
+
+    it "autocorrects array.#{method} 2 do |x| x end" do
+      expect_offense(<<~RUBY, method: method, replacement: replacement)
+        array.#{method} 2 do |x|
+              ^{method}^^^^^^^^^ Use `%{replacement}` instead of `%{method} { |x| x }`.
+          x
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        array.#{replacement} 2
+      RUBY
+    end
+
+    it "autocorrects array.#{method}(2) { _1 }", :ruby27 do
+      expect_offense(<<~RUBY, method: method, replacement: replacement)
+        array.#{method}(2) { _1 }
+              ^{method}^^^^^^^^^^ Use `%{replacement}` instead of `%{method} { _1 }`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        array.#{replacement}(2)
+      RUBY
+    end
+
+    it "autocorrects array.#{method}(2) { it }", :ruby34 do
+      expect_offense(<<~RUBY, method: method, replacement: replacement)
+        array.#{method}(2) { it }
+              ^{method}^^^^^^^^^^ Use `%{replacement}` instead of `%{method} { it }`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        array.#{replacement}(2)
+      RUBY
+    end
+  end
+
   shared_examples 'redundant method with numblock' do |method, replacement|
     it "autocorrects array.#{method} { _1 }" do
       expect_offense(<<~RUBY, method: method, replacement: replacement)
@@ -118,6 +166,8 @@ RSpec.describe RuboCop::Cop::Style::RedundantMinMaxBy, :config do
   it_behaves_like('redundant method', 'max_by', 'max')
   it_behaves_like('redundant method', 'min_by', 'min')
   it_behaves_like('redundant method', 'minmax_by', 'minmax')
+  it_behaves_like('redundant method with argument', 'max_by', 'max')
+  it_behaves_like('redundant method with argument', 'min_by', 'min')
 
   context 'Ruby 2.7', :ruby27 do
     it_behaves_like('redundant method with numblock', 'max_by', 'max')
