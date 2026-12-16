@@ -6310,6 +6310,20 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps a grouped conditional argument valid when converting it to modifier form' do
+    create_file('example.rb', <<~RUBY)
+      do_something (if bar
+        baz
+      end)
+    RUBY
+
+    cops = 'Lint/ParenthesesAsGroupedExpression,Style/IfUnlessModifier'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      do_something((baz if bar))
+    RUBY
+  end
+
   it 'corrects `Style/TernaryParentheses` offenses and accepts `Lint/ParenthesesAsGroupedExpression`' do
     create_file('example.rb', <<~RUBY)
       json.asdf (foo || bar) ? 1 : 2
