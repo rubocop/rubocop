@@ -1141,6 +1141,23 @@ RSpec.describe RuboCop::Cop::Style::IfUnlessModifier, :config do
     end
   end
 
+  context 'if-end is the superclass expression' do
+    it 'adds parentheses around the modifier expression' do
+      expect_offense(<<~RUBY)
+        class Foo < if bar
+                    ^^ Favor modifier `if` usage when having a single-line body. [...]
+          baz :qux do end
+        end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        class Foo < (baz :qux do end if bar)
+        end
+      RUBY
+    end
+  end
+
   context 'if-end is a ternary branch' do
     it 'adds parentheses because otherwise it would cause SyntaxError' do
       expect_offense(<<~RUBY)

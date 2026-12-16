@@ -166,6 +166,7 @@ module RuboCop
         return false if parent.nil?
         return true if parent.assignment? || parent.operator_keyword?
         return true if parent.type?(:array, :pair, :call, :yield, :super)
+        return parent.parent_class.equal?(node) if parent.class_type?
 
         ternary_branch_or_endless_method_body?(parent)
       end
