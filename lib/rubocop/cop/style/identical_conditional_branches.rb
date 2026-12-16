@@ -117,6 +117,10 @@ module RuboCop
         STATEMENT_BODY_TYPES = %i[kwbegin block numblock itblock ensure].freeze
         VOID_VALUE_TYPES = %i[return break next redo retry].freeze
 
+        def self.autocorrect_incompatible_with
+          [Lint::Void]
+        end
+
         def on_if(node)
           return if node.elsif?
 
