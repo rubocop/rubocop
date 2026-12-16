@@ -69,6 +69,18 @@ RSpec.describe RuboCop::Cop::Lint::RedundantStringCoercion, :config do
     RUBY
   end
 
+  it 'does not autocorrect when a heredoc body separates the dot from `to_s`' do
+    expect_offense(<<~RUBY)
+      warn render(<<~TEXT).
+        hello
+      TEXT
+        to_s if enabled?
+        ^^^^ Redundant use of `Object#to_s` in `warn`.
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'does not autocorrect when another argument follows `to_s` after a heredoc' do
     expect_offense(<<~RUBY)
       warn(render(<<~TEXT)

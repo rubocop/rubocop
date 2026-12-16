@@ -79,10 +79,19 @@ module RuboCop
         end
 
         def safe_to_remove?(range, receiver)
+          return false if contains_heredoc_end?(range, receiver)
           return true if range.line == receiver.last_line
 
           rest = processed_source.lines[range.last_line - 1][range.last_column..].lstrip
           rest.empty? || rest.start_with?('#', ')', ']', '}', ';')
+        end
+
+        def contains_heredoc_end?(range, receiver)
+          return false if range.single_line?
+
+          receiver.each_node(:any_str).any? do |str_node|
+            str_node.heredoc? && range.contains?(str_node.loc.heredoc_end)
+          end
         end
       end
     end
