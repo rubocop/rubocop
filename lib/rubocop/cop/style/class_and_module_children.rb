@@ -157,7 +157,7 @@ module RuboCop
 
           ignore_node(node)
           compact_node(corrector, node)
-          remove_end(corrector, node.body)
+          remove_end(corrector, node)
           unindent(corrector, node)
         end
 
@@ -206,10 +206,14 @@ module RuboCop
             "#{node.body.children.first.const_name}"
         end
 
-        def remove_end(corrector, body)
-          range = begins_its_line?(body.loc.end) ? end_line_range(body) : inline_end_range(body)
-
-          corrector.remove(range)
+        def remove_end(corrector, node)
+          body = node.body
+          if body.last_line == node.last_line
+            corrector.remove(range_between(body.source_range.end_pos, node.source_range.end_pos))
+          else
+            range = begins_its_line?(body.loc.end) ? end_line_range(body) : inline_end_range(body)
+            corrector.remove(range)
+          end
         end
 
         def end_line_range(body)
