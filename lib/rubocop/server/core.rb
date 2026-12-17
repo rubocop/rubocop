@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'io/wait'
 require 'securerandom'
 require 'socket'
 require 'stringio'
@@ -71,8 +72,37 @@ module RuboCop
 
       def process_input
         Cache.write_pid_file do
-          read_socket(@server.accept) until @server.closed?
+          until @server.closed?
+            break unless (socket = accept_connection)
+
+            read_socket(socket)
+          end
         end
+      end
+
+      # Waits for the next client and accepts it. Returns `nil` when the listening socket
+      # has stopped working, so that the server shuts down instead of hanging.
+      #
+      # On macOS the kernel can mark the listening socket of a running process as defunct
+      # (for example through `pid_shutdown_sockets`). From then on the socket polls as readable
+      # while accept(2) keeps failing with EAGAIN, and `TCPServer#accept` retries that forever
+      # at 100% CPU. The socket's pending error (SO_ERROR) tells that case apart from
+      # a client that went away before its connection was accepted.
+      def accept_connection
+        loop do
+          @server.wait_readable
+          return @server.accept_nonblock
+        rescue IO::WaitReadable
+          next unless (error = listening_socket_error)
+
+          warn "RuboCop server stopped: its listening socket failed (#{error.message})."
+          return
+        end
+      end
+
+      def listening_socket_error
+        errno = @server.getsockopt(Socket::SOL_SOCKET, Socket::SO_ERROR).int
+        SystemCallError.new(nil, errno) unless errno.zero?
       end
 
       def run_server
