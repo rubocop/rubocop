@@ -5,13 +5,18 @@ module RuboCop
     # A disabled line range that remembers the directive comment that opened
     # it. Value-equal to a plain `Range`, so consumers comparing or hashing
     # ranges are unaffected.
+    #
+    # The directive is set in `.new` rather than `#initialize` because
+    # TruffleRuby's `Range.new` does not call a subclass's `#initialize`
+    # and takes a third argument as `exclude_end`.
     # @api private
     class DirectiveRange < Range
       attr_reader :directive
 
-      def initialize(first_line, last_line, directive)
-        super(first_line, last_line)
-        @directive = directive
+      def self.new(first_line, last_line, directive)
+        range = super(first_line, last_line)
+        range.instance_variable_set(:@directive, directive)
+        range
       end
     end
 

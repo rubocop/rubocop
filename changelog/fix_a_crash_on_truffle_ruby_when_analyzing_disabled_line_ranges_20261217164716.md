@@ -1,0 +1,1 @@
+* [#16672](https://github.com/rubocop/rubocop/issues/16672): Fix a crash on TruffleRuby when analyzing disabled line ranges, such as `cannot exclude non Integer end value` in `Lint/MissingCopEnableDirective`. ([@shu-chen-dot-ca][])
