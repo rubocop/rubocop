@@ -299,6 +299,8 @@ module RuboCop
                      end
 
           add_offense(cond) do |corrector|
+            next if void_value_expression?(surviving_branch) && node.value_used?
+
             replace_node(corrector, node, new_node)
           end
         end

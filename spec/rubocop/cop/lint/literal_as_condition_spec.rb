@@ -1163,6 +1163,17 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
   end
 
   context 'void value expressions after autocorrect' do
+    it 'does not unwrap a conditional return in a begin block used as a receiver' do
+      expect_offense(<<~RUBY)
+        begin
+          return if true
+                    ^^^^ Literal `true` appeared as a condition.
+        end.bar
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'registers an offense but does not autocorrect when `return` is used after `&&`' do
       expect_offense(<<~RUBY)
         def foo
