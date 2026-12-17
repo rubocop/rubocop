@@ -6,6 +6,7 @@ module RuboCop
     module RangeHelp
       BYTE_ORDER_MARK = 0xfeff # The Unicode codepoint
       NOT_GIVEN = Module.new
+      HEREDOC_BEGIN_TYPES = %i[tSTRING_BEG tXSTRING_BEG].freeze
 
       private
 
@@ -100,6 +101,15 @@ module RuboCop
           range_by_whole_lines(range, include_final_newline: true)
         else
           range_with_surrounding_space(range, side: :right, newlines: false)
+        end
+      end
+
+      def heredoc_opener_before?(range)
+        return false unless range.source_line.include?('<<')
+
+        prefix = range.begin.adjust(begin_pos: -range.column)
+        processed_source.tokens_within(prefix).any? do |token|
+          HEREDOC_BEGIN_TYPES.include?(token.type) && token.text.start_with?('<<')
         end
       end
 

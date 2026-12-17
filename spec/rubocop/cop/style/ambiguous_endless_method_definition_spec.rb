@@ -80,6 +80,32 @@ RSpec.describe RuboCop::Cop::Style::AmbiguousEndlessMethodDefinition, :config do
       RUBY
     end
 
+    it 'does not correct a method after a heredoc opener on the same line' do
+      expect_offense(<<~RUBY)
+        emit(<<~TEXT); def names = rows.map do |row|
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid using `if` statements with endless methods.
+          text
+        TEXT
+          row.name
+        end if condition
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not separate a default argument heredoc from its body' do
+      expect_offense(<<~RUBY)
+        def trim(s = <<~TEXT) = s.then do |value|
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid using `if` statements with endless methods.
+          text
+        TEXT
+          value.strip
+        end if condition
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'does not register an offense when the body has a heredoc' do
       expect_no_offenses(<<~RUBY)
         def foo = bar(<<~EOS) if baz
