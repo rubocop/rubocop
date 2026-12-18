@@ -92,9 +92,15 @@ module RuboCop
 
       # Returns the range to remove a statement: its whole lines, including a trailing comment
       # and the final newline, when no other code shares them, and otherwise the range itself
-      # with the spaces after it.
-      def range_for_statement_removal(range)
+      # with the spaces after it. With `include_semicolon`, a trailing separator is part of
+      # the statement being removed.
+      def range_for_statement_removal(range, include_semicolon: false)
         rest_of_line = range.source_buffer.source_line(range.last_line)[range.last_column..]
+
+        if include_semicolon && (separator = rest_of_line[/\A[ \t]*;[ \t]*/])
+          range = range.adjust(end_pos: separator.size)
+          rest_of_line = rest_of_line[separator.size..]
+        end
 
         if begins_its_line?(range) && rest_of_line.match?(/\A\s*(#|\z)/)
           range_by_whole_lines(range, include_final_newline: true)
