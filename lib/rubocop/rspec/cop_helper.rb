@@ -39,16 +39,18 @@ module CopHelper
     CopHelper.integrated_plugins = true
   end
 
-  def inspect_source(source, file = nil)
+  def inspect_source(source, file = nil, allow_invalid_ruby: false)
     RuboCop::Formatter::DisabledConfigFormatter.config_to_allow_offenses = {}
     RuboCop::Formatter::DisabledConfigFormatter.detected_styles = {}
-    processed_source = parse_source(source, file)
-    unless processed_source.valid_syntax?
-      raise 'Error parsing example code: ' \
-            "#{processed_source.diagnostics.map(&:render).join("\n")}"
-    end
+    _investigate(cop, parse_processed_source(source, file, allow_invalid_ruby: allow_invalid_ruby))
+  end
 
-    _investigate(cop, processed_source)
+  def parse_processed_source(source, file = nil, allow_invalid_ruby: false)
+    processed_source = parse_source(source, file)
+    return processed_source if allow_invalid_ruby || processed_source.valid_syntax?
+
+    raise 'Error parsing example code: ' \
+          "#{processed_source.diagnostics.map(&:render).join("\n")}"
   end
 
   def parse_source(source, file = nil)

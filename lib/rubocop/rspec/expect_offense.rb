@@ -106,6 +106,10 @@ module RuboCop
     #     ^{} Missing frozen string literal comment.
     #     puts 1
     #   RUBY
+    # Set `allow_invalid_ruby: true` on `expect_offense` or
+    # `expect_no_offenses` to test a cop's `on_other_file` callback with a
+    # non-Ruby input. The example is still parsed; without the option,
+    # unparseable examples raise an error.
     module ExpectOffense
       def format_offense(source, **replacements)
         replacements.each do |keyword, value|
@@ -119,11 +123,12 @@ module RuboCop
 
       # rubocop:disable-next Metrics/AbcSize
       def expect_offense(source, file = nil, severity: nil, chomp: false, **replacements)
+        allow_invalid = replacements.delete(:allow_invalid_ruby)
         expected_annotations = parse_annotations(source, **replacements)
         source = expected_annotations.plain_source
         source = source.chomp if chomp
 
-        @processed_source = parse_processed_source(source, file)
+        @processed_source = parse_processed_source(source, file, allow_invalid_ruby: allow_invalid)
         @offenses = _investigate(cop, @processed_source)
         actual_annotations = expected_annotations.with_offense_annotations(@offenses)
 
@@ -191,8 +196,8 @@ module RuboCop
         raise RuboCop::Runner::InfiniteCorrectionLoop.new(@processed_source.path, [@offenses])
       end
 
-      def expect_no_offenses(source, file = nil)
-        offenses = inspect_source(source, file)
+      def expect_no_offenses(source, file = nil, **options)
+        offenses = inspect_source(source, file, **options)
 
         # Since source given `expect_no_offenses` does not have annotations, we do not need to parse
         # for them, and can just build an `AnnotatedSource` object from the source lines.
@@ -210,14 +215,6 @@ module RuboCop
         return annotations unless raise_error && annotations.plain_source == source
 
         raise 'Use `expect_no_offenses` to assert that no offenses are found'
-      end
-
-      def parse_processed_source(source, file = nil)
-        processed_source = parse_source(source, file)
-        return processed_source if processed_source.valid_syntax?
-
-        raise 'Error parsing example code: ' \
-              "#{processed_source.diagnostics.map(&:render).join("\n")}"
       end
 
       def set_formatter_options
