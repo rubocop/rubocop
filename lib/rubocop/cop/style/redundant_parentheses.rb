@@ -31,6 +31,10 @@ module RuboCop
         # @!method allowed_pin_operator?(node)
         def_node_matcher :allowed_pin_operator?, '^(pin (begin !{lvar ivar cvar gvar}))'
 
+        def self.autocorrect_incompatible_with
+          [Layout::MultilineArrayBraceLayout, Style::TrailingCommaInArrayLiteral]
+        end
+
         def on_new_investigation
           @pending_offenses = {}.compare_by_identity
           super
