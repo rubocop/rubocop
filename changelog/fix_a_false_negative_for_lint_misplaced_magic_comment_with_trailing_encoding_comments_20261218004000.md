@@ -1,0 +1,1 @@
+* [#16675](https://github.com/rubocop/rubocop/issues/16675): Fix a false negative for `Lint/MisplacedMagicComment` when an `encoding` magic comment is a trailing comment on line 1, on line 2 below a shebang, or on a code line preceded only by magic comments. ([@minilan677-netizen][])
