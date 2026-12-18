@@ -16,6 +16,65 @@ RSpec.describe RuboCop::Cop::Style::ExplicitBlockArgument, :config do
     RUBY
   end
 
+  it 'registers an offense but does not correct when the block contains a comment' do
+    expect_offense(<<~RUBY)
+      def m(items)
+        items.each do |item|
+        ^^^^^^^^^^^^^^^^^^^^ Consider using explicit block argument in the surrounding method's signature over `yield`.
+          # Keep the original order.
+          yield item
+        end
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a heredoc ends inside the block' do
+    expect_offense(<<~RUBY)
+      def m(items)
+        items.each(<<~TEXT) do |item|
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Consider using explicit block argument in the surrounding method's signature over `yield`.
+          filter
+        TEXT
+          yield item
+        end
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a heredoc opens inside the block' do
+    expect_offense(<<~RUBY)
+      def m(items)
+        items.each { |item = <<~TEXT| yield item }
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Consider using explicit block argument in the surrounding method's signature over `yield`.
+          fallback
+        TEXT
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects a block with a comment after the closing delimiter' do
+    expect_offense(<<~RUBY)
+      def m(items)
+        items.each do |item|
+        ^^^^^^^^^^^^^^^^^^^^ Consider using explicit block argument in the surrounding method's signature over `yield`.
+          yield item
+        end # All items have been visited.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def m(items, &block)
+        items.each(&block) # All items have been visited.
+      end
+    RUBY
+  end
+
   it 'registers an offense and corrects when multiple arguments are yielded' do
     expect_offense(<<~RUBY)
       def m
