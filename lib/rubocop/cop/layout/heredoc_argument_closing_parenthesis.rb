@@ -207,7 +207,7 @@ module RuboCop
 
           between = end_of_last_arg_of_outer_send.end.join(end_of_outer_send.begin)
 
-          between.source.match?(/\A,?\z/)
+          between.source.strip.match?(/\A,?\z/)
         end
 
         def fix_closing_parenthesis(node, corrector)
