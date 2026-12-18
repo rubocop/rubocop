@@ -419,6 +419,85 @@ RSpec.describe RuboCop::Cop::Style::MultilineTernaryOperator, :config do
     RUBY
   end
 
+  it 'moves a comment before the return rather than between return and the call' do
+    expect_offense(<<~RUBY)
+      def foo
+        return bar(ok ? # note
+                   ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+          1 : 2)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def foo
+        # note
+        return bar(ok ? 1 : 2)
+      end
+    RUBY
+  end
+
+  it 'keeps a comment out of the string when the call is interpolated' do
+    expect_offense(<<~'RUBY')
+      message = "result:
+      #{bar(ok ? # note
+            ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        1 : 2)}"
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      # note
+      message = "result:
+      #{bar(ok ? 1 : 2)}"
+    RUBY
+  end
+
+  it 'keeps a line continuation between return and the call' do
+    expect_offense(<<~'RUBY')
+      return \
+        bar(ok ? # note
+            ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+          1 : 2)
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      # note
+      return \
+        bar(ok ? 1 : 2)
+    RUBY
+  end
+
+  it 'keeps a block comment at the start of the line in an indented method body' do
+    expect_offense(<<~RUBY)
+      def foo
+        return bar(ok ?
+                   ^^^^ Avoid multi-line ternary operators, use single-line instead.
+      =begin
+      note
+      =end
+          1 : 2)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def foo
+      =begin
+      note
+      =end
+        return bar(ok ? 1 : 2)
+      end
+    RUBY
+  end
+
+  it 'does not turn a single-line directive into a block directive' do
+    expect_offense(<<~RUBY)
+      return bar(ok ? # rubocop:disable Lint/Void
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        1 : 2)
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'moves a plain comment before a standalone ternary' do
     expect_offense(<<~RUBY)
       ready? ? # note
