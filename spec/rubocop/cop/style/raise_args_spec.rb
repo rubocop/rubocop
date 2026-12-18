@@ -275,6 +275,19 @@ RSpec.describe RuboCop::Cop::Style::RaiseArgs, :config do
         end
       end
 
+      it 'does not remove the heredoc body of the enclosing call' do
+        expect_offense(<<~RUBY)
+          messages.fetch(<<~KEY) { raise RuntimeError.new(
+                                   ^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+            greeting
+          KEY
+            'missing message'
+          ) }
+        RUBY
+
+        expect_no_corrections
+      end
+
       context 'with a heredoc message' do
         it 'reports an offense and keeps the heredoc body' do
           expect_offense(<<~RUBY)
