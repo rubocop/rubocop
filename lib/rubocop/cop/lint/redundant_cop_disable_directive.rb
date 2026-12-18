@@ -31,6 +31,7 @@ module RuboCop
 
         COP_NAME = 'Lint/RedundantCopDisableDirective'
         DEPARTMENT_MARKER = 'DEPARTMENT'
+        COP_NAME_PATTERN = /#{DirectiveComment::COP_NAME_PATTERN_NC}/.freeze
 
         attr_accessor :offenses_to_check
 
@@ -92,15 +93,25 @@ module RuboCop
         def directive_range_in_list(range, ranges)
           # Is there any cop between this one and the end of the line, which
           # is NOT being removed?
-          if ends_its_line?(ranges.last) && trailing_range?(ranges, range)
+          if last_cop_in_directive?(ranges.last) && trailing_range?(ranges, range)
             # Eat the comma on the left.
             range = range_with_surrounding_space(range, side: :left)
             range = range_with_surrounding_comma(range, :left)
           end
 
           range = range_with_surrounding_comma(range, :right)
+          return range if followed_by_reason?(range)
+
           # Eat following spaces up to EOL, but not the newline itself.
           range_with_surrounding_space(range, side: :right, newlines: false)
+        end
+
+        def last_cop_in_directive?(range)
+          ends_its_line?(range) || followed_by_reason?(range)
+        end
+
+        def followed_by_reason?(range)
+          range.source_line[range.end.column..].lstrip.start_with?('--', '#')
         end
 
         def each_redundant_disable(&block)
@@ -325,18 +336,37 @@ module RuboCop
           directive.in_directive_department?(cop) && !directive.overridden_by_department?(cop)
         end
 
-        def directive_count(comment)
-          DirectiveComment.new(comment).directive_count
-        end
-
         def add_offenses(redundant_cops)
           redundant_cops.each do |comment, cops|
-            if all_disabled?(comment) || directive_count(comment) == cops.size
+            directive = DirectiveComment.new(comment)
+            ranges = redundant_cop_ranges(directive, cops)
+            if directive.disabled_all? || directive.directive_count == ranges.size
               add_offense_for_entire_comment(comment, cops)
             else
-              add_offense_for_some_cops(comment, cops)
+              add_offense_for_some_cops(ranges)
             end
           end
+        end
+
+        def redundant_cop_ranges(directive, cops)
+          cops.flat_map do |cop|
+            ranges = cop_ranges(directive, cop)
+            ranges = ranges.drop(1) if ranges.size > 1 && needed_duplicate?(directive.comment, cop)
+            ranges.map { |range| [cop, range] }
+          end
+        end
+
+        def needed_duplicate?(comment, cop)
+          ranges = cop_disabled_line_ranges.fetch(cop, [])
+          index = ranges.index { |range| directive_comment(range) == comment }
+          return false unless first_disable_in_comment?(ranges, index)
+
+          range = line_range_through_repeated_disables(cop, ranges[index], ranges.drop(index + 1))
+          !find_redundant_cop(cop, range)
+        end
+
+        def first_disable_in_comment?(ranges, index)
+          index && (index.zero? || !followed_ranges?(ranges[index - 1], ranges[index]))
         end
 
         def add_offense_for_entire_comment(comment, cops)
@@ -370,8 +400,7 @@ module RuboCop
           end
         end
 
-        def add_offense_for_some_cops(comment, cops)
-          cop_ranges = cops.map { |c| [c, cop_range(comment, c)] }
+        def add_offense_for_some_cops(cop_ranges)
           cop_ranges.sort_by! { |_, r| r.begin_pos }
           ranges = cop_ranges.map { |_, r| r }
 
@@ -411,34 +440,28 @@ module RuboCop
           !free_comment.empty? && !free_comment.start_with?('#')
         end
 
-        def cop_range(comment, cop)
+        def cop_ranges(directive, cop)
           cop = remove_department_marker(cop)
-          matching_range(comment.source_range, cop) ||
-            deprecated_name_range(comment, cop) ||
-            matching_range(comment.source_range, Badge.parse(cop).cop_name) ||
-            raise("Couldn't find #{cop} in comment: #{comment.text}")
+          ranges = matching_ranges(directive, cop)
+          raise("Couldn't find #{cop} in comment: #{directive.comment.text}") if ranges.empty?
+
+          ranges
         end
 
-        # A directive can name a renamed cop by its old name. It is looked for before the
-        # unqualified name, which could match the end of the old name.
-        def deprecated_name_range(comment, cop)
-          ConfigObsoletion.deprecated_names_for(cop).each do |name|
-            range = matching_range(comment.source_range, name)
-            return range if range
+        def matching_ranges(directive, cop)
+          range = directive.range
+          start = range.end_pos - directive.cops.size
+          directive.cops.enum_for(:scan, COP_NAME_PATTERN).filter_map do |name|
+            next unless matches_cop?(name, cop)
+
+            offset = start + Regexp.last_match.begin(0)
+            range.with(begin_pos: offset, end_pos: offset + name.size)
           end
-
-          nil
         end
 
-        def matching_range(haystack, needle)
-          # Match the cop name as a whole token so a shorter name is not found inside a
-          # longer one that shares its prefix (e.g. `Lint/AmbiguousOperator` in
-          # `Lint/AmbiguousOperatorPrecedence`).
-          offset = haystack.source.index(/#{Regexp.escape(needle)}(?!\w)/)
-          return unless offset
-
-          offset += haystack.begin_pos
-          Parser::Source::Range.new(haystack.source_buffer, offset, offset + needle.size)
+        def matches_cop?(name, cop)
+          name == cop || name == Badge.parse(cop).cop_name ||
+            ConfigObsoletion.renamed_cop_name(name) == cop
         end
 
         def trailing_range?(ranges, range)
