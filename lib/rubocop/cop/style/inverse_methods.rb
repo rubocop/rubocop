@@ -143,7 +143,22 @@ module RuboCop
 
         def keep_parentheses?(node, method_call)
           return false unless node.receiver.begin_type? || node.parenthesized?
-          return keep_command_parentheses?(node, method_call) unless method_call.operator_method?
+          return true if removes_comment_or_heredoc?(node, method_call)
+          return keep_operator_parentheses?(node) if method_call.operator_method?
+
+          keep_command_parentheses?(node, method_call)
+        end
+
+        def removes_comment_or_heredoc?(node, method_call)
+          return false if node.single_line?
+
+          range = method_call.source_range
+          processed_source.tokens_within(node).any? do |token|
+            (token.comment? || token.type == :tSTRING_END) && !range.contains?(token.pos)
+          end
+        end
+
+        def keep_operator_parentheses?(node)
           return false unless (parent = node.parent)&.call_type?
 
           binary_operator?(parent) || parent.receiver.equal?(node)
