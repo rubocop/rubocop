@@ -739,6 +739,110 @@ RSpec.describe RuboCop::Config do
     end
   end
 
+  describe '#signature_for' do
+    def signature_for(hash, path)
+      described_class.new(hash, loaded_path).signature_for(path)
+    end
+
+    let(:hash) do
+      { 'Layout/LineLength' => { 'Enabled' => true, 'Exclude' => ['/app/a.rb', '/app/b.rb'] } }
+    end
+
+    def with_exclude(*entries, key: 'Layout/LineLength')
+      { key => { 'Enabled' => true, 'Exclude' => entries } }
+    end
+
+    it 'is stable for the same configuration' do
+      expect(signature_for(hash, '/app/a.rb')).to eq(signature_for(hash.dup, '/app/a.rb'))
+    end
+
+    it 'does not change for a file when a literal Exclude is added for another file' do
+      changed = with_exclude('/app/a.rb', '/app/b.rb', '/app/c.rb')
+
+      expect(signature_for(changed, '/app/a.rb')).to eq(signature_for(hash, '/app/a.rb'))
+    end
+
+    it 'does not change for a file when a literal Exclude is removed for another file' do
+      changed = with_exclude('/app/a.rb')
+
+      expect(signature_for(changed, '/app/a.rb')).to eq(signature_for(hash, '/app/a.rb'))
+    end
+
+    it 'changes for a file when a literal Exclude is added for it' do
+      changed = with_exclude('/app/a.rb', '/app/b.rb', '/app/c.rb')
+
+      expect(signature_for(changed, '/app/c.rb')).not_to eq(signature_for(hash, '/app/c.rb'))
+    end
+
+    it 'changes for a file when a literal Exclude is removed for it' do
+      changed = with_exclude('/app/b.rb')
+
+      expect(signature_for(changed, '/app/a.rb')).not_to eq(signature_for(hash, '/app/a.rb'))
+    end
+
+    it 'differs between files that are excluded by different cops' do
+      changed = { 'Layout/LineLength' => { 'Exclude' => ['/app/a.rb'] },
+                  'Style/Foo' => { 'Exclude' => ['/app/b.rb'] } }
+
+      expect(signature_for(changed, '/app/a.rb')).not_to eq(signature_for(changed, '/app/b.rb'))
+    end
+
+    it 'changes when a cop that excludes the file changes' do
+      changed = with_exclude('/app/a.rb', '/app/b.rb', key: 'Style/Foo')
+
+      expect(signature_for(changed, '/app/a.rb')).not_to eq(signature_for(hash, '/app/a.rb'))
+    end
+
+    it 'changes for every file when another setting changes' do
+      changed = { 'Layout/LineLength' => { 'Enabled' => false,
+                                           'Exclude' => ['/app/a.rb', '/app/b.rb'] } }
+
+      expect(signature_for(changed, '/app/z.rb')).not_to eq(signature_for(hash, '/app/z.rb'))
+    end
+
+    it 'changes for every file when a glob Exclude changes' do
+      before = with_exclude('/app/a.rb', 'app/**/*.rb')
+      after = with_exclude('/app/a.rb', 'lib/**/*.rb')
+
+      expect(signature_for(after, '/app/z.rb')).not_to eq(signature_for(before, '/app/z.rb'))
+    end
+
+    it 'changes for every file when a Regexp Exclude changes' do
+      before = with_exclude(/foo/)
+      after = with_exclude(/bar/)
+
+      expect(signature_for(after, '/app/z.rb')).not_to eq(signature_for(before, '/app/z.rb'))
+    end
+
+    it 'changes for every file when a relative Exclude changes' do
+      before = with_exclude('app/a.rb')
+      after = with_exclude('app/a.rb', 'app/b.rb')
+
+      expect(signature_for(after, '/app/a.rb')).not_to eq(signature_for(before, '/app/a.rb'))
+    end
+
+    it 'handles a literal next to a glob in the same Exclude' do
+      before = with_exclude('/app/a.rb', '/app/*.rb')
+      after = with_exclude('/app/a.rb', '/app/b.rb', '/app/*.rb')
+
+      expect(signature_for(after, '/app/a.rb')).to eq(signature_for(before, '/app/a.rb'))
+    end
+
+    it 'treats AllCops Exclude literals like those of any other key' do
+      before = { 'AllCops' => { 'Exclude' => ['/app/a.rb'] } }
+      after = { 'AllCops' => { 'Exclude' => ['/app/a.rb', '/app/b.rb'] } }
+
+      expect(signature_for(after, '/app/a.rb')).to eq(signature_for(before, '/app/a.rb'))
+      expect(signature_for(after, '/app/b.rb')).not_to eq(signature_for(before, '/app/b.rb'))
+    end
+
+    it 'ignores entries that are not a hash or have no array Exclude' do
+      config = { 'AllCops' => { 'Exclude' => '/app/a.rb' }, 'Foo' => 'bar', 'Baz' => nil }
+
+      expect { signature_for(config, '/app/a.rb') }.not_to raise_error
+    end
+  end
+
   describe '#make_excludes_absolute' do
     context 'when config is in root directory' do
       let(:hash) { { 'AllCops' => { 'Exclude' => ['config/environment', 'spec'] } } }
