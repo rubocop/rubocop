@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'agent_environment'
 require_relative 'platform'
 
 #

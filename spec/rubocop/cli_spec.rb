@@ -1386,6 +1386,55 @@ RSpec.describe RuboCop::CLI, :isolated_environment do
         RESULT
     end
 
+    context 'when run by an AI coding agent' do
+      before do
+        create_file('example1.rb', ['# frozen_string_literal: true', '', 'x = 0 ', 'puts x'])
+        allow(RuboCop::AgentEnvironment).to receive(:compact_output?).and_return(true)
+      end
+
+      let(:agent_output) do
+        <<~RESULT
+          example1.rb:3:6: convention: Layout/TrailingWhitespace: Trailing whitespace detected. [correctable]
+          1 file inspected, 1 offense detected, 1 offense autocorrectable
+        RESULT
+      end
+
+      it 'uses the agent formatter by default' do
+        expect(cli.run([])).to eq(1)
+        expect($stdout.string).to eq(agent_output)
+      end
+
+      it 'uses the formatter given on the command line' do
+        expect(cli.run(['--format', 'emacs'])).to eq(1)
+        expect($stdout.string).to include('example1.rb:3:6: C: [Correctable]')
+      end
+
+      it 'uses it when the configuration spells out the default formatter' do
+        create_file('.rubocop.yml', <<~YAML)
+          AllCops:
+            DefaultFormatter: p
+        YAML
+
+        expect(cli.run([])).to eq(1)
+        expect($stdout.string).to eq(agent_output)
+      end
+
+      it 'uses the DefaultFormatter of the configuration' do
+        create_file('.rubocop.yml', <<~YAML)
+          AllCops:
+            DefaultFormatter: quiet
+        YAML
+
+        expect(cli.run([])).to eq(1)
+        expect($stdout.string).to include('== example1.rb ==')
+      end
+
+      it 'keeps the progress formatter when the output goes to a file' do
+        expect(cli.run(['--out', 'result.txt'])).to eq(1)
+        expect(File.read('result.txt')).to include('Inspecting 1 file')
+      end
+    end
+
     it 'finds included files' do
       create_file('file.rb', 'x=0') # Included by default
       create_file('example', 'x=0')
