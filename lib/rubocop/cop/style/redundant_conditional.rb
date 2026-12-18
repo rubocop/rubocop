@@ -72,7 +72,17 @@ module RuboCop
           condition = node.condition.source
           expression = redundant_condition_inverted?(node) ? "!(#{condition})" : condition
 
+          return "(#{expression})" if parentheses_required?(node)
+
           node.elsif? ? indented_else_node(expression, node) : expression
+        end
+
+        def parentheses_required?(node)
+          parent = node.parent
+          return false unless parent&.call_type?
+          return true if node.chained?
+
+          parent.binary_operation? && !parent.loc.dot && !%i[[] []=].include?(parent.method_name)
         end
 
         def indented_else_node(expression, node)
