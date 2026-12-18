@@ -16,6 +16,44 @@ RSpec.describe RuboCop::Cop::Style::EmptyClassDefinition, :config do
       RUBY
     end
 
+    it 'accepts a constant assignment whose value is used' do
+      expect_no_offenses(<<~RUBY)
+        result = Child = Class.new(Parent)
+      RUBY
+    end
+
+    it 'reports a constant assignment returned to an enumerator without correcting it' do
+      expect_offense(<<~RUBY)
+        for item in items
+          Child = Class.new(Parent)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ Use the `class` keyword instead of `Class.new` to define an empty class.
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'reports a constant assignment at the end of an ordinary block without correcting it' do
+      expect_offense(<<~RUBY)
+        included do
+          prepare
+          Child = Class.new(Parent)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ Use the `class` keyword instead of `Class.new` to define an empty class.
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'accepts the constant assignment returned by a module body' do
+      expect_no_offenses(<<~RUBY)
+        result = module Errors
+          prepare
+          Child = Class.new(Parent)
+        end
+      RUBY
+    end
+
     it 'registers an offense for Class.new assignment to a namespaced constant' do
       expect_offense(<<~RUBY)
         Foo::BarError = Class.new(StandardError)
@@ -398,6 +436,76 @@ RSpec.describe RuboCop::Cop::Style::EmptyClassDefinition, :config do
 
       expect_correction(<<~RUBY)
         FooError = Class.new(StandardError)
+      RUBY
+    end
+
+    it 'accepts a class definition used as an argument' do
+      expect_no_offenses(<<~RUBY)
+        register(class Child < Parent; end)
+      RUBY
+    end
+
+    it 'reports a class definition returned by a block without correcting it' do
+      expect_offense(<<~RUBY)
+        register { class Child < Parent; end }
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `Class.new` instead of the `class` keyword to define an empty class.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'corrects a class before the last statement of a block' do
+      expect_offense(<<~RUBY)
+        register do
+          class Child < Parent; end
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `Class.new` instead of the `class` keyword to define an empty class.
+          prepare
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        register do
+          Child = Class.new(Parent)
+          prepare
+        end
+      RUBY
+    end
+
+    it 'corrects a class at the end of a Module.new block' do
+      expect_offense(<<~RUBY)
+        Module.new do
+          class Child < Parent; end
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `Class.new` instead of the `class` keyword to define an empty class.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        Module.new do
+          Child = Class.new(Parent)
+        end
+      RUBY
+    end
+
+    it 'corrects a class in a rescue branch when the value is discarded' do
+      expect_offense(<<~RUBY)
+        begin
+          load_errors
+        rescue LoadError
+          class Child < Parent; end
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ Use `Class.new` instead of the `class` keyword to define an empty class.
+        ensure
+          cleanup
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        begin
+          load_errors
+        rescue LoadError
+          Child = Class.new(Parent)
+        ensure
+          cleanup
+        end
       RUBY
     end
 
