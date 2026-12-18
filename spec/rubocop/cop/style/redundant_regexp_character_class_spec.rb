@@ -14,6 +14,35 @@ RSpec.describe RuboCop::Cop::Style::RedundantRegexpCharacterClass, :config do
     end
   end
 
+  it 'only corrects character classes before a heredoc body' do
+    expect_offense(<<~'RUBY')
+      foo = /[a]#{<<~X}
+             ^^^ Redundant single-element character class, `[a]` can be replaced with `a`.
+        body
+      X
+      [b]/
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      foo = /a#{<<~X}
+        body
+      X
+      [b]/
+    RUBY
+  end
+
+  it 'ignores a character class after a heredoc started before the regexp' do
+    expect_no_offenses(<<~RUBY)
+      foo(<<~X, /a
+      X
+      [b]/)
+    RUBY
+  end
+
+  it 'ignores a character class after an interpolation without braces' do
+    expect_no_offenses('foo = /#@bar[a]/')
+  end
+
   context 'with multiple character classes containing single characters' do
     it 'registers an offense and corrects' do
       expect_offense(<<~RUBY)
