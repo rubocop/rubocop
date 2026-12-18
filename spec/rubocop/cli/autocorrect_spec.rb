@@ -2741,6 +2741,58 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/RedundantParentheses` with `Style/TrailingCommaInArrayLiteral` around a heredoc' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArrayLiteral:
+        EnforcedStyleForMultiline: consistent_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      [
+        (<<~TEXT
+          item
+        TEXT
+        )
+      ]
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/RedundantParentheses,Style/TrailingCommaInArrayLiteral'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      [
+        <<~TEXT,
+          item
+        TEXT
+      ]
+    RUBY
+  end
+
+  it 'corrects `Style/RedundantParentheses` with `Layout/MultilineArrayBraceLayout` around a heredoc' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineArrayBraceLayout:
+        EnforcedStyle: same_line
+    YAML
+    create_file('example.rb', <<~RUBY)
+      [
+        (<<~TEXT
+          item
+        TEXT
+        )
+      ]
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/RedundantParentheses,Layout/MultilineArrayBraceLayout'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      [
+        (<<~TEXT
+          item
+        TEXT
+        )]
+    RUBY
+  end
+
   it 'corrects `Layout/MultilineArrayBraceLayout` with `Layout/MultilineHashBraceLayout` with `EnforcedStyle: same_line`' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/MultilineArrayBraceLayout:
