@@ -28,7 +28,7 @@ module RuboCop
           return unless node.modifier_form? && node.body.multiline?
 
           add_offense(node, message: format(MSG, keyword: node.keyword)) do |corrector|
-            autocorrect(corrector, node)
+            autocorrect(corrector, node) unless heredoc_opener_before?(node.source_range)
           end
           ignore_node(node)
         end
