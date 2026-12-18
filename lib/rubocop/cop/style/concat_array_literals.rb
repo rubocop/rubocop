@@ -33,10 +33,14 @@ module RuboCop
 
         # `Style/MethodCallWithArgsParentheses` removing the parentheses of the `push(...)`
         # this cop writes in the same pass drops the line continuation a multiline call needs.
-        # `Style/TrailingCommaInArguments` adds a comma after the array literal this cop
-        # replaces with its elements in the same pass.
+        # A trailing comma added inside or after an array in the same pass can end up
+        # misplaced or doubled once its brackets are removed.
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses, Style::TrailingCommaInArguments]
+          [
+            Style::MethodCallWithArgsParentheses,
+            Style::TrailingCommaInArguments,
+            Style::TrailingCommaInArrayLiteral
+          ]
         end
 
         # rubocop:disable-next Metrics
