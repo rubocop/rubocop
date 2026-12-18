@@ -1,0 +1,1 @@
+* [#16506](https://github.com/rubocop/rubocop/pull/16506): Fix an incorrect autocorrect for `Layout/EmptyLineBetweenDefs` when a heredoc is opened on the same line as a method definition. ([@Starlexxx][])
