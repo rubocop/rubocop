@@ -17,8 +17,10 @@ module RuboCop
       # protected scope, you cannot send private messages this way.
       #
       # Note we allow uses of `self` with operators because it would be awkward
-      # otherwise. Also allows the use of `self.it` without arguments in blocks,
-      # as in `0.times { self.it }`, following `Lint/ItWithoutArgumentsInBlock` cop.
+      # otherwise. In Ruby 3.4 and later, an argumentless `self.it` in a block
+      # needs its receiver to distinguish it from the implicit block parameter.
+      # On earlier Rubies, the cop allows it in blocks without explicit parameters,
+      # following `Lint/ItWithoutArgumentsInBlock`.
       #
       # @example
       #
@@ -115,18 +117,27 @@ module RuboCop
           node.equal?(ancestor) || node.each_ancestor.any? { |other| other.equal?(ancestor) }
         end
 
-        # Respects `Lint/ItWithoutArgumentsInBlock` cop and the following Ruby 3.3's warning:
-        #
-        # $ ruby -e '0.times { begin; it; end }'
-        # -e:1: warning: `it` calls without arguments will refer to the first block param in
-        # Ruby 3.4; use it() or self.it
-        #
         def it_method_in_block?(node)
-          return false unless node.method?(:it)
-          return false unless (block_node = node.each_ancestor(:block).first)
-          return false unless block_node.arguments.empty_and_without_delimiters?
+          return false unless node.method?(:it) && !node.arguments? && !node.block_literal?
+          return in_block_scope?(node) if target_ruby_version >= 3.4
 
-          node.arguments.empty? && !node.block_literal?
+          # Before Ruby 3.4, follow the warning about calls in blocks without explicit parameters.
+          return false unless (block = node.each_ancestor(:block).first)
+
+          block.arguments.empty_and_without_delimiters?
+        end
+
+        # Parameters and bodies belong to the new scope, but receivers and call arguments do not.
+        def in_block_scope?(node)
+          while (parent = node.parent)
+            if VariableForce::SCOPE_TYPES.include?(parent.type) &&
+               (node.args_type? || parent.body.equal?(node))
+              return parent.any_block_type?
+            end
+
+            node = parent
+          end
+          false
         end
 
         def regular_method_call?(node)
