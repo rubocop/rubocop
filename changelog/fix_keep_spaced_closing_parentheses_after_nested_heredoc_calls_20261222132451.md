@@ -1,0 +1,1 @@
+* [#16716](https://github.com/rubocop/rubocop/pull/16716): Fix an incorrect autocorrect for `Layout/HeredocArgumentClosingParenthesis` when a space follows the trailing comma of a nested call. ([@Starlexxx][])
