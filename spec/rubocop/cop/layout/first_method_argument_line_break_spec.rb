@@ -16,6 +16,19 @@ RSpec.describe RuboCop::Cop::Layout::FirstMethodArgumentLineBreak, :config do
       RUBY
     end
 
+    it 'does not move the first argument into an enclosing heredoc' do
+      expect_offense(<<~RUBY)
+        messages.fetch(<<~KEY) { raise(RuntimeError,
+                                       ^^^^^^^^^^^^ Add a line break before the first argument of a multi-line method argument list.
+          greeting
+        KEY
+          'missing message'
+        ) }
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'registers an offense and corrects using `super`' do
       expect_offense(<<~RUBY)
         super(bar,
