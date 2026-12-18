@@ -142,8 +142,16 @@ module RuboCop
         end
 
         def uncorrectable?(part)
-          part.multiline? || part.each_descendant(:any_block).any?
+          part.multiline? || part.each_descendant(:any_block).any? || compound_string_part?(part)
         end
+
+        # @!method compound_string_part?(part)
+        def_node_matcher :compound_string_part?, <<~PATTERN
+          {
+            (begin _ _ ...)
+            ({begin dstr} <#compound_string_part? ...>)
+          }
+        PATTERN
 
         def corrected_ancestor?(node)
           node.each_ancestor(:send).any? { |ancestor| @corrected_nodes&.include?(ancestor) }
