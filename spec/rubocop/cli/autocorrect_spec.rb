@@ -9909,6 +9909,32 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'aligns a leading keyword splat with a tab-indented hash pair without looping' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/IndentationStyle:
+        EnforcedStyle: tabs
+    YAML
+
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~RUBY)
+      {
+       **defaults,
+      \tkey: value
+      }
+    RUBY
+
+    status = cli.run(%w[--autocorrect-all --only Layout/HashAlignment,Layout/IndentationStyle])
+
+    expect(status).to eq(0)
+    expect($stderr.string).to eq('')
+    expect(source_file.read).to eq(<<~RUBY)
+      {
+      \t**defaults,
+      \tkey: value
+      }
+    RUBY
+  end
+
   it 'does not cause an infinite loop between `Layout/BlockAlignment` and `Layout/IndentationStyle` with tabs' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/IndentationStyle:
