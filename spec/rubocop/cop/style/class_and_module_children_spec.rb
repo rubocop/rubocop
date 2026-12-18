@@ -785,6 +785,17 @@ RSpec.describe RuboCop::Cop::Style::ClassAndModuleChildren, :config do
         RUBY
       end
 
+      it 'keeps the separator before the closing keyword when both definitions end on the same line' do
+        expect_offense(<<~RUBY)
+          module A; class B < C; end end
+                 ^ Use compact module/class definition instead of nested style.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A::B < C; end
+        RUBY
+      end
+
       it 'registers an offense and keeps the body of a one-liner child' do
         expect_offense(<<~RUBY)
           module A
