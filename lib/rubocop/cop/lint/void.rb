@@ -88,6 +88,10 @@ module RuboCop
         NONMUTATING_METHODS = (NONMUTATING_METHODS_WITH_BANG_VERSION +
                                METHODS_REPLACEABLE_BY_EACH).freeze
 
+        def self.autocorrect_incompatible_with
+          [Style::RedundantParentheses]
+        end
+
         def on_block(node)
           return unless node.body && !node.body.begin_type?
           return unless in_void_context?(node.body)
@@ -100,17 +104,6 @@ module RuboCop
         alias on_itblock on_block
 
         def on_begin(node)
-          check_begin(node)
-        end
-        alias on_kwbegin on_begin
-
-        def on_ensure(node)
-          check_ensure(node)
-        end
-
-        private
-
-        def check_begin(node)
           expressions = *node
           inside_each_block = node.each_ancestor(:any_block).first&.method?(:each)
           expressions.pop if !in_void_context?(node) || inside_each_block || setter_method?(node)
@@ -119,6 +112,13 @@ module RuboCop
             check_expression(expr)
           end
         end
+        alias on_kwbegin on_begin
+
+        def on_ensure(node)
+          check_ensure(node)
+        end
+
+        private
 
         def check_expression(expr)
           return check_if_expression(expr) if expr.if_type?
