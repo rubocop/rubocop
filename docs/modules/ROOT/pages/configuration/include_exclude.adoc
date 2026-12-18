@@ -135,7 +135,8 @@ is taken from the nearest `.rubocop.yml`, searching upwards.
 
 NOTE: This behavior
 will be overridden if you specify the `--ignore-parent-exclusion` command line
-argument.
+argument, and it doesn't reach into a directory whose `.rubocop.yml` says
+xref:configuration.adoc#root[`root: true`].
 
 == Cop-specific `Include` and `Exclude`
 

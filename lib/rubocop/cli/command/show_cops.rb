@@ -11,6 +11,9 @@ module RuboCop
 
         self.command_name = :show_cops
 
+        PARAMETER_PATTERN = /\A([A-Za-z_]\w*):/.freeze
+        COLLECTION_PATTERN = /\A\w+:\n\z/.freeze
+
         ExactMatcher = Struct.new(:pattern) do
           def match?(name)
             name == pattern
@@ -94,7 +97,25 @@ module RuboCop
 
         def config_lines(cop)
           cnf = @config.for_cop(cop)
-          cnf.to_yaml.lines.to_a.drop(1).map { |line| "  #{line}" }
+          sources = @config.sources.fetch(cop.cop_name, {})
+          lines = cnf.to_yaml.lines.to_a.drop(1)
+
+          lines.each_with_index.flat_map do |line, index|
+            with_source(line, lines[index + 1], sources[line[PARAMETER_PATTERN, 1]])
+          end
+        end
+
+        # The file that sets a parameter goes after its value, and above the
+        # parameter when the value runs on to the next line.
+        def with_source(line, next_line, source)
+          return ["  #{line}"] unless source
+
+          source = PathUtil.smart_path(source)
+          if line.match?(COLLECTION_PATTERN) || !next_line&.start_with?(' ')
+            ["  #{line.chomp} # #{source}\n"]
+          else
+            ["  # #{source}\n", "  #{line}"]
+          end
         end
       end
     end
