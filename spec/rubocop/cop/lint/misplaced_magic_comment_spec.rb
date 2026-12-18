@@ -25,6 +25,46 @@ RSpec.describe RuboCop::Cop::Lint::MisplacedMagicComment, :config do
     RUBY
   end
 
+  it 'registers an offense for a trailing encoding comment on the first line' do
+    expect_offense(<<~RUBY)
+      puts 'hello' # encoding: ascii-8bit
+                   ^^^^^^^^^^^^^^^^^^^^^^ The `encoding` magic comment is ignored unless placed on the first line (or below a shebang on the first line).
+    RUBY
+
+    expect_correction(<<~RUBY)
+      # encoding: ascii-8bit
+      puts 'hello'
+    RUBY
+  end
+
+  it 'registers an offense for a trailing encoding comment on the line below a shebang' do
+    expect_offense(<<~RUBY)
+      #!/usr/bin/env ruby
+      puts 'hello' # encoding: ascii-8bit
+                   ^^^^^^^^^^^^^^^^^^^^^^ The `encoding` magic comment is ignored unless placed on the first line (or below a shebang on the first line).
+    RUBY
+
+    expect_correction(<<~RUBY)
+      #!/usr/bin/env ruby
+      # encoding: ascii-8bit
+      puts 'hello'
+    RUBY
+  end
+
+  it 'registers an offense for a trailing encoding comment on a code line after a magic comment' do
+    expect_offense(<<~RUBY)
+      # frozen_string_literal: true
+      puts 'hello' # encoding: ascii-8bit
+                   ^^^^^^^^^^^^^^^^^^^^^^ The `encoding` magic comment is ignored unless placed on the first line (or below a shebang on the first line).
+    RUBY
+
+    expect_correction(<<~RUBY)
+      # encoding: ascii-8bit
+      # frozen_string_literal: true
+      puts 'hello'
+    RUBY
+  end
+
   it 'registers an offense for an encoding comment on the third line below a shebang' do
     expect_offense(<<~RUBY)
       #!/usr/bin/env ruby

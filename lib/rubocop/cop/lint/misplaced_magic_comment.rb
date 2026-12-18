@@ -128,8 +128,8 @@ module RuboCop
         end
 
         def misplaced_encoding_position?(comment)
-          line = comment.source_range.line
-          return false if line == effective_encoding_line && comment_starts_line?(comment)
+          return true unless comment_starts_line?(comment)
+          return false if comment.source_range.line == effective_encoding_line
 
           # Leave `# frozen_string_literal: true` + `# encoding: x` runs at the
           # very top to Lint/OrderedMagicComments, which already reorders them.
