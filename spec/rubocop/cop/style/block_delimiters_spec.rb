@@ -735,6 +735,56 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
         expect_no_corrections
       end
 
+      it 'does not autocorrect a chained block in a `for` collection' do
+        expect_offense(<<~RUBY)
+          for item in items.map { |value|
+                                ^ Avoid using `{...}` for multi-line blocks.
+            value.name
+          }.compact do
+            use(item)
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'does not autocorrect the receiver of another block in a parenthesized `for` collection' do
+        expect_offense(<<~RUBY)
+          for item in (items&.map { |value|
+                                  ^ Avoid using `{...}` for multi-line blocks.
+            value.name
+          }&.sort_by { |name| name.size }) do
+            use(item)
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'still corrects inside the body of a chained block in a `for` collection' do
+        expect_offense(<<~RUBY)
+          for group in groups.map { |items|
+                                  ^ Avoid using `{...}` for multi-line blocks.
+            items.map { |item|
+                      ^ Avoid using `{...}` for multi-line blocks.
+              item.name
+            }
+          }.compact do
+            use(group)
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          for group in groups.map { |items|
+            items.map do |item|
+              item.name
+            end
+          }.compact do
+            use(group)
+          end
+        RUBY
+      end
+
       it 'registers an offense but does not autocorrect in a parenthesized `until` condition' do
         expect_offense(<<~RUBY)
           until (foo && baz.any? { |x|
