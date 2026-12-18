@@ -23,6 +23,43 @@ RSpec.describe RuboCop::Cop::Style::ArrayFirstLast, :config do
     RUBY
   end
 
+  it 'registers an offense without correcting brackets containing a heredoc body' do
+    expect_offense(<<~RUBY)
+      foo(<<~TEXT, arr[
+                      ^ Use `first`.
+        text
+      TEXT
+        0])
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense without correcting a safe-navigation call containing a comment' do
+    expect_offense(<<~RUBY)
+      arr&.[](
+           ^^^ Use `last`.
+        # Return the last element.
+        -1
+      )
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects multiline brackets containing only the index and whitespace' do
+    expect_offense(<<~RUBY)
+      arr[
+         ^ Use `first`.
+        0
+      ]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      arr.first
+    RUBY
+  end
+
   it 'does not register an offense when using `[1]`' do
     expect_no_offenses(<<~RUBY)
       arr[1]
