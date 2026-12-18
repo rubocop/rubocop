@@ -539,6 +539,22 @@ RSpec.describe RuboCop::Cop::Style::RedundantFormat, :config do
             MESSAGE
           RUBY
         end
+
+        it 'does not register an offense when a format argument is a heredoc' do
+          expect_no_offenses(<<~RUBY)
+            #{method}('%s', <<~MESSAGE)
+              hello
+            MESSAGE
+          RUBY
+        end
+
+        it 'does not register an offense when a named argument is a heredoc' do
+          expect_no_offenses(<<~RUBY)
+            #{method}('%<greeting>s', greeting: <<~MESSAGE)
+              hello
+            MESSAGE
+          RUBY
+        end
       end
     end
   end

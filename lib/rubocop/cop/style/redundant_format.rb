@@ -127,16 +127,12 @@ module RuboCop
         end
 
         def detect_unnecessary_fields(node)
-          return unless node.first_argument&.str_type?
-          return if node.first_argument.heredoc?
+          template, *arguments = node.arguments
+          return unless template&.str_type?
+          return if arguments.empty? || splatted_arguments?(node)
+          return if node.each_descendant(:any_str).any?(&:heredoc?)
 
-          string = node.first_argument.value
-          arguments = node.arguments[1..]
-
-          return unless string && arguments.any?
-          return if splatted_arguments?(node)
-
-          register_all_fields_literal(node, string, arguments)
+          register_all_fields_literal(node, template.value, arguments)
         end
 
         def register_all_fields_literal(node, string, arguments)
