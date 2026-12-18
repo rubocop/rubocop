@@ -114,6 +114,62 @@ RSpec.describe RuboCop::Cop::Style::InverseMethods, :config do
     expect_no_corrections
   end
 
+  it 'preserves a comment before a parenthesized comparison' do
+    expect_offense(<<~RUBY)
+      x = !( # note
+          ^^^^^^^^^ Use `!=` instead of inverting `==`.
+        a == b)
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = ( # note
+        a != b)
+    RUBY
+  end
+
+  it 'preserves a trailing comment inside the parentheses of `not`' do
+    expect_offense(<<~RUBY)
+      foo(not(a == b # note
+          ^^^^^^^^^^^^^^^^^ Use `!=` instead of inverting `==`.
+      ), 1)
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo((a != b # note
+      ), 1)
+    RUBY
+  end
+
+  it 'keeps a heredoc body before the closing parenthesis' do
+    expect_offense(<<~RUBY)
+      !(a == <<~TEXT
+      ^^^^^^^^^^^^^^ Use `!=` instead of inverting `==`.
+        text
+      TEXT
+      )
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (a != <<~TEXT
+        text
+      TEXT
+      )
+    RUBY
+  end
+
+  it 'removes parentheses containing only whitespace around a comparison' do
+    expect_offense(<<~RUBY)
+      x = !(
+          ^^ Use `!=` instead of inverting `==`.
+        a == b
+      )
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = a != b
+    RUBY
+  end
+
   it 'keeps a command call separate from the following argument' do
     expect_offense(<<~RUBY)
       publish(!(rows.any? pattern), after)
