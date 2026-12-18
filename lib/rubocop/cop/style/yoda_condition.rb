@@ -139,6 +139,8 @@ module RuboCop
         end
 
         def autocorrect(corrector, node)
+          return if drops_heredoc_or_comment?(node)
+
           if constant_portion?(node.first_argument)
             move_argument_to_front(corrector, node)
           else
@@ -148,6 +150,16 @@ module RuboCop
 
         def constant_portion?(node)
           node.recursive_literal? || node.const_type?
+        end
+
+        def drops_heredoc_or_comment?(node)
+          return false if node.single_line?
+
+          operands = [node.receiver.source_range, node.first_argument.source_range]
+          processed_source.tokens_within(node).any? do |token|
+            (token.comment? || token.type == :tSTRING_END) &&
+              operands.none? { |range| range.contains?(token.pos) }
+          end
         end
 
         def move_argument_to_front(corrector, node)
