@@ -81,6 +81,35 @@ RSpec.describe RuboCop::Cop::Style::NegatedIf do
       RUBY
     end
 
+    it 'does not autocorrect when a heredoc body separates the receiver from its negation' do
+      expect_offense(<<~RUBY)
+        run if (foo(<<~X)
+        ^^^^^^^^^^^^^^^^^ Favor `unless` over `if` for negative conditions.
+          body
+        X
+          .!)
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'autocorrects when the heredoc body is inside the operand' do
+      expect_offense(<<~RUBY)
+        run if (foo(<<~X
+        ^^^^^^^^^^^^^^^^ Favor `unless` over `if` for negative conditions.
+          body
+        X
+        ).!)
+      RUBY
+
+      expect_correction(<<~RUBY)
+        run unless (foo(<<~X
+          body
+        X
+        ))
+      RUBY
+    end
+
     it 'accepts an if/else with negative condition' do
       expect_no_offenses(<<~RUBY)
         if !a_condition

@@ -27,17 +27,16 @@ module RuboCop
         return unless single_negative?(condition)
         return if node.if_type? && node.else?
 
-        correction = nil if negation_loses_comment?(condition)
+        correction = nil if removes_comment_or_heredoc?(condition)
         add_offense(node, message: message, &correction)
       end
 
-      def negation_loses_comment?(condition)
+      def removes_comment_or_heredoc?(condition)
         return false if condition.single_line?
 
-        range = condition.source_range
         operand = condition.receiver.source_range
-        processed_source.each_comment_in_lines(range.line..range.last_line).any? do |comment|
-          range.contains?(comment.source_range) && !operand.contains?(comment.source_range)
+        processed_source.tokens_within(condition).any? do |token|
+          (token.comment? || token.type == :tSTRING_END) && !operand.contains?(token.pos)
         end
       end
     end
