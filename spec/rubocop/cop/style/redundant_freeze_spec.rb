@@ -16,6 +16,66 @@ RSpec.describe RuboCop::Cop::Style::RedundantFreeze, :config do
     end
   end
 
+  it 'removes the empty argument list of a redundant freeze call' do
+    expect_offense(<<~RUBY)
+      publish(:ready.freeze(), target)
+              ^^^^^^^^^^^^^^^ Do not freeze immutable objects, as freezing them has no effect.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish(:ready, target)
+    RUBY
+  end
+
+  it 'removes a freeze call on the next line without separating the following argument' do
+    expect_offense(<<~RUBY)
+      publish(:ready
+              ^^^^^^ Do not freeze immutable objects, as freezing them has no effect.
+        .freeze(), target)
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish(:ready, target)
+    RUBY
+  end
+
+  it 'does not remove a comment inside the parentheses' do
+    expect_offense(<<~RUBY)
+      :ready.freeze( # Keep this note.
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not freeze immutable objects, as freezing them has no effect.
+      )
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not remove a heredoc body inside the parentheses' do
+    expect_offense(<<~RUBY)
+      publish(<<~TEXT, :ready.freeze(
+                       ^^^^^^^^^^^^^^ Do not freeze immutable objects, as freezing them has no effect.
+        ready
+      TEXT
+      ))
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not register an offense for a call with arguments' do
+    expect_no_offenses(<<~RUBY)
+      record.size.freeze(option)
+    RUBY
+  end
+
+  it 'does not move a block to the receiver' do
+    expect_offense(<<~RUBY)
+      records.count.freeze() { |item| item.ready? }
+      ^^^^^^^^^^^^^^^^^^^^^^ Do not freeze immutable objects, as freezing them has no effect.
+    RUBY
+
+    expect_no_corrections
+  end
+
   it_behaves_like 'immutable objects', '1'
   it_behaves_like 'immutable objects', '1.5'
   it_behaves_like 'immutable objects', ':sym'
