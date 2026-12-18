@@ -1,6 +1,28 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::Cop::Style::NegatedWhile, :config do
+  it 'does not autocorrect when a comment follows the negation operator' do
+    expect_offense(<<~RUBY)
+      run while (! # keep
+      ^^^^^^^^^^^^^^^^^^^ Favor `until` over `while` for negative conditions.
+        ready?)
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect when a heredoc body separates the receiver from its negation' do
+    expect_offense(<<~RUBY)
+      run while (foo(<<~X)
+      ^^^^^^^^^^^^^^^^^^^^ Favor `until` over `while` for negative conditions.
+        body
+      X
+        .!)
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense for while with exclamation point condition' do
     expect_offense(<<~RUBY)
       while !a_condition

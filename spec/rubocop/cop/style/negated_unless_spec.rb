@@ -12,6 +12,28 @@ RSpec.describe RuboCop::Cop::Style::NegatedUnless do
   end
 
   describe 'with “both” style' do
+    it 'does not autocorrect when a comment follows the negation operator' do
+      expect_offense(<<~RUBY)
+        run unless (! # keep
+        ^^^^^^^^^^^^^^^^^^^^ Favor `if` over `unless` for negative conditions.
+          ready?)
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'does not autocorrect when a heredoc body separates the receiver from its negation' do
+      expect_offense(<<~RUBY)
+        run unless (foo(<<~X)
+        ^^^^^^^^^^^^^^^^^^^^^ Favor `if` over `unless` for negative conditions.
+          body
+        X
+          .!)
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'registers an offense for unless with exclamation point condition' do
       expect_offense(<<~RUBY)
         unless !a_condition
