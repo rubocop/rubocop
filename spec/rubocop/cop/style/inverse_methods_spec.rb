@@ -93,6 +93,181 @@ RSpec.describe RuboCop::Cop::Style::InverseMethods, :config do
     RUBY
   end
 
+  it 'removes both parentheses from a simple call negated with `not` in an argument list' do
+    expect_offense(<<~RUBY)
+      foo(not(rows.any?), 1)
+          ^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo(rows.none?, 1)
+    RUBY
+  end
+
+  it 'does not promote an inline encoding comment to a magic comment' do
+    expect_offense(<<~RUBY)
+      ! # encoding: US-ASCII
+      ^^^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+        (rows.any? 'é')
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'preserves a comment before a parenthesized comparison' do
+    expect_offense(<<~RUBY)
+      x = !( # note
+          ^^^^^^^^^ Use `!=` instead of inverting `==`.
+        a == b)
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = ( # note
+        a != b)
+    RUBY
+  end
+
+  it 'preserves a trailing comment inside the parentheses of `not`' do
+    expect_offense(<<~RUBY)
+      foo(not(a == b # note
+          ^^^^^^^^^^^^^^^^^ Use `!=` instead of inverting `==`.
+      ), 1)
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo((a != b # note
+      ), 1)
+    RUBY
+  end
+
+  it 'keeps a heredoc body before the closing parenthesis' do
+    expect_offense(<<~RUBY)
+      !(a == <<~TEXT
+      ^^^^^^^^^^^^^^ Use `!=` instead of inverting `==`.
+        text
+      TEXT
+      )
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (a != <<~TEXT
+        text
+      TEXT
+      )
+    RUBY
+  end
+
+  it 'removes parentheses containing only whitespace around a comparison' do
+    expect_offense(<<~RUBY)
+      x = !(
+          ^^ Use `!=` instead of inverting `==`.
+        a == b
+      )
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = a != b
+    RUBY
+  end
+
+  it 'keeps a command call separate from the following argument' do
+    expect_offense(<<~RUBY)
+      publish(!(rows.any? pattern), after)
+              ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish((rows.none? pattern), after)
+    RUBY
+  end
+
+  it 'keeps the block pass on a command call negated with `not`' do
+    expect_offense(<<~RUBY)
+      publish(not(rows.any? &:ready?), after)
+              ^^^^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish((rows.none? &:ready?), after)
+    RUBY
+  end
+
+  it 'removes parentheses around a command call used as a statement' do
+    expect_offense(<<~RUBY)
+      def available?
+        !(rows.any? pattern)
+        ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+      end
+      items.each { !(rows.any? pattern) }
+                   ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+      available = !(rows.any? pattern)
+                  ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def available?
+        rows.none? pattern
+      end
+      items.each { rows.none? pattern }
+      available = rows.none? pattern
+    RUBY
+  end
+
+  it 'removes parentheses around a command call used as an if or while condition' do
+    expect_offense(<<~RUBY)
+      if !(rows.any? pattern)
+         ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+        publish
+      end
+      while !(rows.any? pattern)
+            ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+        refresh
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if rows.none? pattern
+        publish
+      end
+      while rows.none? pattern
+        refresh
+      end
+    RUBY
+  end
+
+  it 'keeps parentheses around a command assigned inside an argument list' do
+    expect_offense(<<~RUBY)
+      publish(available = !(rows.any? pattern), after)
+                          ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish(available = (rows.none? pattern), after)
+    RUBY
+  end
+
+  it 'keeps parentheses around a command call used as a ternary condition' do
+    expect_offense(<<~RUBY)
+      !(rows.any? pattern) ? publish : skip
+      ^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (rows.none? pattern) ? publish : skip
+    RUBY
+  end
+
+  it 'removes the parentheses from a standalone command call negated with `not`' do
+    expect_offense(<<~RUBY)
+      not(rows.any? pattern)
+      ^^^^^^^^^^^^^^^^^^^^^^ Use `none?` instead of inverting `any?`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      rows.none? pattern
+    RUBY
+  end
+
   it 'registers an offense and keeps the parentheses for an inverted operator as an operand of an operator' do
     expect_offense(<<~RUBY)
       foo != !(bar == baz)
