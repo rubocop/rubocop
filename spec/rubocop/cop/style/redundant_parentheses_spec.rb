@@ -326,6 +326,18 @@ RSpec.describe RuboCop::Cop::Style::RedundantParentheses, :config do
     RUBY
   end
 
+  it 'keeps grouping around a command with a do-end block passed as an argument' do
+    expect_no_offenses(<<~RUBY)
+      bar((baz :qux do end))
+    RUBY
+  end
+
+  it 'keeps grouping when a method is chained on the command block' do
+    expect_no_offenses(<<~RUBY)
+      bar((baz :qux do end.foo))
+    RUBY
+  end
+
   it 'does not register an offense for parens around unparenthesized method call as the second argument of a parenthesized method call' do
     expect_no_offenses(<<~RUBY)
       x(1, (y arg))
