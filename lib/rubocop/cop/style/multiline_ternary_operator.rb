@@ -95,10 +95,11 @@ module RuboCop
         def autocorrect(corrector, node)
           comments = comments_to_move(node)
           unless comments.empty?
-            return if comments.any? { |comment| MagicComment.parse(comment.text).any? }
+            return if comments.any? { |comment| directive?(comment) }
 
-            text = comments.map { |comment| "#{comment.source}\n" }.join
-            corrector.insert_before(node.parent || node, text)
+            anchor = node
+            anchor = anchor.parent while anchor.parent && !comment_anchor?(anchor)
+            move_comments(corrector, anchor, comments)
           end
 
           corrector.replace(node, replacement(node))
@@ -109,6 +110,27 @@ module RuboCop
           comments_in_range(node).reject do |comment|
             preserved_ranges.any? { |range| range.contains?(comment.source_range) }
           end
+        end
+
+        def directive?(comment)
+          MagicComment.parse(comment.text).any? ||
+            comment.text.match?(DirectiveComment::DIRECTIVE_COMMENT_REGEXP)
+        end
+
+        def comment_anchor?(node)
+          return false unless begins_its_line?(node.source_range)
+          return false if node.loc_is?(:begin, '#{')
+
+          node.first_line == 1 || !processed_source.lines[node.first_line - 2].end_with?('\\')
+        end
+
+        def move_comments(corrector, anchor, comments)
+          line = buffer.line_range(anchor.first_line)
+          indent = line.source[/\A\s*/]
+          text = comments.map do |comment|
+            comment.document? ? comment.source : "#{indent}#{comment.source}\n"
+          end
+          corrector.insert_before(line.begin, text.join)
         end
 
         def replacement(node)
