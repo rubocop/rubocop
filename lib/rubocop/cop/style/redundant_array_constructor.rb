@@ -74,11 +74,17 @@ module RuboCop
           replacement = replacement.source_range if replacement.is_a?(AST::Node)
 
           add_offense(range) do |corrector|
+            next if node.block_literal? || arguments_after_brackets?(node)
             next if removes_comment_or_heredoc?(node, replacement)
 
             corrector.remove(node.source_range.begin.join(replacement.begin))
             corrector.remove(replacement.end.join(node.source_range.end))
           end
+        end
+
+        # The selector spans `[1]` in `Array[1]`, but only `[]` in `Array.[](1)`.
+        def arguments_after_brackets?(node)
+          node.method?(:[]) && node.loc.selector.end_pos < node.source_range.end_pos
         end
 
         def removes_comment_or_heredoc?(node, literal)
