@@ -1888,6 +1888,28 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps branch bodies on separate lines when removing identical void expressions' do
+    create_file('example.rb', <<~RUBY)
+      if 0 == x
+        1
+        foo
+      else
+        1
+        bar
+      end
+    RUBY
+
+    cops = 'Lint/Void,Style/IdenticalConditionalBranches'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      if 0 == x
+        foo
+      else
+        bar
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: require_always` of `Style/EndlessMethod` with `Style/IdenticalConditionalBranches`' do
     create_file('.rubocop.yml', <<~YAML)
       AllCops:
