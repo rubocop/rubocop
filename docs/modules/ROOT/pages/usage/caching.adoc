@@ -23,7 +23,11 @@ source code of the invoked `rubocop` program)
 In rare cases, you may need to invalidate the cache when changing
 external dependencies. This happens when your cop depends on external
 configuration. In this case, override the method
-`RuboCop::Cop::Base#external_dependency_checksum`.
+`RuboCop::Cop::Base#external_dependency_checksum`. With
+`AllCops: UseProjectIndex`, only the results of the cops that override it are
+dropped when it changes: the other cops keep their cached results, stored in a
+second cache entry per file. This does not apply when autocorrecting, where
+every cop runs again.
 
 == Enabling and Disabling the Cache
 
@@ -60,7 +64,9 @@ key in the cache. This means that the cache will continue to grow
 until we do something to stop it. The configuration parameter
 `AllCops: MaxFilesInCache` sets a limit, and when the number of files
 in the cache exceeds that limit, the oldest files will be automatically
-removed from the cache.
+removed from the cache. The second entries kept with
+`AllCops: UseProjectIndex` do not count toward that limit, so the cache
+can hold more files than it.
 
 To disable cache pruning entirely, set `MaxFilesInCache` to `false`:
 

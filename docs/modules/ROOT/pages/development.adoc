@@ -845,9 +845,9 @@ class StaticClass < Base
 end
 ----
 
-Always include `ProjectIndexHelp`. It adds the indexed files to the result cache key, so
-that a cached result is dropped when another file changes. Without it the cop reports
-stale offenses. It also has the lookups most cops need:
+Always include `ProjectIndexHelp`. It adds the indexed files to the cop's result cache key,
+so that its cached results are dropped when another file changes, while the cops that do
+not read the index keep theirs. Without it the cop reports stale offenses. It also has the lookups most cops need:
 
 |===
 | Method | Purpose
