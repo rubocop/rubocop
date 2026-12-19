@@ -1,0 +1,1 @@
+* [#16648](https://github.com/rubocop/rubocop/pull/16648): Fix `Style/StringConcatenation` autocorrect rewriting the escape notation and, depending on the locale, non-ASCII characters of interpolated double-quoted strings. ([@pvcresin][])

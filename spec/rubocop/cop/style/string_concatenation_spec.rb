@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::Cop::Style::StringConcatenation, :config do
+  include EncodingHelper
+
   it 'registers an offense and corrects for string concatenation' do
     expect_offense(<<~RUBY)
       email_with_name = user.name + ' <' + user.email + '>'
@@ -45,6 +47,34 @@ RSpec.describe RuboCop::Cop::Style::StringConcatenation, :config do
     RUBY
   end
 
+  it 'preserves the escape notation of interpolated double-quoted strings' do
+    expect_offense(<<~'RUBY')
+      "#{foo}\x0a" + "test"
+      ^^^^^^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      "#{foo}\x0atest"
+    RUBY
+  end
+
+  context 'when the default external encoding is US-ASCII' do
+    around do |example|
+      with_default_external_encoding(Encoding::US_ASCII) { example.run }
+    end
+
+    it 'keeps non-ASCII characters of interpolated double-quoted strings' do
+      expect_offense(<<~'RUBY')
+        "#{foo}さん" + "x"
+        ^^^^^^^^^^^^^^^^ Prefer string interpolation to string concatenation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{foo}さんx"
+      RUBY
+    end
+  end
+
   it 'escapes a `#` that would start an interpolation with the next part' do
     expect_offense(<<~'RUBY')
       "#" + "{" + '#' + '@foo' + "#" + "$bar" + "\#" + "{"
@@ -86,7 +116,7 @@ RSpec.describe RuboCop::Cop::Style::StringConcatenation, :config do
     RUBY
 
     expect_correction(<<~'RUBY')
-      "foo'#{bar}'baz"
+      "foo\'#{bar}\'baz"
     RUBY
   end
 
