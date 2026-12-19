@@ -10,6 +10,11 @@ module RuboCop
       # `=`, `==`, `===`, `!=`, `<=`, `>=`, `<<` and operator assignment (`+=`, etc).
       ASSIGNMENT_OR_COMPARISON_TOKENS = %i[tEQL tEQ tEQQ tNEQ tLEQ tGEQ tOP_ASGN tLSHFT].freeze
 
+      NUMERIC_TOKENS = %i[tINTEGER tFLOAT tRATIONAL tIMAGINARY].freeze
+      NUMERIC_OPERATORS = (ASSIGNMENT_OR_COMPARISON_TOKENS + %i[
+        tLT tGT tCMP tPLUS tMINUS tSTAR2 tDIVIDE tPERCENT tPOW tRSHFT tAMPER2 tPIPE tCARET
+      ]).freeze
+
       private
 
       def allow_for_alignment?
@@ -18,6 +23,54 @@ module RuboCop
 
       def aligned_with_something?(range)
         aligned_with_adjacent_line?(range, method(:aligned_token?))
+      end
+
+      def right_aligned_number?(token)
+        return false unless NUMERIC_TOKENS.include?(token.type)
+
+        group = alignment_lines(token.line)
+        @aligned_numbers ||= {}.compare_by_identity
+        numbers = @aligned_numbers[group] ||= right_aligned_numbers(group)
+        numbers.include?(token)
+      end
+
+      # A run of padded numbers needs a wider number with just one space after
+      # the same operator. An intervening statement or different right edge ends the run.
+      def right_aligned_numbers(lines)
+        aligned = Set.new
+        numeric_columns(lines).each_value do |entries|
+          entries.chunk_while { |a, b| a.first + 1 == b.first }.each do |run|
+            next unless run.any?(&:last)
+
+            run.each { |_, token, _| aligned << token }
+          end
+        end
+        aligned
+      end
+
+      def numeric_columns(lines)
+        columns = Hash.new { |hash, column| hash[column] = [] }
+        lines.each_with_index do |line, index|
+          tokens_by_line[line]&.each_cons(2) do |operator, token|
+            column = numeric_column(operator, token)
+            next unless column
+
+            single_space = token.begin_pos == operator.end_pos + 1
+            columns[column] << [index, token, single_space]
+          end
+        end
+        columns
+      end
+
+      def numeric_column(operator, token)
+        return unless NUMERIC_TOKENS.include?(token.type)
+        return unless NUMERIC_OPERATORS.include?(operator.type)
+
+        [operator.type, operator.text, operator.column, token.pos.last_column]
+      end
+
+      def tokens_by_line
+        @tokens_by_line ||= processed_source.tokens.group_by(&:line)
       end
 
       def aligned_with_operator?(range)
