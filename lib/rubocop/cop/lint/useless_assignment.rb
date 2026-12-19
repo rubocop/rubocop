@@ -242,7 +242,7 @@ module RuboCop
         def replace_named_capture_group_with_non_capturing_group(corrector, node, variable_name)
           corrector.replace(
             node.children.first,
-            node.children.first.source.sub(/\(\?<#{variable_name}>/, '(?:')
+            node.children.first.source.sub(/\(\?(?:<#{variable_name}>|'#{variable_name}')/, '(?:')
           )
         end
 
