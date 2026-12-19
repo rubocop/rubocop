@@ -144,9 +144,21 @@ module RuboCop
                          block_body
                        end
 
+          return if heredoc_opened_before?(first_node)
+
           block_start_col = node.source_range.column
 
           corrector.insert_before(first_node, "\n  #{' ' * block_start_col}")
+        end
+
+        def heredoc_opened_before?(node)
+          range = node.source_range
+          return false unless range.source_line.include?('<<')
+
+          processed_source.ast.each_node(:any_str).any? do |str|
+            str.heredoc? && str.first_line == range.line &&
+              str.source_range.end_pos <= range.begin_pos
+          end
         end
 
         def block_arg_string(node, args)
