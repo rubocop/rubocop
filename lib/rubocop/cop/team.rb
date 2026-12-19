@@ -99,6 +99,9 @@ module RuboCop
         @file_independent_relevance = {}.compare_by_identity
         @enabled_and_supported = {}.compare_by_identity
         @correcting = {}.compare_by_identity
+        # What depends on the file is asked once per file, not once per fragment.
+        @excluded_file = {}.compare_by_identity
+        @config_relevance = {}.compare_by_identity
 
         validate_config
       end
@@ -270,6 +273,10 @@ module RuboCop
       def roundup_relevant_cops(processed_source)
         file = processed_source.file_path
         opted_in = processed_source.comment_config.opt_in_cops
+        unless @excluded_file_path == file
+          @excluded_file_path = file
+          @excluded_file.clear
+        end
 
         (cops + opted_in_standby_cops(processed_source)).select do |cop|
           next false if excluded_file?(cop, file)
@@ -284,7 +291,24 @@ module RuboCop
           @file_independent_relevance[cop_class] = cop.file_independent_relevance
         end
 
-        relevance.nil? ? cop.excluded_file?(file) : !relevance
+        return !relevance unless relevance.nil?
+        return cop.excluded_file?(file) unless config_relevance?(cop)
+
+        # A Ruby extractor (Haml, Slim...) splits a file into fragments, each one
+        # investigated with fresh cops of the team's single config: the answer
+        # holds for the whole file.
+        @excluded_file.fetch(cop.class) do |cop_class|
+          @excluded_file[cop_class] = cop.excluded_file?(file)
+        end
+      end
+
+      # Whether only the path and the config decide which files are relevant to
+      # the cop, and not an override that may look further.
+      def config_relevance?(cop)
+        @config_relevance.fetch(cop.class) do |cop_class|
+          @config_relevance[cop_class] =
+            cop.method(:relevant_file?).owner == Base && cop.method(:excluded_file?).owner == Base
+        end
       end
 
       def enabled_and_supported?(cop)
