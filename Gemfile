@@ -8,6 +8,7 @@ gem 'asciidoctor'
 gem 'bump', require: false
 gem 'fiddle', platform: :windows if RUBY_VERSION >= '3.4'
 gem 'irb'
+gem 'json_schemer', require: false
 # FIXME: mcp 1.8.0 makes Ruby 2.7 print a keyword argument deprecation warning for every
 # stdio request, which fails the MCP server specs that expect a silent stderr.
 # Remove the exclusion once 1.8.1 ships the fix.

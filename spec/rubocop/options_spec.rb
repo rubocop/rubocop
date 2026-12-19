@@ -245,6 +245,9 @@ RSpec.describe RuboCop::Options, :isolated_environment do
                   --show-docs-url [COP1,COP2,...]
                                                Display url to documentation for the given
                                                cops, or base url by default.
+                  --show-config-schema         Print a JSON schema for configuration files,
+                                               for editors to complete and check them with.
+                                               It covers the cops of the loaded plugins.
                   --explain COP1,COP2,...      Explain what the given cops do: their
                                                description, configuration, whether they
                                                correct, and the examples from their own
