@@ -3063,6 +3063,19 @@ RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
     end
   end
 
+  context 'when a named capture written with quotes is unreferenced' do
+    it 'registers an offense' do
+      expect_offense(<<~'RUBY')
+        /(?'foo'\w+)/ =~ 'FOO'
+        ^^^^^^^^^^^^^ Useless assignment to variable - `foo`.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        /(?:\w+)/ =~ 'FOO'
+      RUBY
+    end
+  end
+
   context 'when a named capture is unreferenced in other than top level' do
     it 'registers an offense' do
       expect_offense(<<~'RUBY')
