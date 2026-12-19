@@ -1,0 +1,1 @@
+* [#16590](https://github.com/rubocop/rubocop/pull/16590): Share `FilePatterns` between identical `Include`/`Exclude` lists and skip relative-path lookups that only absolute patterns could answer, which makes checking file relevance faster. ([@corsonknowles][])
