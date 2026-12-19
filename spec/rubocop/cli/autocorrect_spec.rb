@@ -2140,6 +2140,34 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the hash brace off the heredoc terminator when moving the closing parenthesis' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineHashBraceLayout:
+        EnforcedStyle: same_line
+    YAML
+    create_file('example.rb', <<~RUBY)
+      {
+        key: do_something(
+          foo(<<~TEXT)
+            text
+          TEXT
+        )
+      }
+    RUBY
+
+    cops = 'Layout/HeredocArgumentClosingParenthesis,Layout/MultilineHashBraceLayout'
+
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      {
+        key: do_something(
+          foo(<<~TEXT))
+            text
+          TEXT
+      }
+    RUBY
+  end
+
   it 'corrects `Layout/HeredocArgumentClosingParenthesis` with `Style/TrailingCommaInHashLiteral`' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/HeredocArgumentClosingParenthesis:
