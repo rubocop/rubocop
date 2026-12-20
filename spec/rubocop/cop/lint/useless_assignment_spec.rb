@@ -1,6 +1,28 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
+  it 'parenthesizes a hash after a class declaration on the same line' do
+    expect_offense(<<~RUBY)
+      class C foo = { key: value } end
+              ^^^ Useless assignment to variable - `foo`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      class C ({ key: value }) end
+    RUBY
+  end
+
+  it 'parenthesizes a hash after a module declaration on the same line' do
+    expect_offense(<<~RUBY)
+      module M foo = { key: value } end
+               ^^^ Useless assignment to variable - `foo`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      module M ({ key: value }) end
+    RUBY
+  end
+
   context 'when a variable is assigned and assigned again in a modifier condition' do
     it 'accepts with parentheses' do
       expect_no_offenses(<<~RUBY)
