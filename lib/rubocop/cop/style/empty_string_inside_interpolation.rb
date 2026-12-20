@@ -98,8 +98,13 @@ module RuboCop
         end
 
         def ternary_branch_source(branch)
+          return "(#{branch.source})" if branch.basic_conditional? && branch.modifier_form?
           return branch.source unless command_call?(branch)
 
+          parenthesized_command_call(branch)
+        end
+
+        def parenthesized_command_call(branch)
           arguments = branch.first_argument.source_range.join(branch.last_argument.source_range)
           method = branch.source_range.begin.join(arguments.begin).source.rstrip
 
