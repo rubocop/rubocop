@@ -125,20 +125,41 @@ module RuboCop
         method.loc.selector.end
       end
 
+      # A `do` block binds to the leftmost call written without parentheses, so
+      # the lambda can be anywhere inside an argument of such a call and not only
+      # be the argument itself, e.g. `foo a || -> do end`.
       def arg_to_unparenthesized_call?
         current_node = block_node
 
-        parent = current_node.parent
+        while (parent = current_node.parent)
+          return true if unparenthesized_argument?(current_node, parent)
+          break if delimits?(parent, current_node)
 
-        if parent&.pair_type?
-          current_node = parent.parent
-          parent = current_node.parent
+          current_node = parent
         end
 
-        return false unless parent&.send_type?
-        return false if parent.parenthesized_call?
+        false
+      end
 
-        current_node.sibling_index > 1
+      def unparenthesized_argument?(node, parent)
+        return false unless parent.type?(:call, :super, :yield)
+        return false if parent.parenthesized? || !argument_of?(node, parent)
+
+        !parent.call_type? || !(parent.operator_method? || parent.assignment_method?)
+      end
+
+      # Whether a `do` block inside `parent` can't bind to anything outside it.
+      def delimits?(parent, node)
+        return true if parent.type?(:begin, :kwbegin)
+        return !node.equal?(parent.send_node) if parent.any_block_type?
+        return parent.square_brackets? if parent.array_type?
+        return parent.braces? if parent.hash_type?
+
+        parent.type?(:call, :super, :yield) && parent.parenthesized? && argument_of?(node, parent)
+      end
+
+      def argument_of?(node, parent)
+        parent.arguments.any? { |argument| argument.equal?(node) }
       end
 
       def separating_space?
