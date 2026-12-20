@@ -1,0 +1,1 @@
+* [#16693](https://github.com/rubocop/rubocop/pull/16693): Fix an incorrect autocorrect for `Style/Lambda` when a multiline lambda literal is nested in an argument of a call without parentheses, such as `super ->(x) do ... end`, which moved the `do` block to that call. ([@InnoxCodes][])

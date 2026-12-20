@@ -261,6 +261,83 @@ RSpec.describe RuboCop::Cop::Style::Lambda, :config do
       end
     end
 
+    context 'with a multiline lambda literal inside an argument' do
+      it 'uses braces when the lambda is an argument of `super`' do
+        expect_offense(<<~RUBY)
+          super ->(x) do
+                ^^ Use the `lambda` method for all lambdas.
+            x
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          super lambda { |x|
+            x
+          }
+        RUBY
+      end
+
+      it 'uses braces when the lambda is the receiver of an unparenthesized argument' do
+        expect_offense(<<~RUBY)
+          foo ->(x) do
+              ^^ Use the `lambda` method for all lambdas.
+            x
+          end.curry
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo lambda { |x|
+            x
+          }.curry
+        RUBY
+      end
+
+      it 'uses braces when the lambda is an operand in an unparenthesized argument' do
+        expect_offense(<<~RUBY)
+          foo a || ->(x) do
+                   ^^ Use the `lambda` method for all lambdas.
+            x
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo a || lambda { |x|
+            x
+          }
+        RUBY
+      end
+
+      it 'keeps `do`...`end` when the lambda is inside parentheses' do
+        expect_offense(<<~RUBY)
+          foo(->(x) do
+              ^^ Use the `lambda` method for all lambdas.
+            x
+          end.curry)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo(lambda do |x|
+            x
+          end.curry)
+        RUBY
+      end
+
+      it 'keeps `do`...`end` when the lambda is inside an array literal' do
+        expect_offense(<<~RUBY)
+          foo [->(x) do
+               ^^ Use the `lambda` method for all lambdas.
+            x
+          end]
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo [lambda do |x|
+            x
+          end]
+        RUBY
+      end
+    end
+
     context 'with a lambda literal in a pattern', :ruby27 do
       it 'does not register an offense for a lambda literal as an `in` pattern' do
         expect_no_offenses(<<~RUBY)
