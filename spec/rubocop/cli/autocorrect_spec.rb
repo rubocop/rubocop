@@ -1603,6 +1603,24 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the heredoc terminator separate when correcting `Lint/Void` with `Style/RedundantParentheses`' do
+    create_file('example.rb', <<~RUBY)
+      (<<~TEXT
+        foo
+      TEXT
+      )
+      'bar'; other
+    RUBY
+
+    expect(cli.run(['-A', '--only', 'Lint/Void,Style/RedundantParentheses'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      (<<~TEXT
+        foo
+      TEXT
+      ); other
+    RUBY
+  end
+
   it 'corrects `Lint/UselessAssignment` with `Style/RescueModifier` for a heredoc value with a modifier `rescue`' do
     create_file('example.rb', <<~RUBY)
       do_something foo = bar(<<~EOS) rescue baz
