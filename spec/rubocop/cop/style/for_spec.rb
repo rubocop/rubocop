@@ -97,6 +97,19 @@ RSpec.describe RuboCop::Cop::Style::For, :config do
     end
 
     context 'autocorrect' do
+      it 'does not introduce a do-end block inside a command argument' do
+        expect_offense(<<~RUBY)
+          foo bar, if condition
+            for item in items do
+            ^^^^^^^^^^^^^^^^^^^^ Prefer `each` over `for`.
+              use(item)
+            end
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
       it 'does not autocorrect when the body uses a numbered parameter' do
         expect_offense(<<~RUBY)
           for _ in [1, 2, 3] do

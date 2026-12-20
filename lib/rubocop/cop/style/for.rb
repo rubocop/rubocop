@@ -47,6 +47,7 @@ module RuboCop
       #
       class For < Base
         include ConfigurableEnforcedStyle
+        include Parentheses
         extend AutoCorrector
 
         EACH_LENGTH = 'each'.length
@@ -103,6 +104,7 @@ module RuboCop
         # variable, and the body can't refer to an implicit block parameter
         # (`_1` or `it`) once the block has an explicit one.
         def convertible_to_each?(node)
+          return false if in_command_arguments?(node)
           return false unless node.variable.each_node.all? { |n| n.type?(:lvasgn, :mlhs, :splat) }
           return true unless node.body
 

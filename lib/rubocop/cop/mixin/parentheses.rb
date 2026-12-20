@@ -15,7 +15,10 @@ module RuboCop
       def do_end_block_in_command_arguments?(node)
         return false unless node.block_node&.keywords?
 
-        child = node.block_node
+        in_command_arguments?(node.block_node)
+      end
+
+      def in_command_arguments?(child)
         child.each_ancestor do |ancestor|
           return !ancestor.parenthesized? if command_argument?(ancestor, child)
           return false if command_arguments_boundary?(ancestor, child)
