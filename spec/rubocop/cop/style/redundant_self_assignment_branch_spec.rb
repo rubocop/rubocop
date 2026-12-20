@@ -112,6 +112,21 @@ RSpec.describe RuboCop::Cop::Style::RedundantSelfAssignmentBranch, :config do
     RUBY
   end
 
+  it 'does not append a modifier to a heredoc terminator' do
+    expect_offense(<<~RUBY)
+      foo = if condition
+              foo
+              ^^^ Remove the self-assignment branch.
+            else
+              <<~TEXT
+                bar
+              TEXT
+            end if enabled
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'does not register an offense when self-assigning redundant else branch and multiline if branch' do
     expect_no_offenses(<<~RUBY)
       foo = if condition
