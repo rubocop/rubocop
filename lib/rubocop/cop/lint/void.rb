@@ -200,9 +200,7 @@ module RuboCop
         end
 
         def check_literal(node)
-          if !entirely_literal?(node) || node.xstr_type? || node.range_type? || node.nil_type?
-            return
-          end
+          return if !entirely_literal?(node) || node.type?(:xstr, :nil) || node.range_type?
 
           add_offense(node, message: format(LIT_MSG, lit: node.source)) do |corrector|
             next if node.each_descendant(:begin).any?
@@ -285,14 +283,17 @@ module RuboCop
           return if node.parent.type?(:if, :case, :when, :case_match, :in_pattern)
           return if (def_node = node.each_ancestor(:any_def).first) && def_node.assignment_method?
 
-          range = range_with_surrounding_space(range: void_expression_range(node), side: :left)
-          corrector.remove(range)
+          corrector.remove(void_expression_range(node))
         end
 
         def void_expression_range(node)
-          return node.source_range unless node.respond_to?(:heredoc?) && node.heredoc?
+          range = node.source_range
+          range = range.join(node.loc.heredoc_end) if node.respond_to?(:heredoc?) && node.heredoc?
 
-          node.source_range.join(node.loc.heredoc_end)
+          separator = range.end.source_line[range.last_column..][/\A[ \t]*;[ \t]*/]
+          return range.adjust(end_pos: separator.size) if separator
+
+          range_with_surrounding_space(range, side: :left)
         end
 
         def autocorrect_nonmutating_send(corrector, node, suggestion)

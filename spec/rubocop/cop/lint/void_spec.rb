@@ -409,6 +409,68 @@ RSpec.describe RuboCop::Cop::Lint::Void, :config do
     end
   end
 
+  it 'keeps the next statement off the preceding heredoc terminator' do
+    expect_offense(<<~RUBY)
+      x = <<~TEXT
+        foo
+      TEXT
+      'bar'; other
+      ^^^^^ Literal `'bar'` used in void context.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = <<~TEXT
+        foo
+      TEXT
+      other
+    RUBY
+  end
+
+  it 'does not move the next statement into a trailing comment' do
+    expect_offense(<<~RUBY)
+      x = 1 # note
+      'bar'; other
+      ^^^^^ Literal `'bar'` used in void context.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x = 1 # note
+      other
+    RUBY
+  end
+
+  it 'keeps the next statement off the end of a block comment' do
+    expect_offense(<<~RUBY)
+      =begin
+      note
+      =end
+      'bar'; other
+      ^^^^^ Literal `'bar'` used in void context.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      =begin
+      note
+      =end
+      other
+    RUBY
+  end
+
+  it 'preserves the blank line after a line continuation' do
+    expect_offense(<<~'RUBY')
+      foo 'bar' \
+
+      'baz'; other
+      ^^^^^ Literal `'baz'` used in void context.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      foo 'bar' \
+
+      other
+    RUBY
+  end
+
   it 'registers an offense for a void heredoc and removes its body along with it' do
     expect_offense(<<~RUBY)
       <<~CSS
@@ -449,7 +511,7 @@ RSpec.describe RuboCop::Cop::Lint::Void, :config do
     RUBY
 
     expect_correction(<<~RUBY)
-      ; top
+      top
     RUBY
   end
 
@@ -992,7 +1054,8 @@ RSpec.describe RuboCop::Cop::Lint::Void, :config do
 
     expect_correction(<<~'RUBY')
       def something
-        "#{; 2}"
+        "#{
+      2}"
         42
       end
     RUBY
