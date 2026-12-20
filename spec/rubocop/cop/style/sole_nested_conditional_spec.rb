@@ -823,6 +823,91 @@ RSpec.describe RuboCop::Cop::Style::SoleNestedConditional, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects when using nested `if` and `defined?` in the inner condition' do
+    expect_offense(<<~RUBY)
+      if foo
+        if defined? bar
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo && (defined? bar)
+          do_something
+        end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using nested `if` and `defined?` in the outer condition' do
+    expect_offense(<<~RUBY)
+      if defined? foo
+        if bar
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if (defined? foo) && bar
+          do_something
+        end
+    RUBY
+  end
+
+  it 'parenthesizes `defined?` at the end of an `and` condition' do
+    expect_offense(<<~RUBY)
+      if foo && defined? bar
+        if baz
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if foo && (defined? bar) && baz
+          do_something
+        end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using `unless` and `defined?` in the outer condition' do
+    expect_offense(<<~RUBY)
+      unless defined? foo
+        if bar
+        ^^ Consider merging nested conditions into outer `unless` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if !(defined? foo) && bar
+          do_something
+        end
+    RUBY
+  end
+
+  it 'does not add parentheses around `defined?` with parentheses in the outer condition' do
+    expect_offense(<<~RUBY)
+      if defined?(foo)
+        if bar
+        ^^ Consider merging nested conditions into outer `if` conditions.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      if defined?(foo) && bar
+          do_something
+        end
+    RUBY
+  end
+
   it 'registers an offense and corrects when using nested single line `if`' do
     expect_offense(<<~RUBY)
       if foo; if bar; end; end
