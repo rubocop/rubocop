@@ -175,7 +175,7 @@ module RuboCop
           collect_and_clauses(node).each do |(lhs, lhs_operator_range), (rhs, _rhs_operator_range)|
             lhs_not_nil_check = not_nil_check?(lhs)
             lhs_receiver = lhs_not_nil_check || lhs
-            rhs_method_chain = find_rhs_method_chain(rhs, lhs_not_nil_check)
+            rhs_method_chain = find_rhs_method_chain(node, rhs, lhs_not_nil_check)
             next unless rhs_method_chain
 
             rhs_receiver = find_matching_receiver_invocation(strip_begin(rhs_method_chain),
@@ -253,11 +253,19 @@ module RuboCop
         # `!foo.nil? && foo.bar` can start to return `nil` as `foo&.bar`, but
         # `!foo.nil? && !foo.bar.nil?` returns the same value as `!foo&.bar.nil?`,
         # because `nil.nil?` is `true`. The method chain of that RHS is `foo.bar`.
-        def find_rhs_method_chain(rhs, lhs_not_nil_check)
+        def find_rhs_method_chain(node, rhs, lhs_not_nil_check)
           return rhs unless lhs_not_nil_check
 
-          not_nil_check?(strip_begin(rhs)) ||
+          (and_chain_clause?(node, rhs) && not_nil_check?(strip_begin(rhs))) ||
             (rhs if cop_config['ConvertCodeThatCanStartToReturnNil'])
+        end
+
+        # The clauses also come from an `and` inside an `||` or a ternary, as in
+        # `!foo.nil? && (bar(foo) || (!foo.baz.nil? && qux))`, where removing
+        # `!foo.nil?` would leave `bar(foo)` unchecked.
+        def and_chain_clause?(node, clause)
+          clause.each_ancestor.take_while { |ancestor| !ancestor.equal?(node) }
+                .all? { |ancestor| ancestor.type?(:and, :begin) }
         end
 
         def offending_node?(node, lhs_receiver, rhs, rhs_receiver) # rubocop:disable Metrics/CyclomaticComplexity
