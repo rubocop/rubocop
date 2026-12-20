@@ -53,7 +53,7 @@ module RuboCop
 
         def on_send(node)
           return unless supported_operators.include?(node.method_name.to_s)
-          return unless node.arguments?
+          return unless node.arguments.one?
 
           lhs = node.receiver
           rhs = node.first_argument

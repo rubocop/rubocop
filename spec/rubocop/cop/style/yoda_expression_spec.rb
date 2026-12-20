@@ -93,6 +93,12 @@ RSpec.describe RuboCop::Cop::Style::YodaExpression, :config do
     RUBY
   end
 
+  it 'accepts an explicit operator call with multiple arguments' do
+    expect_no_offenses(<<~RUBY)
+      foo(2.+ 3 * 4, bar)
+    RUBY
+  end
+
   it 'accepts a splat argument' do
     expect_no_offenses(<<~RUBY)
       CONST.+(*ary)
