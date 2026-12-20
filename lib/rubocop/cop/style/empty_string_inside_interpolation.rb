@@ -90,16 +90,28 @@ module RuboCop
         end
 
         def autocorrect_to_ternary(corrector, if_node)
-          condition = if_node.condition.source
+          condition = ternary_condition_source(if_node.condition)
           branch = ternary_branch_source(if_node.if_branch)
           outcomes = if_node.unless? ? "'' : #{branch}" : "#{branch} : ''"
 
           corrector.replace(if_node, "#{condition} ? #{outcomes}")
         end
 
+        def ternary_condition_source(condition)
+          return "(#{condition.source})" if condition.if_type? && condition.ternary?
+          return parenthesized_command_call(condition) if command_call?(condition)
+
+          condition.source
+        end
+
         def ternary_branch_source(branch)
+          return "(#{branch.source})" if branch.basic_conditional? && branch.modifier_form?
           return branch.source unless command_call?(branch)
 
+          parenthesized_command_call(branch)
+        end
+
+        def parenthesized_command_call(branch)
           arguments = branch.first_argument.source_range.join(branch.last_argument.source_range)
           method = branch.source_range.begin.join(arguments.begin).source.rstrip
 

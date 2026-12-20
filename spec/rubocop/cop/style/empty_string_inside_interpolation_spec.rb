@@ -198,6 +198,50 @@ RSpec.describe RuboCop::Cop::Style::EmptyStringInsideInterpolation, :config do
       RUBY
     end
 
+    it 'parenthesizes a nested conditional modifier in the ternary branch' do
+      expect_offense(<<~'RUBY')
+        "#{something if a if b}"
+         ^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{b ? (something if a) : ''}"
+      RUBY
+    end
+
+    it 'preserves a command call as the condition of the new ternary' do
+      expect_offense(<<~'RUBY')
+        "#{something if c if foo 1}"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{foo(1) ? (something if c) : ''}"
+      RUBY
+    end
+
+    it 'preserves another ternary as the condition of the new ternary' do
+      expect_offense(<<~'RUBY')
+        "#{something if b if a ? c : d}"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{(a ? c : d) ? (something if b) : ''}"
+      RUBY
+    end
+
+    it 'parenthesizes a nested loop modifier in the ternary branch' do
+      expect_offense(<<~'RUBY')
+        "#{something until a if b}"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{b ? (something until a) : ''}"
+      RUBY
+    end
+
     it 'registers an offense when a trailing if is used with a method call without parentheses' do
       expect_offense(<<~'RUBY')
         "#{do_something 'foo', bar if condition}"
