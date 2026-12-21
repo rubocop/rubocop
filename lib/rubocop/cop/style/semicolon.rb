@@ -95,7 +95,7 @@ module RuboCop
         def semicolon_position(tokens)
           if tokens.last.semicolon?
             -1
-          elsif tokens.first.semicolon?
+          elsif tokens.first.semicolon? && begins_its_line?(tokens.first.pos)
             0
           elsif exist_semicolon_before_right_curly_brace?(tokens)
             -3
