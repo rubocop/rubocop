@@ -37,6 +37,7 @@ module RuboCop
 
         MSG_OR = 'Use `%<replacement>s` instead of checking for multiple node types.'
         MSG_AND = 'Use `%<replacement>s` instead of checking against multiple node types.'
+        BOOLEAN_TYPES = %w[true false].freeze
 
         # @!method one_of_node_types?(node)
         def_node_matcher :one_of_node_types?, <<~PATTERN
@@ -101,11 +102,16 @@ module RuboCop
           receiver = send_node.receiver.source
           dot = send_node.loc.dot.source
 
+          return "#{receiver}#{dot}#{types.first}_type?" if types.one?
+
           "#{receiver}#{dot}type?(:#{types.join(', :')})"
         end
 
         def types(node)
-          [types_in_branch(node.lhs), types_in_branch(node.rhs)]
+          types = [types_in_branch(node.lhs), types_in_branch(node.rhs)].flatten.map(&:to_s)
+          return types unless types.include?('true') && types.include?('false')
+
+          types.map { |type| BOOLEAN_TYPES.include?(type) ? 'boolean' : type }.uniq
         end
 
         def types_in_branch(branch)

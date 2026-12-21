@@ -48,6 +48,28 @@ RSpec.describe RuboCop::Cop::InternalAffairs::NodeTypeMultiplePredicates, :confi
       RUBY
     end
 
+    it 'registers an offense and corrects `true_type?` and `false_type?` to `boolean_type?`' do
+      expect_offense(<<~RUBY)
+        node.true_type? || node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `node.boolean_type?` instead of checking for multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        node.boolean_type?
+      RUBY
+    end
+
+    it 'registers an offense and corrects `type?` with `:true` and `false_type?` to `:boolean`' do
+      expect_offense(<<~RUBY)
+        node.type?(:str, :true) || node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `node.type?(:str, :boolean)` instead of checking for multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        node.type?(:str, :boolean)
+      RUBY
+    end
+
     it 'registers an offense and corrects for nested `or` nodes' do
       expect_offense(<<~RUBY)
         node.str_type? || node.sym_type? || node.boolean_type?
@@ -137,6 +159,17 @@ RSpec.describe RuboCop::Cop::InternalAffairs::NodeTypeMultiplePredicates, :confi
 
       expect_correction(<<~RUBY)
         !node.type?(:call, :defined?)
+      RUBY
+    end
+
+    it 'registers an offense and corrects `true_type?` and `false_type?` to `boolean_type?`' do
+      expect_offense(<<~RUBY)
+        !node.true_type? && !node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `!node.boolean_type?` instead of checking against multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        !node.boolean_type?
       RUBY
     end
 

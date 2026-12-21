@@ -1,0 +1,1 @@
+* [#16702](https://github.com/rubocop/rubocop/issues/16702): Fix `InternalAffairs/NodeTypeMultiplePredicates` autocorrecting `true_type?` and `false_type?` to `:true` and `:false` symbols instead of `boolean`. ([@MIbtehajNasar][])
