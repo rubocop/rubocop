@@ -1,0 +1,1 @@
+* [#16728](https://github.com/rubocop/rubocop/pull/16728): Keep method bodies out of parameter comments when `Layout/MultilineMethodDefinitionBraceLayout` and `Style/EndlessMethod` autocorrect the same definition. ([@Starlexxx][])

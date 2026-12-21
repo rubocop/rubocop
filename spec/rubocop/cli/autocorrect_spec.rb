@@ -834,6 +834,29 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the method body out of a parameter comment when moving the closing parenthesis' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.4
+      Style/EndlessMethod:
+        EnforcedStyle: require_always
+    YAML
+    create_file('example.rb', <<~RUBY)
+      def foo(a, b # comment
+      )
+        a + b
+      end
+    RUBY
+
+    cops = 'Layout/MultilineMethodDefinitionBraceLayout,Style/EndlessMethod'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      def foo(a, b) # comment
+        a + b
+      end
+    RUBY
+  end
+
   it 'does not double the closing parenthesis when `Layout/MultilineMethodDefinitionBraceLayout` ' \
      'and `Style/MultilineMethodSignature` both move it' do
     create_file('.rubocop.yml', <<~YAML)
