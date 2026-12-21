@@ -158,6 +158,34 @@ RSpec.describe RuboCop::Cop::Layout::MultilineAssignmentLayout, :config do
         RUBY
       end
 
+      it 'registers an offense when multi-line assignments using single-line numblock is on different line', :ruby27 do
+        expect_offense(<<~RUBY)
+          foo = items
+          ^^^^^^^^^^^ Right hand side of multi-line assignment is on the same line as the assignment operator `=`.
+            .map { _1.do_something }
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo =
+           items
+            .map { _1.do_something }
+        RUBY
+      end
+
+      it 'registers an offense when multi-line assignments using single-line itblock is on different line', :ruby34 do
+        expect_offense(<<~RUBY)
+          foo = items
+          ^^^^^^^^^^^ Right hand side of multi-line assignment is on the same line as the assignment operator `=`.
+            .map { it.do_something }
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo =
+           items
+            .map { it.do_something }
+        RUBY
+      end
+
       it 'allows multi-line assignments using single-line block is on different and separate line' do
         expect_no_offenses(<<~RUBY)
           foo =
@@ -380,6 +408,30 @@ RSpec.describe RuboCop::Cop::Layout::MultilineAssignmentLayout, :config do
 
         expect_correction(<<~RUBY)
           foo = items.map { |item| item.do_something }
+        RUBY
+      end
+
+      it 'registers an offense multi-line assignments using single-line numblock is on different and separate line', :ruby27 do
+        expect_offense(<<~RUBY)
+          foo =
+          ^^^^^ Right hand side of multi-line assignment is not on the same line as the assignment operator `=`.
+            items.map { _1.do_something }
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo = items.map { _1.do_something }
+        RUBY
+      end
+
+      it 'registers an offense multi-line assignments using single-line itblock is on different and separate line', :ruby34 do
+        expect_offense(<<~RUBY)
+          foo =
+          ^^^^^ Right hand side of multi-line assignment is not on the same line as the assignment operator `=`.
+            items.map { it.do_something }
+        RUBY
+
+        expect_correction(<<~RUBY)
+          foo = items.map { it.do_something }
         RUBY
       end
 
