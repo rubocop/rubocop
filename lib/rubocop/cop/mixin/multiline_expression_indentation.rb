@@ -130,10 +130,10 @@ module RuboCop
       end
 
       def argument_in_method_call(node, kind) # rubocop:todo Metrics/CyclomaticComplexity
-        node.each_ancestor(:send, :block).find do |a|
+        node.each_ancestor(:send, :any_block).find do |a|
           # If the node is inside a block, it makes no difference if that block
           # is an argument in a method call. It doesn't count.
-          break false if a.block_type?
+          break false if a.any_block_type?
 
           next if a.setter_method?
           next unless kind == :with_or_without_parentheses ||
@@ -159,7 +159,7 @@ module RuboCop
 
       def disqualified_rhs?(candidate, ancestor)
         UNALIGNED_RHS_TYPES.include?(ancestor.type) ||
-          (ancestor.block_type? && part_of_block_body?(candidate, ancestor))
+          (ancestor.any_block_type? && part_of_block_body?(candidate, ancestor))
       end
 
       def valid_rhs?(candidate, ancestor)

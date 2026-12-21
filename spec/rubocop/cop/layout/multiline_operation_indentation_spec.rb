@@ -328,6 +328,33 @@ RSpec.describe RuboCop::Cop::Layout::MultilineOperationIndentation, :config do
       RUBY
     end
 
+    it 'accepts indented operands inside numblock + assignment', :ruby27 do
+      expect_no_offenses(<<~RUBY)
+        a = b.map do
+          _1 +
+            d
+        end
+      RUBY
+    end
+
+    it 'accepts indented operands inside itblock + assignment', :ruby34 do
+      expect_no_offenses(<<~RUBY)
+        a = b.map do
+          it +
+            d
+        end
+      RUBY
+    end
+
+    it 'accepts indented operands inside itblock passed as a method argument', :ruby34 do
+      expect_no_offenses(<<~RUBY)
+        foo b.map {
+          it +
+            d
+        }
+      RUBY
+    end
+
     it 'accepts indented operands with ternary operators' do
       expect_no_offenses(<<~RUBY)
         one ||

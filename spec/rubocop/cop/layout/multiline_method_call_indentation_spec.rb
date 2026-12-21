@@ -1208,6 +1208,24 @@ RSpec.describe RuboCop::Cop::Layout::MultilineMethodCallIndentation, :config do
       RUBY
     end
 
+    it 'accepts indented methods inside numblock + assignment', :ruby27 do
+      expect_no_offenses(<<~RUBY)
+        result = b.map do
+          _1
+            .d
+        end
+      RUBY
+    end
+
+    it 'accepts indented methods inside itblock + assignment', :ruby34 do
+      expect_no_offenses(<<~RUBY)
+        result = b.map do
+          it
+            .d
+        end
+      RUBY
+    end
+
     it 'accepts aligned methods in assignment' do
       expect_no_offenses(<<~RUBY)
         formatted_int = int_part
