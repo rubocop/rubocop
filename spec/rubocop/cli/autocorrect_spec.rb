@@ -856,6 +856,29 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps a heredoc terminator intact when collapsing a signature and making the method endless' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.4
+      Style/EndlessMethod:
+        EnforcedStyle: require_always
+    YAML
+    create_file('example.rb', <<~RUBY)
+      def trim(s = <<~TEXT
+        text
+      TEXT
+      )
+        s.strip
+      end
+    RUBY
+    expect(cli.run(['-A', '--only', 'Style/EndlessMethod,Style/MultilineMethodSignature'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      def trim(s = <<~TEXT) = s.strip
+        text
+      TEXT
+    RUBY
+  end
+
   it 'corrects `Style/MultilineMethodSignature` with `EnforcedStyle: require_no_parentheses` of `Style/MethodDefParentheses`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/MultilineMethodSignature:
