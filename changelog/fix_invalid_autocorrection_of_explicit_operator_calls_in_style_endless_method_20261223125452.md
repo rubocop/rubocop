@@ -1,0 +1,1 @@
+* [#16724](https://github.com/rubocop/rubocop/pull/16724): Fix invalid autocorrection in `Style/EndlessMethod` when `Lint/SafeNavigationChain` turns an infix operator into a command call. ([@Starlexxx][])

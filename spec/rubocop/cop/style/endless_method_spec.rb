@@ -1503,6 +1503,14 @@ RSpec.describe RuboCop::Cop::Style::EndlessMethod, :config do
       RUBY
     end
 
+    it 'does not register an offense for an explicit operator call without parentheses in a hash value' do
+      expect_no_offenses(<<~RUBY)
+        { key: def do_something
+          a&.baz&. - 1
+        end }
+      RUBY
+    end
+
     it 'registers an offense for a command call in a method definition passed as the only argument', :ruby40 do
       expect_offense(<<~RUBY)
         private def foo(x)

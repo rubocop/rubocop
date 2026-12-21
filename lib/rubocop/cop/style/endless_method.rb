@@ -158,6 +158,7 @@ module RuboCop
         def self.autocorrect_incompatible_with
           [
             Lint::LiteralAsCondition,
+            Lint::SafeNavigationChain,
             Lint::UselessTimes,
             Style::GuardClause,
             Style::IdenticalConditionalBranches,
