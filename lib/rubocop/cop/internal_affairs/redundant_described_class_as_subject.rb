@@ -29,12 +29,11 @@ module RuboCop
             (args)
             (send
               (send nil? :described_class) :new
-              $...))
+              (send nil? :config)?))
         PATTERN
 
         def on_block(node)
-          return unless (described_class_arguments = described_class_subject?(node))
-          return if described_class_arguments.count >= 2
+          return unless described_class_subject?(node)
 
           describe = find_describe_method_node(node)
 

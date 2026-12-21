@@ -55,6 +55,14 @@ RSpec.describe RuboCop::Cop::InternalAffairs::RedundantDescribedClassAsSubject, 
     RUBY
   end
 
+  it 'does not register an offense when using `subject(:cop)` with a custom configuration passed to `described_class.new`' do
+    expect_no_offenses(<<~RUBY)
+      RSpec.describe RuboCop::Cop::Style::Foo do
+        subject(:cop) { described_class.new(RuboCop::Config.new('Style/Foo' => { 'Bar' => true })) }
+      end
+    RUBY
+  end
+
   it 'does not register an offense when using `subject(:cop)` with multiple arguments to `described_class.new`' do
     expect_no_offenses(<<~RUBY)
       RSpec.describe RuboCop::Cop::Lint::RegexpAsCondition do

@@ -1,0 +1,1 @@
+* [#16703](https://github.com/rubocop/rubocop/issues/16703): Fix false positives for `InternalAffairs/RedundantDescribedClassAsSubject` when `described_class.new` is given a custom configuration. ([@MIbtehajNasar][])
