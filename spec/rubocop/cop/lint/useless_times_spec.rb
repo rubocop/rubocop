@@ -59,6 +59,28 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects with 1.times with a numbered parameter', :ruby27 do
+    expect_offense(<<~RUBY)
+      1.times { something(_1) }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      something(0)
+    RUBY
+  end
+
+  it 'registers an offense and corrects with 1.times with an `it` parameter', :ruby34 do
+    expect_offense(<<~RUBY)
+      1.times { something(it) }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      something(0)
+    RUBY
+  end
+
   it 'replaces references to the block argument without changing other uses of its name' do
     expect_offense(<<~'RUBY')
       1.times do |i|
@@ -528,6 +550,19 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
       RUBY
     end
 
+    it 'corrects `1.times` with an `it` parameter and a single statement in modifier form', :ruby34 do
+      expect_offense(<<~RUBY)
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something(it)
+        end if condition
+      RUBY
+
+      expect_correction(<<~RUBY)
+        do_something(0) if condition
+      RUBY
+    end
+
     it 'corrects `1.times` in the body of `when`' do
       expect_offense(<<~RUBY)
         case x
@@ -696,6 +731,15 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
         expect_offense(<<~RUBY)
           1.times { |i, j| do_something(i, j) }
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'does not correct a block with multiple numbered parameters', :ruby27 do
+        expect_offense(<<~RUBY)
+          1.times { do_something(_1, _2) }
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
         RUBY
 
         expect_no_corrections
