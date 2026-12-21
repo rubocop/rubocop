@@ -6,6 +6,10 @@ module RuboCop
       # Use `node.type?(:foo, :bar)` instead of `node.foo_type? || node.bar_type?`,
       # and `!node.type?(:foo, :bar)` instead of `!node.foo_type? && !node.bar_type?`.
       #
+      # `true` and `false` types are combined into the `boolean` group. A check for only one
+      # of them is not registered as an offense, because `Lint/BooleanSymbol` registers
+      # an offense for a `:true` or `:false` symbol.
+      #
       # @example
       #
       #   # bad
@@ -19,6 +23,12 @@ module RuboCop
       #
       #   # good
       #   node.type?(:str, :sym, :boolean)
+      #
+      #   # bad
+      #   node.true_type? || node.false_type?
+      #
+      #   # good
+      #   node.boolean_type?
       #
       #   # bad
       #   !node.str_type? && !node.sym_type?
@@ -37,6 +47,7 @@ module RuboCop
 
         MSG_OR = 'Use `%<replacement>s` instead of checking for multiple node types.'
         MSG_AND = 'Use `%<replacement>s` instead of checking against multiple node types.'
+        BOOLEAN_TYPES = %w[true false].freeze
 
         # @!method one_of_node_types?(node)
         def_node_matcher :one_of_node_types?, <<~PATTERN
@@ -70,8 +81,8 @@ module RuboCop
         def on_or(node)
           return unless (send_node = one_of_node_types?(node) || or_another_type?(node))
           return unless send_node.receiver
+          return unless (replacement = replacement(node, send_node))
 
-          replacement = replacement(node, send_node)
           add_offense(node, message: format(MSG_OR, replacement: replacement)) do |corrector|
             corrector.replace(node, replacement)
           end
@@ -80,9 +91,9 @@ module RuboCop
         def on_and(node)
           return unless (send_node = none_of_node_types?(node) || and_not_another_type?(node))
           return unless send_node.receiver
+          return unless (replacement = replacement(node, send_node))
 
-          replacement = "!#{replacement(node, send_node)}"
-
+          replacement = "!#{replacement}"
           add_offense(node, message: format(MSG_AND, replacement: replacement)) do |corrector|
             corrector.replace(node, replacement)
           end
@@ -98,14 +109,21 @@ module RuboCop
           send_node = send_node.children.first if send_node.method?(:!)
 
           types = types(node)
+          return if types.any? { |type| BOOLEAN_TYPES.include?(type) }
+
           receiver = send_node.receiver.source
           dot = send_node.loc.dot.source
+          return "#{receiver}#{dot}boolean_type?" if types == ['boolean']
 
           "#{receiver}#{dot}type?(:#{types.join(', :')})"
         end
 
         def types(node)
-          [types_in_branch(node.lhs), types_in_branch(node.rhs)]
+          types = [types_in_branch(node.lhs), types_in_branch(node.rhs)].flatten.map(&:to_s)
+          return types unless BOOLEAN_TYPES.all? { |type| types.include?(type) }
+
+          boolean_index = types.index { |type| BOOLEAN_TYPES.include?(type) }
+          (types - BOOLEAN_TYPES).insert(boolean_index, 'boolean')
         end
 
         def types_in_branch(branch)

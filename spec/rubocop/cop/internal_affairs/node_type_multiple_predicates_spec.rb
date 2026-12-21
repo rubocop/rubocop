@@ -81,6 +81,34 @@ RSpec.describe RuboCop::Cop::InternalAffairs::NodeTypeMultiplePredicates, :confi
       RUBY
     end
 
+    it 'registers an offense and corrects `true` and `false` types to `boolean_type?`' do
+      expect_offense(<<~RUBY)
+        node.true_type? || node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `node.boolean_type?` instead of checking for multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        node.boolean_type?
+      RUBY
+    end
+
+    it 'registers an offense and corrects `true` and `false` types to the `boolean` group' do
+      expect_offense(<<~RUBY)
+        node.type?(:str, :true) || node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `node.type?(:str, :boolean)` instead of checking for multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        node.type?(:str, :boolean)
+      RUBY
+    end
+
+    it 'does not register an offense when only one of `true` and `false` types is checked' do
+      expect_no_offenses(<<~RUBY)
+        node.true_type? || node.str_type?
+      RUBY
+    end
+
     it 'registers an offense and corrects with safe navigation' do
       expect_offense(<<~RUBY)
         node&.str_type? || node&.sym_type?
@@ -170,6 +198,23 @@ RSpec.describe RuboCop::Cop::InternalAffairs::NodeTypeMultiplePredicates, :confi
 
       expect_correction(<<~RUBY)
         !node.type?(:boolean, :str, :sym)
+      RUBY
+    end
+
+    it 'registers an offense and corrects `true` and `false` types to `boolean_type?`' do
+      expect_offense(<<~RUBY)
+        !node.true_type? && !node.false_type?
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `!node.boolean_type?` instead of checking against multiple node types.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        !node.boolean_type?
+      RUBY
+    end
+
+    it 'does not register an offense when only one of `true` and `false` types is checked' do
+      expect_no_offenses(<<~RUBY)
+        !node.true_type? && !node.str_type?
       RUBY
     end
 
