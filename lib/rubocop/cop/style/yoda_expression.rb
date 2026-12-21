@@ -46,6 +46,10 @@ module RuboCop
         ARGUMENT_ONLY_TYPES = %i[
           splat block_pass forwarded_args forwarded_restarg forwarded_kwrestarg
         ].freeze
+        SIMPLE_RECEIVER_TYPES = %i[
+          begin array hash str dstr xstr sym dsym regexp
+          lvar ivar cvar gvar const self nil true false
+        ].freeze
 
         def on_new_investigation
           @offended_nodes = nil
@@ -62,7 +66,7 @@ module RuboCop
 
           message = format(MSG, source: rhs.source)
           add_offense(node, message: message) do |corrector|
-            corrector.swap(lhs, rhs)
+            autocorrect(corrector, node, lhs, rhs)
           end
 
           offended_nodes.add(node)
@@ -90,6 +94,25 @@ module RuboCop
 
         def offended_ancestor?(node)
           node.each_ancestor(:send).any? { |ancestor| @offended_nodes&.include?(ancestor) }
+        end
+
+        def autocorrect(corrector, node, lhs, rhs)
+          corrector.replace(lhs, receiver_source(node, rhs))
+          corrector.replace(rhs, lhs.source)
+        end
+
+        def receiver_source(node, rhs)
+          return "(#{rhs.source})" if node.dot? && !simple_receiver?(rhs)
+
+          rhs.source
+        end
+
+        def simple_receiver?(node)
+          if node.call_type?
+            node.parenthesized? || (!node.arguments? && !node.operator_method?)
+          else
+            node.type?(*SIMPLE_RECEIVER_TYPES)
+          end
         end
 
         def offended_nodes

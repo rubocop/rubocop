@@ -93,6 +93,72 @@ RSpec.describe RuboCop::Cop::Style::YodaExpression, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects when using suffix form of operator with a variable argument' do
+    expect_offense(<<~RUBY)
+      1.+(x)
+      ^^^^^^ Non-literal operand (`x`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      x.+(1)
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using suffix form of operator with an operation argument' do
+    expect_offense(<<~RUBY)
+      1.+(x * 2)
+      ^^^^^^^^^^ Non-literal operand (`x * 2`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (x * 2).+(1)
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using suffix form of operator with an unparenthesized operation argument' do
+    expect_offense(<<~RUBY)
+      1.+ x * 2
+      ^^^^^^^^^ Non-literal operand (`x * 2`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (x * 2).+ 1
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using suffix form of operator with a unary operation argument' do
+    expect_offense(<<~RUBY)
+      1.+(-x)
+      ^^^^^^^ Non-literal operand (`-x`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (-x).+(1)
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using suffix form of operator with a command call argument' do
+    expect_offense(<<~RUBY)
+      1.+ foo.bar x
+      ^^^^^^^^^^^^^ Non-literal operand (`foo.bar x`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      (foo.bar x).+ 1
+    RUBY
+  end
+
+  it 'registers an offense and corrects when using suffix form of operator with a method call argument' do
+    expect_offense(<<~RUBY)
+      1.+(foo.bar(x))
+      ^^^^^^^^^^^^^^^ Non-literal operand (`foo.bar(x)`) should be first.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo.bar(x).+(1)
+    RUBY
+  end
+
   it 'accepts a splat argument' do
     expect_no_offenses(<<~RUBY)
       CONST.+(*ary)
