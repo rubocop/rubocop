@@ -3154,6 +3154,26 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps a safe navigation operator call valid in a method passed as an argument' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.4
+      Style/EndlessMethod:
+        EnforcedStyle: require_always
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(def do_something
+        a&.baz - 1
+      end)
+    RUBY
+    expect(cli.run(['-A', '--only', 'Style/EndlessMethod,Lint/SafeNavigationChain'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(def do_something
+        a&.baz&. - 1
+      end)
+    RUBY
+  end
+
   it 'corrects `Style/EndlessMethod` with `EnforcedStyle: require_always` and `Style/RaiseArgs`' do
     create_file('.rubocop.yml', <<~YAML)
       AllCops:
