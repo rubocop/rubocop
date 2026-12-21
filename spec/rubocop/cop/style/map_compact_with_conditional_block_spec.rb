@@ -338,6 +338,21 @@ RSpec.describe RuboCop::Cop::Style::MapCompactWithConditionalBlock, :config do
       RUBY
     end
 
+    it 'registers an offense and corrects to `reject` with guard clause of `if` with an `it` parameter', :ruby34 do
+      expect_offense(<<~RUBY)
+        foo.map do
+            ^^^^^^ Replace `map { ... }.compact` with `reject`.
+          next if it.bar?
+
+          it
+        end.compact
+      RUBY
+
+      expect_correction <<~RUBY
+        foo.reject { it.bar? }
+      RUBY
+    end
+
     it 'does not register offenses if `compact` is not chained to `map`' do
       expect_no_offenses(<<~RUBY)
         foo.map do |item|
@@ -458,6 +473,45 @@ RSpec.describe RuboCop::Cop::Style::MapCompactWithConditionalBlock, :config do
     it 'does not register offenses if `compact` is not chained to `map`' do
       expect_no_offenses(<<~RUBY)
         foo.map { |item| item if item.bar }
+      RUBY
+    end
+
+    it 'registers an offense and corrects to `select` with a numbered parameter', :ruby27 do
+      expect_offense(<<~RUBY)
+        foo.map { _1 if _1.bar? }.compact
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Replace `map { ... }.compact` with `select`.
+      RUBY
+
+      expect_correction <<~RUBY
+        foo.select { _1.bar? }
+      RUBY
+    end
+
+    it 'registers an offense and corrects to `select` with an `it` parameter', :ruby34 do
+      expect_offense(<<~RUBY)
+        foo.map { it if it.bar? }.compact
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Replace `map { ... }.compact` with `select`.
+      RUBY
+
+      expect_correction <<~RUBY
+        foo.select { it.bar? }
+      RUBY
+    end
+
+    it 'registers an offense and corrects `filter_map` to `reject` with an `it` parameter', :ruby34 do
+      expect_offense(<<~RUBY)
+        foo.filter_map { it unless it.bar? }
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Replace `filter_map { ... }` with `reject`.
+      RUBY
+
+      expect_correction <<~RUBY
+        foo.reject { it.bar? }
+      RUBY
+    end
+
+    it 'does not register an offense with more than one numbered parameter', :ruby27 do
+      expect_no_offenses(<<~RUBY)
+        foo.map { _2 if _1 }.compact
       RUBY
     end
   end
