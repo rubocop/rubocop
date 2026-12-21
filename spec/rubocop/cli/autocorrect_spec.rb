@@ -4459,6 +4459,30 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the nested end when correcting `Lint/EmptyConditionalBody` with `Style/IfInsideElse`' do
+    create_file('example.rb', <<~RUBY)
+      if a
+        foo
+      else
+        if b
+        else
+          bar
+        end
+      end
+    RUBY
+
+    expect(cli.run(%w[-A --only Lint/EmptyConditionalBody,Style/IfInsideElse])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      if a
+        foo
+      else
+          unless b
+          bar
+        end
+      end
+    RUBY
+  end
+
   it 'corrects `Layout/SpaceAroundKeyword` with `Layout/SpaceInsideRangeLiteral`' do
     source = <<~RUBY
       def method
