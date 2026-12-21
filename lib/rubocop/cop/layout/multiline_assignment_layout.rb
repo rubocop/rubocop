@@ -76,7 +76,7 @@ module RuboCop
           return if node.send_type? && node.loc.operator&.source != '='
           return unless rhs
           return unless supported_types.include?(rhs.type)
-          return if rhs.single_line? && (!rhs.block_type? || same_line?(node, rhs.loc.begin))
+          return if rhs.single_line? && (!rhs.any_block_type? || same_line?(node, rhs.loc.begin))
 
           check_by_enforced_style(node, rhs)
         end
