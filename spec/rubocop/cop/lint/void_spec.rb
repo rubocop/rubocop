@@ -154,6 +154,32 @@ RSpec.describe RuboCop::Cop::Lint::Void, :config do
     end
   end
 
+  it 'does not move the right operand of a void operator into a heredoc body' do
+    expect_offense(<<~RUBY)
+      <<~EOS + foo do
+             ^ Operator `+` used in void context.
+        text
+      EOS
+        bar
+      end
+      other
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not split a void operator after a call with a heredoc argument' do
+    expect_offense(<<~RUBY)
+      foo(<<~EOS) + bar
+                  ^ Operator `+` used in void context.
+        text
+      EOS
+      other
+    RUBY
+
+    expect_no_corrections
+  end
+
   sign_unary_operators = %i[+ -]
   other_unary_operators = %i[~ !]
   unary_operators = sign_unary_operators + other_unary_operators
