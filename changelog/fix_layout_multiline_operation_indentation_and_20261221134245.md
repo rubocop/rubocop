@@ -1,0 +1,1 @@
+* [#16708](https://github.com/rubocop/rubocop/pull/16708): Fix `Layout/MultilineOperationIndentation` and `Layout/MultilineMethodCallIndentation` treating the body of a numbered parameter or `it` block as part of an enclosing assignment or method argument. ([@sohan-bhat][])
