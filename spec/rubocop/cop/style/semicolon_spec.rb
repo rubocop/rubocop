@@ -26,6 +26,20 @@ RSpec.describe RuboCop::Cop::Style::Semicolon, :config do
     RUBY
   end
 
+  it 'replaces a separator after a multiline string with a newline' do
+    expect_offense(<<~'RUBY')
+      foo = "foo \
+        bar"; other
+            ^ Do not use semicolons to terminate expressions.
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      foo = "foo \
+        bar"
+       other
+    RUBY
+  end
+
   it 'registers an offense for the separator but not a semicolon inside a string literal' do
     expect_offense(<<~RUBY)
       x = "foo;bar"; y = 2
@@ -527,6 +541,13 @@ RSpec.describe RuboCop::Cop::Style::Semicolon, :config do
 
   context 'when AllowAsExpressionSeparator is true' do
     let(:cop_config) { { 'AllowAsExpressionSeparator' => true } }
+
+    it 'accepts a separator after a multiline string' do
+      expect_no_offenses(<<~'RUBY')
+        foo = "foo \
+          bar"; other
+      RUBY
+    end
 
     it 'accepts several expressions' do
       expect_no_offenses('puts "this is a test"; puts "So is this"')
