@@ -63,6 +63,14 @@ RSpec.describe RuboCop::Cop::InternalAffairs::RedundantDescribedClassAsSubject, 
     RUBY
   end
 
+  it 'does not register an offense when using `subject(:cop)` with an argument other than `config`' do
+    expect_no_offenses(<<~RUBY)
+      RSpec.describe RuboCop::Cop::Lint::RegexpAsCondition do
+        subject(:cop) { described_class.new(RuboCop::Config.new('Lint/RegexpAsCondition' => {})) }
+      end
+    RUBY
+  end
+
   it 'registers an offense without `describe` DSL' do
     expect_offense(<<~RUBY)
       shared_context "shared cop context" do
