@@ -318,6 +318,23 @@ RSpec.describe RuboCop::Cop::Style::StructInheritance, :config do
     RUBY
   end
 
+  it 'keeps the block on Struct.new when the class is a command argument' do
+    expect_offense(<<~RUBY)
+      foo class Person < Struct.new <<~NAME
+                         ^^^^^^^^^^^^^^^^^^ Don't extend an instance initialized by `Struct.new`. Use a block to customize the struct.
+        first_name
+      NAME
+      end, bar
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo (Person = Struct.new(<<~NAME) do
+        first_name
+      NAME
+      end), bar
+    RUBY
+  end
+
   it 'registers an offense when extending instance of Struct without parentheses and class body is empty' do
     expect_offense(<<~RUBY)
       class Person < Struct.new :first_name, :last_name
