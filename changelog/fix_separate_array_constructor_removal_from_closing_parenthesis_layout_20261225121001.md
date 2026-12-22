@@ -1,0 +1,1 @@
+* [#16751](https://github.com/rubocop/rubocop/pull/16751): Fix an extra closing parenthesis when `Style/RedundantArrayConstructor` and `Layout/MultilineMethodCallBraceLayout` autocorrect the same call. ([@Starlexxx][])
