@@ -4310,6 +4310,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     expect(File.read('example.rb')).to eq(corrected)
   end
 
+  it 'keeps parentheses around a for loop converted to an each block' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/MethodCallWithArgsParentheses:
+        EnforcedStyle: omit_parentheses
+    YAML
+    create_file('example.rb', <<~RUBY)
+      collect(for item in items do
+        item
+      end, fallback)
+    RUBY
+
+    expect(cli.run(%w[-A --only Style/For,Style/MethodCallWithArgsParentheses])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      collect(items.each do |item|
+        item
+      end, fallback)
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: for` of `Style/For` with `Style/RedundantBegin`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/For:
