@@ -1,0 +1,1 @@
+* [#16721](https://github.com/rubocop/rubocop/pull/16721): Fix an incorrect autocorrect for `Style/OperatorMethodCall` with `Style/RedundantParentheses` when the call is wrapped in parentheses and receives another method call, such as `(a.-(b)).abs`. ([@InnoxCodes][])
