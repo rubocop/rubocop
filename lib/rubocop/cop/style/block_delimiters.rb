@@ -358,7 +358,7 @@ module RuboCop
 
         # rubocop:disable-next Metrics/CyclomaticComplexity
         def get_blocks(node, &block)
-          case node.type
+          case node&.type
           when :block, :numblock, :itblock
             yield node
           when :send, :csend
@@ -367,8 +367,10 @@ module RuboCop
             # for subsequent arguments.
             # Additionally, even without additional arguments, changing `{...}` to
             # `do...end` will change the binding of the block to the outer method.
-            get_blocks(node.receiver, &block) if node.receiver
+            get_blocks(node.receiver, &block)
             node.arguments.each { |argument| get_blocks(argument, &block) }
+          when :class
+            get_blocks(node.parent_class, &block)
           when :hash
             # A hash which is passed as method argument may have no braces
             # In that case, one of the K/V pairs could contain a block node
