@@ -62,6 +62,10 @@ module RuboCop
 
         STEEP_REGEXP = /#\ssteep:ignore(\s|\z)/.freeze
 
+        def self.autocorrect_incompatible_with
+          [Style::MethodCallWithArgsParentheses]
+        end
+
         def on_new_investigation
           processed_source.comments.each do |comment|
             next unless offensive?(comment) && (match = source_line(comment).match(REGEXP))
@@ -78,11 +82,20 @@ module RuboCop
             corrector.remove(range)
 
             unless matched_keyword == 'end'
-              corrector.insert_before(
-                range.source_buffer.line_range(comment.loc.line), "#{comment.text}\n"
-              )
+              corrector.insert_before(logical_line_start(comment), "#{comment.text}\n")
             end
           end
+        end
+
+        def logical_line_start(comment)
+          line = comment.loc.line
+          line -= 1 while line > 1 && continued_line?(line - 1)
+          processed_source.buffer.line_range(line).begin
+        end
+
+        def continued_line?(line)
+          processed_source.lines[line - 1].end_with?('\\') &&
+            !processed_source.line_with_comment?(line)
         end
 
         def offensive?(comment)
