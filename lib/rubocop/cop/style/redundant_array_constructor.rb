@@ -30,7 +30,7 @@ module RuboCop
         RESTRICT_ON_SEND = %i[new [] Array].freeze
 
         def self.autocorrect_incompatible_with
-          [Style::TrailingCommaInArguments]
+          [Layout::MultilineMethodCallBraceLayout, Style::TrailingCommaInArguments]
         end
 
         # @!method redundant_array_constructor(node)
