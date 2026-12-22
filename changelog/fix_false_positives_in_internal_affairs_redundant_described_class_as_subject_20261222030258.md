@@ -1,0 +1,1 @@
+* [#16703](https://github.com/rubocop/rubocop/issues/16703): Fix false positives in `InternalAffairs/RedundantDescribedClassAsSubject` when the subject is built with a custom configuration. ([@koic][])

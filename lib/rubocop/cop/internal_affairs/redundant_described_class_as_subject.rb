@@ -5,6 +5,10 @@ module RuboCop
     module InternalAffairs
       # Checks for redundant `subject(:cop) { described_class.new }`.
       #
+      # Only `described_class.new` and `described_class.new(config)` are registered as offenses,
+      # because the `:config` shared context builds `cop` with `config`. A subject built with
+      # another configuration is not redundant.
+      #
       # @example
       #   # bad
       #   RSpec.describe RuboCop::Cop::Department::Foo do
@@ -29,12 +33,11 @@ module RuboCop
             (args)
             (send
               (send nil? :described_class) :new
-              $...))
+              (send nil? :config)?))
         PATTERN
 
         def on_block(node)
-          return unless (described_class_arguments = described_class_subject?(node))
-          return if described_class_arguments.count >= 2
+          return unless described_class_subject?(node)
 
           describe = find_describe_method_node(node)
 
