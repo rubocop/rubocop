@@ -40,7 +40,7 @@ module RuboCop
         }.freeze
 
         def self.autocorrect_incompatible_with
-          [Style::TrailingCommaInArguments]
+          [Style::RedundantParentheses, Style::TrailingCommaInArguments]
         end
 
         def on_send(node)

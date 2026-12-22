@@ -1817,6 +1817,20 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/OperatorMethodCall` with `Style/RedundantParentheses`' do
+    create_file('example.rb', <<~RUBY)
+      (a.-(b)).abs
+    RUBY
+
+    expect(cli.run([
+                     '--autocorrect',
+                     '--only', 'Style/OperatorMethodCall,Style/RedundantParentheses'
+                   ])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      (a - b).abs
+    RUBY
+  end
+
   it 'corrects `Style/IfUnlessModifierOfIfUnless` with `Style/NestedTernaryOperator`' do
     create_file('example.rb', <<~RUBY)
       a ? (b ? 1 : 2) : 3 if c
