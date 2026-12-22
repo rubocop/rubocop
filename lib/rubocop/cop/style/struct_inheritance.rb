@@ -84,6 +84,7 @@ module RuboCop
 
         def correct_parent(parent, corrector)
           if parent.block_type?
+            parenthesize_arguments(corrector, parent.send_node)
             replace_opening_brace_with_do(corrector, parent) if parent.braces?
             corrector.remove(range_with_surrounding_space(parent.loc.end, newlines: false))
           elsif (range = range_for_empty_class_body(parent))
