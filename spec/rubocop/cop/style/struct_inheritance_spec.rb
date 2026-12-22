@@ -138,6 +138,23 @@ RSpec.describe RuboCop::Cop::Style::StructInheritance, :config do
     RUBY
   end
 
+  it 'groups the arguments of a Struct.new block inside an array' do
+    expect_offense(<<~RUBY)
+      [
+        class Person < ::Struct.new :first_name, :last_name do end
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Don't extend an instance initialized by `Struct.new`. Use a block to customize the struct.
+        end
+      ]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [
+        Person = ::Struct.new(:first_name, :last_name) do
+        end
+      ]
+    RUBY
+  end
+
   it 'registers an offense when extending instance of ::Struct with do ... end' do
     expect_offense(<<~RUBY)
       class Person < ::Struct.new(:first_name, :last_name) do end
