@@ -1,0 +1,1 @@
+* [#16767](https://github.com/rubocop/rubocop/pull/16767): Fix incorrect autocorrection in `Style/BlockDelimiters` when `Style/TrailingCommaInArguments` adds a comma before a trailing comment. ([@Starlexxx][])
