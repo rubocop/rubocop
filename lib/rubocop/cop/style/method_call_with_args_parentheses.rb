@@ -284,6 +284,8 @@ module RuboCop
         end
 
         def mergeable_parentheses?(node)
+          return false if multiple_values_assignment?(node)
+
           case node.type
           when :and, :or
             !node.semantic_operator?
@@ -291,7 +293,7 @@ module RuboCop
             !node.modifier_form?
           when :send
             !node.keyword?
-          when :rescue, :masgn, :match_pattern, :match_pattern_p
+          when :rescue, :match_pattern, :match_pattern_p
             false
           else
             true

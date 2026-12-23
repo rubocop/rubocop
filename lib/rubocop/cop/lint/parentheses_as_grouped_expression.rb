@@ -16,6 +16,7 @@ module RuboCop
       #   do_something (2 + 3) * 4
       #   do_something (foo * bar).baz
       class ParenthesesAsGroupedExpression < Base
+        include Parentheses
         include RangeHelp
         extend AutoCorrector
 
@@ -85,14 +86,6 @@ module RuboCop
         def innermost_expression(node)
           node = node.children.first while node&.begin_type? && node.children.one?
           node
-        end
-
-        def multiple_values_assignment?(node)
-          return true if node.masgn_type?
-          return false unless node.assignment? || (node.call_type? && node.assignment_method?)
-
-          value = node.children.last
-          value.array_type? && !value.bracketed?
         end
 
         def keyword_operator?(node)
