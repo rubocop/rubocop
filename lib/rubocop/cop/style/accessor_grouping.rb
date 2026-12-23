@@ -126,12 +126,12 @@ module RuboCop
         def class_send_elements(class_node)
           class_def = class_node.body
 
-          if !class_def || class_def.def_type?
-            []
-          elsif class_def.send_type?
+          if class_def&.send_type?
             [class_def]
-          else
+          elsif class_def&.type?(:begin, :kwbegin, :any_block)
             class_def.each_child_node(:send).to_a
+          else
+            []
           end
         end
 
