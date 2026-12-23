@@ -210,7 +210,10 @@ module RuboCop
                     node.pairs.empty? || node.single_line?
 
           proc = ->(a) { a.checkable_layout?(node) }
-          return unless alignment_for_hash_rockets.any?(proc) && alignment_for_colons.any?(proc)
+          unless alignment_for_hash_rockets.any?(proc) && alignment_for_colons.any?(proc)
+            check_continued_line_key_alignment(node)
+            return
+          end
 
           check_pairs(node)
         end
@@ -262,6 +265,42 @@ module RuboCop
           add_offenses
         end
 
+        # A style that can't check the whole hash (e.g. `table` with several pairs
+        # on one line) still left-aligns each element that begins a continued line,
+        # whether it's a pair or a keyword splat, with the first pair.
+        def check_continued_line_key_alignment(node)
+          return unless node.pairs_on_same_line?
+
+          first_pair = node.pairs.first
+          reset!
+
+          node.children.each do |current|
+            next if current.equal?(first_pair)
+
+            check_continued_line_key(first_pair, current)
+          end
+
+          add_offenses
+        end
+
+        def check_continued_line_key(first_pair, current)
+          return unless Util.begins_its_line?(current.source_range)
+
+          configured_style = alignment_for(current).first.class
+          return if configured_style.equal?(SeparatorAlignment)
+
+          key_delta = first_pair.key_delta(current)
+          return if key_delta.zero? || key_out_of_line?(key_delta, current)
+
+          register_continued_line_offense(current, configured_style, key_delta)
+        end
+
+        def register_continued_line_offense(node, configured_style, key_delta)
+          column_deltas[configured_style][node] = { key: key_delta }
+          offense_format = node.kwsplat_type? ? KeywordSplatAlignment : KeyAlignment
+          (offenses_by[offense_format] ||= []) << node
+        end
+
         def add_offenses
           kwsplat_offenses = offenses_by.delete(KeywordSplatAlignment)
           register_offenses_with_format(kwsplat_offenses, KeywordSplatAlignment)
@@ -296,7 +335,8 @@ module RuboCop
         end
 
         def key_out_of_line?(delta, node)
-          (delta[:key] || 0) < -node.source_range.column
+          key_delta = delta.is_a?(Hash) ? (delta[:key] || 0) : delta
+          key_delta < -node.source_range.column
         end
 
         def ignore_hash_argument?(node)
