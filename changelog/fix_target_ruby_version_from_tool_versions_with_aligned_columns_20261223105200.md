@@ -1,0 +1,1 @@
+* [#16722](https://github.com/rubocop/rubocop/issues/16722): Fix the target Ruby version not being read from `.tool-versions` when several spaces or a tab precede the version. ([@abdelrahmanwesamgad][])
