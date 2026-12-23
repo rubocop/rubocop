@@ -168,7 +168,10 @@ sites carries a documentation comment, instead of requiring a comment at every r
 `Lint/NameTypo` (pending) is entirely powered by the index: it reports qualified constant
 references and constant-receiver method calls that do not resolve anywhere in the project
 when a similarly named alternative exists, and suggests it. `CheckConstants` and
-`CheckMethods` toggle the two checks independently.
+`CheckMethods` toggle the two checks independently. Methods called on a class or module
+that a gem defines, or that inherits from or extends one, are not checked even with
+`ProjectIndexIncludesGems`, since gems define much of their class-level API dynamically
+(`RSpec.shared_examples`).
 
 `Lint/ArgumentMismatch` (pending) reports calls on a constant receiver (`Foo.bar`) that pass
 the wrong number of positional arguments to a singleton method defined in the project, when
