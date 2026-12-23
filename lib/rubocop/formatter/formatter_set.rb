@@ -9,6 +9,7 @@ module RuboCop
     # which invoke same method of each formatters.
     class FormatterSet < Array
       BUILTIN_FORMATTERS_FOR_KEYS = {
+        '[ag]ent'       => 'AgentFormatter',
         '[a]utogenconf' => 'AutoGenConfigFormatter',
         '[c]lang'       => 'ClangStyleFormatter',
         '[e]macs'       => 'EmacsStyleFormatter',

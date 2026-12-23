@@ -32,6 +32,11 @@ RSpec.shared_context 'isolated environment' do
       ENV.delete('XDG_CACHE_HOME')
       ENV.delete('RUBOCOP_CACHE_ROOT')
 
+      # A suite run by an AI coding agent would otherwise get the agent
+      # formatter wherever an example expects the default one.
+      agent_environment = ENV.slice(*RuboCop::AgentEnvironment::VARIABLES)
+      agent_environment.each_key { |name| ENV.delete(name) }
+
       base_dir = example.metadata[:project_inside_home] ? virtual_home : tmpdir
       root = example.metadata[:root]
       working_dir = root ? File.join(base_dir, 'work', root) : File.join(base_dir, 'work')
@@ -49,6 +54,7 @@ RSpec.shared_context 'isolated environment' do
         ENV['XDG_CONFIG_HOME'] = original_xdg_config_home
         ENV['XDG_CACHE_HOME'] = original_xdg_cache_home
         ENV['RUBOCOP_CACHE_ROOT'] = original_rubocop_cache_root
+        ENV.update(agent_environment)
 
         RuboCop::ResultCache.reset_config_cache
         RuboCop::ConfigLoader.clear_options # This also resets RuboCop::FileFinder.root_level
