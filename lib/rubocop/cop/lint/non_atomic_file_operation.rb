@@ -79,7 +79,12 @@ module RuboCop
         PATTERN
 
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses]
+          [
+            Style::MethodCallWithArgsParentheses,
+            Style::TrailingCommaInArguments,
+            Style::TrailingCommaInArrayLiteral,
+            Style::TrailingCommaInHashLiteral
+          ]
         end
 
         def on_send(node)
