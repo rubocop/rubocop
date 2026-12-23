@@ -475,6 +475,17 @@ RSpec.describe RuboCop::Cop::Style::MethodCallWithoutArgsParentheses, :config do
     end
   end
 
+  it 'registers an empty parens offense for mass assignment with an anonymous splat' do
+    expect_offense(<<~RUBY)
+      a, *, b = c()
+                 ^^ Do not use parentheses for method calls with no arguments.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a, *, b = c
+    RUBY
+  end
+
   it 'registers an empty parens offense for hash mass assignment' do
     expect_offense(<<~RUBY)
       h = {}
