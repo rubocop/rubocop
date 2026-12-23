@@ -1,0 +1,1 @@
+* [#16665](https://github.com/rubocop/rubocop/issues/16665): Add `CheckPrivateMethods` option to `Style/ClassMethodsDefinitions` to also flag and autocorrect `class << self` blocks containing private methods when `EnforcedStyle` is `def_self`. ([@hybridBangali][])
