@@ -3,6 +3,56 @@
 RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
   let(:config) { RuboCop::Config.new('Layout/IndentationWidth' => { 'Width' => 2 }) }
 
+  it 'does not autocorrect an assignment returned from a method' do
+    expect_offense(<<~RUBY)
+      def coordinates
+        @x, @y = 10, 20
+        ^^^^^^^^^^^^^^^ Do not use parallel assignment.
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect an assignment returned from a block' do
+    expect_offense(<<~RUBY)
+      rows.map do |row|
+        x, y = row.x, row.y
+        ^^^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects a discarded assignment in a when body but not in its condition' do
+    expect_offense(<<~RUBY)
+      case coordinates
+      when (@x, @y = 10, 20)
+            ^^^^^^^^^^^^^^^ Do not use parallel assignment.
+        a, b = 1, 2
+        ^^^^^^^^^^^ Do not use parallel assignment.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      case coordinates
+      when (@x, @y = 10, 20)
+        a = 1
+        b = 2
+      end
+    RUBY
+  end
+
+  it 'does not autocorrect an interpolated assignment' do
+    expect_offense(<<~'RUBY')
+      publish("#{@x, @y = 10, 20}")
+                 ^^^^^^^^^^^^^^^ Do not use parallel assignment.
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense when the right side has multiple arrays' do
     expect_offense(<<~RUBY)
       a, b, c = [1, 2], [3, 4], [5, 6]
@@ -364,11 +414,12 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
     RUBY
   end
 
-  it 'corrects when using parallel assignment in singleton method' do
+  it 'corrects a non-final parallel assignment in a singleton method' do
     expect_offense(<<~RUBY)
       def self.foo
         foo, bar = 1, 2
         ^^^^^^^^^^^^^^^ Do not use parallel assignment.
+        publish(foo, bar)
       end
     RUBY
 
@@ -376,6 +427,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       def self.foo
         foo = 1
         bar = 2
+        publish(foo, bar)
       end
     RUBY
   end
@@ -398,6 +450,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       def foo
         a, b, c = 1, 2, 3
         ^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
+        something_else
       end
     RUBY
 
@@ -406,6 +459,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
         a = 1
         b = 2
         c = 3
+        something_else
       end
     RUBY
   end
@@ -417,6 +471,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
           a, b, c = 1, 2, 3
           ^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
         end
+        something_else
       end
     RUBY
 
@@ -427,6 +482,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
           b = 2
           c = 3
         end
+        something_else
       end
     RUBY
   end
@@ -450,6 +506,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       def foo
         a, b = 1, 2 if foo
         ^^^^^^^^^^^ Do not use parallel assignment.
+        something_else
       end
     RUBY
 
@@ -459,6 +516,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
           a = 1
           b = 2
         end
+        something_else
       end
     RUBY
   end
@@ -606,6 +664,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       def bar
         a, b = 1, 2
         ^^^^^^^^^^^ Do not use parallel assignment.
+        something_else
       rescue
         'foo'
       end
@@ -615,6 +674,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       def bar
         a = 1
         b = 2
+        something_else
       rescue
         'foo'
       end
@@ -641,25 +701,16 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
     RUBY
   end
 
-  it 'corrects when the expression uses a modifier rescue statement as the only thing inside of a method', :ruby26 do
+  it 'does not split an unparenthesized rescue fallback', :ruby32, unsupported_on: :prism do
     expect_offense(<<~RUBY)
-      def foo
-        a, b = 1, 2 rescue foo
-        ^^^^^^^^^^^ Do not use parallel assignment.
-      end
+      attempt rescue a, b = 1, 2
+                     ^^^^^^^^^^^ Do not use parallel assignment.
     RUBY
 
-    expect_correction(<<~RUBY)
-      def foo
-        a = 1
-        b = 2
-      rescue
-        foo
-      end
-    RUBY
+    expect_no_corrections
   end
 
-  it 'corrects when the expression uses a modifier rescue statement as the only thing inside of a method', :ruby27 do
+  it 'does not autocorrect a rescued assignment returned from a method', :ruby26 do
     expect_offense(<<~RUBY)
       def foo
         a, b = 1, 2 rescue foo
@@ -667,14 +718,18 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
       end
     RUBY
 
-    expect_correction(<<~RUBY)
+    expect_no_corrections
+  end
+
+  it 'does not autocorrect a rescued assignment returned from a method', :ruby27 do
+    expect_offense(<<~RUBY)
       def foo
-        a = 1
-        b = 2
-      rescue
-        foo
+        a, b = 1, 2 rescue foo
+        ^^^^^^^^^^^ Do not use parallel assignment.
       end
     RUBY
+
+    expect_no_corrections
   end
 
   it 'corrects when the expression uses a modifier rescue statement inside of a method', :ruby26 do
@@ -869,6 +924,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
               a, b, c = 1, 2, 3
               ^^^^^^^^^^^^^^^^^ Do not use parallel assignment.
            end
+           something_else
         end
       RUBY
 
@@ -879,6 +935,7 @@ RSpec.describe RuboCop::Cop::Style::ParallelAssignment, :config do
               b = 2
               c = 3
            end
+           something_else
         end
       RUBY
     end
