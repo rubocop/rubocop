@@ -51,10 +51,19 @@ module RuboCop
         private
 
         def autocorrect(corrector, node, rhs)
+          return if comment_between_parts?(node, rhs)
+
           order = find_valid_order(node.assignments, Array(rhs).compact)
           correction = assignment_corrector(node, rhs, order)
 
           corrector.replace(correction.correction_range, correction.correction)
+        end
+
+        def comment_between_parts?(node, rhs)
+          processed_source.each_comment_in_lines(node.first_line...rhs.last_line).any? do |comment|
+            parts = node.assignments + rhs.values
+            parts.none? { |part| part.source_range.contains?(comment.source_range) }
+          end
         end
 
         def allowed_masign?(lhs_elements, rhs_elements)
