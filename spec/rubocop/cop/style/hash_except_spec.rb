@@ -83,6 +83,18 @@ RSpec.describe RuboCop::Cop::Style::HashExcept, :config do
         RUBY
       end
 
+      it 'does not register an offense when using `reject` and calling `include?` method without a receiver' do
+        expect_no_offenses(<<~RUBY)
+          {foo: 1, bar: 2, baz: 3}.reject { |k, v| include?(k) }
+        RUBY
+      end
+
+      it 'does not register an offense when using `reject` and calling `include?` method on empty parentheses' do
+        expect_no_offenses(<<~RUBY)
+          {foo: 1, bar: 2, baz: 3}.reject { |k, v| ().include?(k) }
+        RUBY
+      end
+
       it 'does not register an offense when using `reject` and calling `include?` method on a key' do
         expect_no_offenses(<<~RUBY)
           {foo: 1, bar: 2, baz: 3}.reject { |k, v| k.include?('oo') }

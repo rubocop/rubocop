@@ -94,6 +94,18 @@ RSpec.describe RuboCop::Cop::Style::HashSlice, :config do
         RUBY
       end
 
+      it 'does not register an offense when using `select` and calling `include?` method without a receiver' do
+        expect_no_offenses(<<~RUBY)
+          {foo: 1, bar: 2, baz: 3}.select { |k, v| include?(k) }
+        RUBY
+      end
+
+      it 'does not register an offense when using `select` and calling `include?` method on empty parentheses' do
+        expect_no_offenses(<<~RUBY)
+          {foo: 1, bar: 2, baz: 3}.select { |k, v| ().include?(k) }
+        RUBY
+      end
+
       it 'does not register an offense when using `select` and calling `include?` method on a key' do
         expect_no_offenses(<<~RUBY)
           {foo: 1, bar: 2, baz: 3}.select { |k, v| k.include?('oo') }
