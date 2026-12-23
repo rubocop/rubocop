@@ -24,16 +24,28 @@ module RuboCop
         RESTRICT_ON_SEND = %i[freeze].freeze
 
         def on_send(node)
-          return unless node.receiver &&
-                        (immutable_literal?(node.receiver) ||
-                         operation_produces_immutable_object?(node.receiver))
+          return if node.arguments?
+          return unless (receiver = node.receiver)
+          return unless immutable_literal?(receiver) ||
+                        operation_produces_immutable_object?(receiver)
 
           add_offense(node) do |corrector|
-            corrector.remove(node.loc.dot.join(node.loc.selector))
+            range = receiver.source_range.end.join(node.source_range.end)
+            next if node.block_literal? || contains_comment_or_heredoc?(range)
+
+            corrector.remove(range)
           end
         end
 
         private
+
+        def contains_comment_or_heredoc?(range)
+          return false if range.single_line?
+
+          processed_source.tokens_within(range).any? do |token|
+            token.comment? || token.type == :tSTRING_END
+          end
+        end
 
         def immutable_literal?(node)
           node = strip_parenthesis(node)
