@@ -124,16 +124,16 @@ module RuboCop
         def_node_matcher :any_none_block_intersection, <<~PATTERN
           {
             (block
-              (call $_receiver ${:any? :none?})
+              (call $!nil? ${:any? :none?})
               (args (arg _key))
               (send $!nil? ${:member? :include?} (lvar _key))
             )
             (numblock
-              (call $_receiver ${:any? :none?}) 1
+              (call $!nil? ${:any? :none?}) 1
               (send $!nil? ${:member? :include?} (lvar :_1))
             )
             (itblock
-              (call $_receiver ${:any? :none?}) :it
+              (call $!nil? ${:any? :none?}) :it
               (send $!nil? ${:member? :include?} (lvar :it))
             )
           }
