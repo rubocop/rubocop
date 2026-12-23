@@ -3895,10 +3895,13 @@ Style/ClassMethodsDefinitions:
   StyleGuide: '#def-self-class-methods'
   Enabled: false
   VersionAdded: '0.89'
+  VersionChanged: '<<next>>'
   EnforcedStyle: def_self
   SupportedStyles:
     - def_self
     - self_class
+  # Flag `class << self` blocks containing private methods when `EnforcedStyle` is `def_self`.
+  CheckPrivateMethods: false
 
 Style/ClassVars:
   Description: 'Avoid the use of class variables.'

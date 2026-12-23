@@ -28,7 +28,7 @@ module RuboCop
       #     end
       #   end
       #
-      #   # good - contains private method
+      #   # good - contains private method (when `CheckPrivateMethods: false`)
       #   class SomeClass
       #     class << self
       #       attr_accessor :class_accessor
@@ -36,6 +36,50 @@ module RuboCop
       #       private
       #
       #       def private_class_method
+      #         # ...
+      #       end
+      #     end
+      #   end
+      #
+      # @example CheckPrivateMethods: true
+      #   # bad
+      #   class SomeClass
+      #     class << self
+      #       attr_accessor :class_accessor
+      #
+      #       def class_method
+      #         # ...
+      #       end
+      #
+      #       private
+      #
+      #       def helper
+      #         # ...
+      #       end
+      #     end
+      #   end
+      #
+      #   # good
+      #   class SomeClass
+      #     class << self
+      #       attr_accessor :class_accessor
+      #     end
+      #
+      #     def self.class_method
+      #       # ...
+      #     end
+      #
+      #     private_class_method def self.helper
+      #       # ...
+      #     end
+      #   end
+      #
+      #   # good - contains protected method
+      #   class SomeClass
+      #     class << self
+      #       protected
+      #
+      #       def protected_class_method
       #         # ...
       #       end
       #     end
@@ -67,17 +111,18 @@ module RuboCop
 
         MSG = 'Use `%<preferred>s` to define a class method.'
         MSG_SCLASS = 'Do not define public methods within class << self.'
+        MSG_SCLASS_WITH_PRIVATE = 'Do not define methods within class << self.'
 
         def on_sclass(node)
-          return unless def_self_style?
-          return unless node.identifier.self_type?
-          return unless all_methods_public?(node)
-          return unless def_nodes(node).all? { |def_node| on_own_lines?(def_node.source_range) }
+          return unless checkable_sclass?(node)
 
-          add_offense(node, message: MSG_SCLASS) do |corrector|
+          entries = method_entries(node)
+          return unless extractable_entries?(entries)
+
+          add_offense(node, message: offense_message(entries)) do |corrector|
             next if inside_corrected_sclass?(node)
 
-            autocorrect_sclass(node, corrector)
+            autocorrect_sclass(node, entries, corrector)
             ignore_node(node)
           end
         end
@@ -96,23 +141,47 @@ module RuboCop
           style == :def_self
         end
 
-        def all_methods_public?(sclass_node)
-          def_nodes = def_nodes(sclass_node)
-          return false if def_nodes.empty?
-
-          def_nodes.all? { |def_node| node_visibility(def_node) == :public }
+        def check_private_methods?
+          !!cop_config['CheckPrivateMethods']
         end
 
-        def def_nodes(sclass_node)
+        def checkable_sclass?(node)
+          def_self_style? && node.identifier.self_type?
+        end
+
+        def extractable_entries?(entries)
+          entries.any? && entries.all? { |stmt, def_node| allowed_entry?(stmt, def_node) }
+        end
+
+        def offense_message(entries)
+          all_entries_public?(entries) ? MSG_SCLASS : MSG_SCLASS_WITH_PRIVATE
+        end
+
+        def allowed_entry?(stmt, def_node)
+          return false unless on_own_lines?(stmt.source_range)
+
+          visibility = node_visibility(def_node)
+          visibility == :public || (check_private_methods? && visibility == :private)
+        end
+
+        def all_entries_public?(entries)
+          entries.all? { |_stmt, def_node| node_visibility(def_node) == :public }
+        end
+
+        def sclass_statements(sclass_node)
           sclass_def = sclass_node.body
           return [] unless sclass_def
 
-          if sclass_def.def_type?
-            [sclass_def]
-          elsif sclass_def.begin_type?
-            sclass_def.each_child_node(:def).to_a
-          else
-            []
+          sclass_def.begin_type? ? sclass_def.children : [sclass_def]
+        end
+
+        def method_entries(sclass_node)
+          sclass_statements(sclass_node).filter_map do |stmt|
+            if stmt.def_type?
+              [stmt, stmt]
+            elsif visibility_inline_on_def?(stmt)
+              [stmt, stmt.first_argument]
+            end
           end
         end
 
@@ -135,47 +204,136 @@ module RuboCop
           node.each_ancestor(:sclass).any? { |ancestor| ignored_node?(ancestor) }
         end
 
-        def autocorrect_sclass(node, corrector)
-          rewritten_defs = []
+        def autocorrect_sclass(node, entries, corrector)
+          stmts = sclass_statements(node)
+          extracted_stmts = entries.to_set(&:first)
+          visibilities = partition_visibility_statements(
+            stmts, extracted_stmts, extracted_names(entries)
+          )
+          all_removed = extracted_stmts | visibilities.first
 
-          def_nodes(node).each do |def_node|
-            next unless node_visibility(def_node) == :public
+          remove_all = stmts.all? { |stmt| all_removed.include?(stmt) }
+          rewritten_defs = collect_rewritten_defs(node, entries, remove_all, corrector)
 
-            range, source = extract_def_from_sclass(def_node, node)
+          apply_sclass_correction(
+            node, corrector, rewritten_defs, remove_all: remove_all, visibilities: visibilities
+          )
+        end
 
-            corrector.remove(range)
-            rewritten_defs << source
+        def extracted_names(entries)
+          entries.to_set { |_stmt, def_node| def_node.method_name }
+        end
+
+        def collect_rewritten_defs(node, entries, remove_all, corrector)
+          entries.map do |stmt, def_node|
+            range, source = extract_def_from_sclass(stmt, def_node, node)
+            corrector.remove(range) unless remove_all
+            source
           end
+        end
 
-          if sclass_only_has_methods?(node)
+        def apply_sclass_correction(node, corrector, rewritten_defs, remove_all:, visibilities:)
+          if remove_all
             corrector.remove(node)
             rewritten_defs.first&.strip!
           else
+            cleanup_remaining_visibilities(corrector, *visibilities)
             corrector.insert_after(node, "\n")
           end
 
           corrector.insert_after(node, rewritten_defs.join("\n"))
         end
 
-        def sclass_only_has_methods?(node)
-          node.body.def_type? || node.body.each_child_node.all?(&:def_type?)
+        def cleanup_remaining_visibilities(corrector, removed_visibilities, updated_visibilities)
+          removed_visibilities.each { |stmt| remove_visibility_statement(stmt, corrector) }
+          updated_visibilities.each do |stmt, kept_args|
+            corrector.replace(stmt, "#{stmt.method_name} #{kept_args.map(&:source).join(', ')}")
+          end
         end
 
-        def extract_def_from_sclass(def_node, sclass_node)
-          range = source_range_with_comment(def_node)
-          source = prefix_def_with_self(range, def_node)
-          source = source.gsub(/^ {#{indentation_diff(def_node, sclass_node)}}/, '')
+        def partition_visibility_statements(stmts, extracted_stmts, names)
+          removed, updated = partition_symbol_visibilities(stmts, names)
+          stmts.each_with_index do |stmt, idx|
+            next unless visibility_block?(stmt)
+            next unless block_modifier_unused?(stmts, idx, extracted_stmts, removed)
+
+            removed << stmt
+          end
+
+          [removed, updated]
+        end
+
+        def partition_symbol_visibilities(stmts, names)
+          removed = Set.new
+          updated = []
+          stmts.each do |stmt|
+            next unless visibility_modifier_with_symbols?(stmt)
+
+            kept = stmt.arguments.reject { |arg| arg.sym_type? && names.include?(arg.value) }
+            classify_symbol_visibility(stmt, kept, removed, updated)
+          end
+          [removed, updated]
+        end
+
+        def classify_symbol_visibility(stmt, kept, removed, updated)
+          if kept.empty?
+            removed << stmt
+          elsif kept.size < stmt.arguments.size
+            updated << [stmt, kept]
+          end
+        end
+
+        def visibility_modifier_with_symbols?(stmt)
+          stmt.send_type? &&
+            stmt.receiver.nil? &&
+            %i[private public].include?(stmt.method_name) &&
+            !stmt.arguments.empty? &&
+            stmt.arguments.all?(&:sym_type?)
+        end
+
+        def block_modifier_unused?(stmts, idx, extracted_stmts, removed)
+          stmts[(idx + 1)..].each do |following|
+            break if visibility_block?(following)
+            return false unless extracted_stmts.include?(following) || removed.include?(following)
+          end
+
+          true
+        end
+
+        def remove_visibility_statement(stmt, corrector)
+          range = stmt.source_range
+          if on_own_lines?(range) && empty_trailing_line?(range)
+            corrector.remove(range_by_whole_lines(range, include_final_newline: true))
+          else
+            corrector.remove(range)
+          end
+        end
+
+        def empty_trailing_line?(range)
+          processed_source.lines[range.last_line - 1][range.last_column..].to_s.strip.empty?
+        end
+
+        def extract_def_from_sclass(stmt, def_node, sclass_node)
+          range = source_range_with_comment(stmt)
+          source = prefix_def_with_self(range, stmt, def_node)
+          source = source.gsub(/^ {#{indentation_diff(stmt, sclass_node)}}/, '')
           [range, source.chomp]
         end
 
-        # Splice in `self.` at the actual `def` keyword rather than substituting the
-        # first textual `def <name>`, which may appear inside a preceding comment.
-        def prefix_def_with_self(range, def_node)
-          keyword_offset = def_node.loc.keyword.begin_pos - range.begin_pos
+        # Splice in `self.` (and `private_class_method ` when private) at the actual keyword rather
+        # than substituting the first textual `def <name>`, which may appear inside a comment.
+        def prefix_def_with_self(range, stmt, def_node)
+          start_offset = def_replacement_start(stmt, def_node) - range.begin_pos
           name_end_offset = def_node.loc.name.end_pos - range.begin_pos
+          prefix = node_visibility(def_node) == :private ? 'private_class_method ' : ''
+
           source = range.source.dup
-          source[keyword_offset...name_end_offset] = "def self.#{def_node.method_name}"
+          source[start_offset...name_end_offset] = "#{prefix}def self.#{def_node.method_name}"
           source
+        end
+
+        def def_replacement_start(stmt, def_node)
+          stmt.send_type? ? stmt.loc.selector.begin_pos : def_node.loc.keyword.begin_pos
         end
 
         def indentation_diff(node1, node2)
