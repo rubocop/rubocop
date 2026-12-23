@@ -198,7 +198,10 @@ module RuboCop
         severity = find_severity(nil, severity)
         message = find_message(nil, message)
         range = Offense::NO_LOCATION
-        status = enabled_line?(range.line) ? :unsupported : :disabled
+        enabled = enabled_line?(range.line)
+        return if enabled && !on_changed_lines?(nil)
+
+        status = enabled ? :unsupported : :disabled
         current_offenses << Offense.new(severity, range, message, name, status)
       end
 
@@ -215,7 +218,12 @@ module RuboCop
         severity = find_severity(range_to_pass, severity)
         message = find_message(range_to_pass, message)
 
-        status, corrector = enabled_lines?(range) ? correct(range, &block) : :disabled
+        enabled = enabled_lines?(range)
+        # A suppressed offense is recorded wherever it is, so that its directive
+        # doesn't look redundant.
+        return if enabled && !on_changed_lines?(range)
+
+        status, corrector = enabled ? correct(range, &block) : :disabled
 
         current_offenses << new_offense(range, severity, message, status, corrector)
       end
@@ -631,6 +639,18 @@ module RuboCop
                     "Valid severities are #{Severity::NAMES.join(', ')}."
           warn(Rainbow(message).red)
         end
+      end
+
+      # With `--changed-lines`, tells whether an offense touches a line that
+      # changed, which makes it one to report. An offense without a location
+      # is about the file as a whole, which was there before the change.
+      def on_changed_lines?(range)
+        changed_lines = @current_original&.changed_lines
+        return true unless changed_lines
+        return false unless range
+
+        range = range_for_original(range)
+        (range.line..range.last_line).any? { |line| changed_lines.include?(line) }
       end
 
       def range_for_original(range)

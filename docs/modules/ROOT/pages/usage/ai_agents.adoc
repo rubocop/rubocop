@@ -38,6 +38,13 @@ git revision. An agent that just edited three files doesn't need the whole
 project checked again. On a branch, `--changed=$(git merge-base main HEAD)`
 covers the branch's commits as well as the edits not committed yet.
 
+`--changed-lines`::
+Reports only the offenses on the lines that differ, and corrects only those. In
+a codebase with many existing offenses this is what keeps an agent on its own
+change and away from rewriting the file around it. See
+xref:usage/getting_started.adoc#changed-lines[Only the Changed Lines] for what
+it can't see.
+
 `-a` and `-A`::
 `-a` applies only the corrections that are safe. `-A` adds the ones that can
 change what the code does, so an agent should stick to `-a` unless told
