@@ -58,6 +58,8 @@ module RuboCop
         end
 
         def autocorrect(corrector, node, kwsplat)
+          return if contains_comment_or_heredoc_end?(kwsplat)
+
           corrector.remove(kwsplat.loc.operator)
           corrector.remove(opening_brace(node))
           corrector.remove(closing_brace(node))
@@ -66,6 +68,15 @@ module RuboCop
           return if merge_methods.empty?
 
           autocorrect_merge_methods(corrector, merge_methods, kwsplat)
+        end
+
+        # A string end at column zero may close a heredoc opened by an earlier argument.
+        def contains_comment_or_heredoc_end?(kwsplat)
+          return false if kwsplat.single_line?
+
+          processed_source.tokens_within(kwsplat).any? do |token|
+            token.comment? || (token.type == :tSTRING_END && token.column.zero?)
+          end
         end
 
         def root_receiver(node)
