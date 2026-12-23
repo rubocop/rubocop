@@ -378,6 +378,19 @@ RSpec.describe RuboCop::Cop::Layout::EndAlignment, :config do
     it_behaves_like 'aligned', 'puts 1; until',          'Test',     '        end'
     it_behaves_like 'aligned', 'puts 1; case',           'a when b', '        end'
 
+    it 'aligns `end` with `class` for a chained class expression passed as an argument' do
+      expect_offense(<<~RUBY)
+        foo(foo class Person < Data.define(:first_name)
+        end.bar)
+        ^^^ `end` at 2, 0 is not aligned with `class` at 1, 8.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo(foo class Person < Data.define(:first_name)
+                end.bar)
+      RUBY
+    end
+
     it 'does not register an offense when `end` is aligned with a safe navigation setter' do
       expect_no_offenses(<<~RUBY)
         obj&.foo = if bar
