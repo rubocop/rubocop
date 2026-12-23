@@ -5929,6 +5929,12 @@ Style/RequireOrder:
   SafeAutoCorrect: false
   VersionAdded: '1.40'
 
+Style/RequireRelative:
+  Description: 'Use `require_relative` instead of `require` with a path built from the current directory.'
+  Enabled: pending
+  SafeAutoCorrect: false
+  VersionAdded: '<<next>>'
+
 Style/RescueModifier:
   Description: 'Avoid using rescue in its modifier form.'
   StyleGuide: '#no-rescue-modifiers'
