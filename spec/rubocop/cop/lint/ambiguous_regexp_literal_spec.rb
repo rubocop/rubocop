@@ -121,6 +121,28 @@ RSpec.describe RuboCop::Cop::Lint::AmbiguousRegexpLiteral, :config do
         RUBY
       end
 
+      it 'registers an offense and corrects when using `defined?`' do
+        expect_offense(<<~RUBY)
+          x = defined? /pattern/
+                       ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          x = defined?(/pattern/)
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in `defined?`' do
+        expect_offense(<<~RUBY)
+          x = defined? /pattern/.match(foo)
+                       ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          x = defined?(/pattern/.match(foo))
+        RUBY
+      end
+
       it 'registers an offense and corrects when using block argument' do
         expect_offense(<<~RUBY)
           p /pattern/, foo do |arg|

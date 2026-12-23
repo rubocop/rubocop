@@ -62,7 +62,7 @@ module RuboCop
         def find_offense_node(node, regexp_receiver)
           return node if offense_node?(node)
 
-          if (node.parent.call_type? && node.receiver) ||
+          if (node.parent.type?(:call, :defined?) && node.receiver) ||
              method_chain_to_regexp_receiver?(node, regexp_receiver) ||
              part_of_hash_argument?(node)
             node = find_offense_node(node.parent, regexp_receiver)
