@@ -39,6 +39,10 @@ module RuboCop
         RETURN_MSG = 'Use `return` instead of `return nil`.'
         RETURN_NIL_MSG = 'Use `return nil` instead of `return`.'
 
+        def self.autocorrect_incompatible_with
+          [Style::RedundantParentheses]
+        end
+
         # @!method return_node?(node)
         def_node_matcher :return_node?, '(return)'
 
