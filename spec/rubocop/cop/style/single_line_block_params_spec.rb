@@ -36,6 +36,113 @@ RSpec.describe RuboCop::Cop::Style::SingleLineBlockParams, :config do
     RUBY
   end
 
+  it 'renames only references to the block parameters' do
+    expect_offense(<<~RUBY)
+      def total(sum)
+        rows.reduce(sum) { |sum, row| row.children.count { |row| row.active?(sum) } }
+                           ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def total(sum)
+        rows.reduce(sum) { |a, e| e.children.count { |row| row.active?(a) } }
+      end
+    RUBY
+  end
+
+  it 'preserves keyword names when renaming omitted values', :ruby31 do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| publish(sum:, row:) }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      rows.reduce { |a, e| publish(sum: a, row: e) }
+    RUBY
+  end
+
+  it 'does not autocorrect when an inner parameter would capture a renamed reference' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| row.children.count { |a| a.active?(sum) } }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not capture an existing local variable or bare method call' do
+    expect_offense(<<~RUBY)
+      def total(a)
+        rows.reduce { |sum, row| sum + a + row }
+                      ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+      end
+      rows.reduce { |sum, row| sum + e + row }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not introduce capture when two nested blocks prefer the same names' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| row.reduce { |n| n + sum } }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+                                            ^^^ Name `reduce` block params `|a|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      rows.reduce { |a, e| e.reduce { |n| n + a } }
+    RUBY
+  end
+
+  it 'renames writes to the parameter along with its reads' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| sum += row }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      rows.reduce { |a, e| a += e }
+    RUBY
+  end
+
+  it 'does not autocorrect bindings introduced by a pattern', :ruby31 do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| row => {sum:}; sum }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not rename parameters exposed through a binding' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| binding.local_variable_get(:sum) + row }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not collapse repeated ignored parameter names' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |_, _| _ }
+                    ^^^^^^ Name `reduce` block params `|_a, _e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not turn a command with an argument into a local variable' do
+    expect_offense(<<~RUBY)
+      rows.reduce { |sum, row| a /regexp/ }
+                    ^^^^^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'allows calls with proper argument names' do
     expect_no_offenses(<<~RUBY)
       def m
