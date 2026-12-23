@@ -205,7 +205,7 @@ module RuboCop
       end
 
       def pattern
-        /^(?:ruby )(?<version>\d+\.\d+)/.freeze
+        /^ruby[ \t]+(?<version>\d+\.\d+)/.freeze
       end
     end
 

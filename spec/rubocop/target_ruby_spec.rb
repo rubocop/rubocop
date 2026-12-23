@@ -555,6 +555,22 @@ RSpec.describe RuboCop::TargetRuby, :isolated_environment do
         end
       end
 
+      context 'when .tool-versions aligns the versions with spaces' do
+        let(:tool_versions) { ['nodejs 14.9.0', 'ruby   3.0.0'] }
+
+        it 'reads it to determine the target ruby version' do
+          expect(target_ruby.version).to eq 3.0
+        end
+      end
+
+      context 'when .tool-versions separates the version with a tab' do
+        let(:tool_versions) { ["ruby\t3.0.0"] }
+
+        it 'reads it to determine the target ruby version' do
+          expect(target_ruby.version).to eq 3.0
+        end
+      end
+
       context 'when .tool-versions contains different runtimes' do
         let(:tool_versions) { ['nodejs 14.9.0', 'ruby 3.0.0'] }
         let(:ruby_version_to_f) { 3.0 }
