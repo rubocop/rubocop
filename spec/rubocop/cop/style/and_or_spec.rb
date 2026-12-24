@@ -142,6 +142,36 @@ RSpec.describe RuboCop::Cop::Style::AndOr, :config do
         RUBY
       end
     end
+
+    it 'autocorrects "and" with an inclusive flip-flop on the left' do
+      expect_offense(<<~RUBY)
+        if foo..bar and baz
+                    ^^^ Use `&&` instead of `and`.
+          do_something
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        if (foo..bar) && baz
+          do_something
+        end
+      RUBY
+    end
+
+    it 'autocorrects "and" with an exclusive flip-flop on the right' do
+      expect_offense(<<~RUBY)
+        if foo and bar...baz
+               ^^^ Use `&&` instead of `and`.
+          do_something
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        if foo && (bar...baz)
+          do_something
+        end
+      RUBY
+    end
   end
 
   context 'when style is always' do
