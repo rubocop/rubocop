@@ -68,8 +68,8 @@ module RuboCop
 
       def extracts_hash_subset?(block)
         block_with_first_arg_check?(block) do |key_arg, value_arg, send_node, method|
-          # Only consider methods that have one argument
-          return false unless send_node.arguments.one?
+          # Only consider methods that have a receiver and one argument
+          return false unless send_node.receiver && send_node.arguments.one?
 
           return false unless supported_subset_method?(method)
           return false if range_include?(send_node)
@@ -100,8 +100,8 @@ module RuboCop
         return true if send_node.first_argument.range_type?
 
         receiver = send_node.receiver
-        receiver = receiver.child_nodes.first while receiver.begin_type?
-        receiver.range_type?
+        receiver = receiver.child_nodes.first while receiver&.begin_type?
+        receiver.nil? || receiver.range_type?
       end
 
       def using_value_variable?(send_node, value_arg)
