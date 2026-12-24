@@ -485,6 +485,22 @@ RSpec.describe RuboCop::Cop::Style::Next, :config do
         RUBY
       end
 
+      it "corrects a ternary guarded by modifier #{condition}" do
+        expect_offense(<<~RUBY, condition: condition)
+          items.each do |item|
+            item.valid? ? save(item) : reject(item) %{condition} skip?
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^{condition}^^^^^^ Use `next` to skip iteration.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          items.each do |item|
+            next #{opposite} skip?
+            item.valid? ? save(item) : reject(item)
+          end
+        RUBY
+      end
+
       it "registers an offense for modifier #{condition} wrapping a block with another offense" do
         expect_offense(<<~RUBY, condition: condition)
           [].each do |o|
@@ -529,6 +545,45 @@ RSpec.describe RuboCop::Cop::Style::Next, :config do
           next unless num != 2
           puts 'hello'
           puts 'world'
+        end
+      RUBY
+    end
+  end
+
+  context 'when `unless` guards another condition' do
+    let(:cop_config) { { 'EnforcedStyle' => 'always', 'MinBodyLength' => 1 } }
+
+    it 'checks the outer modifier before the inner one' do
+      expect_offense(<<~RUBY)
+        items.each do |item|
+          save(item) if item.valid? unless skip?
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `next` to skip iteration.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        items.each do |item|
+          next if skip?
+          next unless item.valid?
+          save(item)
+        end
+      RUBY
+    end
+
+    it 'corrects a ternary guarded by an `unless` block' do
+      expect_offense(<<~RUBY)
+        items.each do |item|
+          unless skip?
+          ^^^^^^^^^^^^ Use `next` to skip iteration.
+            item.valid? ? save(item) : reject(item)
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        items.each do |item|
+          next if skip?
+          item.valid? ? save(item) : reject(item)
         end
       RUBY
     end

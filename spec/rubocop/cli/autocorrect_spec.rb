@@ -3307,6 +3307,29 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/IfUnlessModifierOfIfUnless` with `Style/Next` without duplicating the condition' do
+    create_file('example.rb', <<~RUBY)
+      items.each do |item|
+        item.valid? ? save(item) : reject(item) unless skip?
+      end
+    RUBY
+    create_file('.rubocop.yml', <<~YAML)
+      Style/Next:
+        EnforcedStyle: always
+        MinBodyLength: 1
+    YAML
+
+    cops = 'Style/IfUnlessModifierOfIfUnless,Style/Next,' \
+           'Layout/IndentationWidth,Layout/IndentationConsistency'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      items.each do |item|
+        next if skip?
+        item.valid? ? save(item) : reject(item)
+      end
+    RUBY
+  end
+
   it 'corrects `Style/IfUnlessModifier` with `Style/Next`' do
     source = <<~RUBY
       [1, 2, 3].each do |i|

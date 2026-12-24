@@ -88,7 +88,7 @@ module RuboCop
         EXIT_TYPES = %i[break return].freeze
 
         def self.autocorrect_incompatible_with
-          [Style::SafeNavigation]
+          [Style::IfUnlessModifierOfIfUnless, Style::SafeNavigation]
         end
 
         def on_new_investigation
@@ -115,9 +115,8 @@ module RuboCop
         private
 
         def check(node)
-          return unless node.body && ends_with_condition?(node.body)
-
-          offending_node = offense_node(node.body)
+          offending_node = last_statement(node.body)
+          return unless simple_if_without_break?(offending_node)
 
           return if allowed_consecutive_conditionals? &&
                     consecutive_conditionals?(offending_node)
@@ -131,10 +130,8 @@ module RuboCop
           end
         end
 
-        def ends_with_condition?(body)
-          return true if simple_if_without_break?(body)
-
-          body.begin_type? && simple_if_without_break?(body.children.last)
+        def last_statement(body)
+          body&.begin_type? ? body.children.last : body
         end
 
         def simple_if_without_break?(node)
@@ -165,12 +162,6 @@ module RuboCop
           return false unless node.if_branch
 
           EXIT_TYPES.include?(node.if_branch.type)
-        end
-
-        def offense_node(body)
-          *_, condition = *body
-
-          condition&.if_type? ? condition : body
         end
 
         def offense_location(offense_node)
