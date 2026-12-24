@@ -537,6 +537,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'removes a redundant conditional require before rewriting the interpolation' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/EmptyStringInsideInterpolation:
+        EnforcedStyle: ternary
+    YAML
+    create_file('example.rb', <<~'RUBY')
+      "#{require 'enumerator' if condition
+      require 'uri'}"
+    RUBY
+
+    cops = 'Lint/RedundantRequireStatement,Style/EmptyStringInsideInterpolation'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~'RUBY')
+      "#{if condition
+      end
+      require 'uri'}"
+    RUBY
+  end
+
   it 'corrects `Style/EmptyStringInsideInterpolation` with `Style/MethodCallWithArgsParentheses` omitting parentheses' do
     create_file('.rubocop.yml', <<~YAML)
       Style/EmptyStringInsideInterpolation:

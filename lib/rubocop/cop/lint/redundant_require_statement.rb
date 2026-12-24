@@ -43,6 +43,10 @@ module RuboCop
           class module sclass any_def any_block when in_pattern for resbody
         ].freeze
 
+        def self.autocorrect_incompatible_with
+          [Style::EmptyStringInsideInterpolation]
+        end
+
         # @!method redundant_require_statement?(node)
         def_node_matcher :redundant_require_statement?, <<~PATTERN
           (send nil? :require
