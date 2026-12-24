@@ -189,6 +189,13 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLinesAroundAttributeAccessor, :config 
     expect_no_offenses('attr_accessor :foo')
   end
 
+  it 'accepts a comment that follows an attribute accessor that is the only code in the file' do
+    expect_no_offenses(<<~RUBY)
+      attr_accessor :foo
+      # comment
+    RUBY
+  end
+
   it 'accepts code that separates attribute accessors from the code with a newline' do
     expect_no_offenses(<<~RUBY)
       attr_accessor :foo
