@@ -43,7 +43,7 @@ module RuboCop
       class RedundantAssignment < Base
         extend AutoCorrector
 
-        MSG = 'Redundant assignment before returning detected.'
+        MSG = 'Redundant assignment before returning detected. Return the value directly.'
 
         # @!method redundant_assignment?(node)
         def_node_matcher :redundant_assignment?, <<~PATTERN
