@@ -174,6 +174,14 @@ RSpec.describe RuboCop::Cop::Layout::SpaceInsideArrayLiteralBrackets, :config do
       RUBY
     end
 
+    it 'accepts space between the opening bracket and a line continuation' do
+      expect_no_offenses(<<~'RUBY')
+        a = [ \
+          1, 2
+        ]
+      RUBY
+    end
+
     it 'accepts square brackets as method name' do
       expect_no_offenses(<<~RUBY)
         def Vector.[](*array)
@@ -830,6 +838,14 @@ RSpec.describe RuboCop::Cop::Layout::SpaceInsideArrayLiteralBrackets, :config do
             [ 3, 4, 5, 6 ]]
         RUBY
       end
+    end
+
+    it 'accepts space between the opening bracket and a line continuation in 2-dimensional array' do
+      expect_no_offenses(<<~'RUBY')
+        multiline = [ \
+          [ 1, 2 ],
+          [ 3, 4 ]]
+      RUBY
     end
 
     context 'multiline array with the opening bracket apart from the first element' do
