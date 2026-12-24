@@ -238,6 +238,90 @@ RSpec.describe RuboCop::ConfigLoader do
         expect(excludes).to eq([File.expand_path('vendor/**')])
       end
 
+      context 'and the file says that it is the root' do
+        before do
+          create_file('.rubocop.yml', <<~YAML)
+            require: not_installed_in_the_nested_project
+            AllCops:
+              Exclude:
+                - vendor/**
+          YAML
+
+          create_file(file_path, <<~YAML)
+            root: true
+            AllCops:
+              Exclude: []
+          YAML
+        end
+
+        it 'does not read the files above it' do
+          expect(configuration_from_file['AllCops']['Exclude']).to eq([])
+        end
+
+        it 'does not read the files above it for a file in a directory below it' do
+          create_file('dir/spec/.rubocop.yml', "inherit_from: ../.rubocop.yml\n")
+          nested_file = File.expand_path('dir/spec/.rubocop.yml')
+          config = described_class.configuration_from_file(nested_file)
+
+          expect(config['AllCops']['Exclude']).to eq([])
+        end
+
+        it 'does not keep `root` as a section' do
+          expect(configuration_from_file.to_h).not_to have_key('root')
+        end
+      end
+
+      context 'and both files are in a project' do
+        let(:warning) do
+          'Warning: dir/.rubocop.yml does not inherit from ../.rubocop.yml, so the settings ' \
+            'there do not apply to the files that this one covers. Add ' \
+            '`inherit_from: ../.rubocop.yml` to build on them, or `root: true` if the ' \
+            "directory is a project of its own.\n"
+        end
+
+        before { create_empty_file('Gemfile') }
+
+        it 'says that the file does not build on the one above it' do
+          expect { configuration_from_file }.to output(warning).to_stderr
+        end
+
+        it 'says nothing when the file inherits from the one above it' do
+          create_file(file_path, "inherit_from: ../.rubocop.yml\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing when the file inherits from the one above it through another file' do
+          create_file('dir/shared.yml', "inherit_from: ../.rubocop.yml\n")
+          create_file(file_path, "inherit_from: shared.yml\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing when the file is the root' do
+          create_file(file_path, "root: true\n")
+
+          expect { configuration_from_file }.not_to output.to_stderr
+        end
+
+        it 'says nothing about the file at the root of the project' do
+          root_file = File.expand_path('.rubocop.yml')
+
+          expect { described_class.configuration_from_file(root_file) }.not_to output.to_stderr
+        end
+      end
+
+      context 'and the file sets `root` to something that is not a boolean' do
+        before { create_file(file_path, "root: 'yes'\n") }
+
+        it 'fails with a message that names the file' do
+          expect { configuration_from_file }.to raise_error(
+            RuboCop::ValidationError,
+            'root in dir/.rubocop.yml is supposed to be a boolean and "yes" is not.'
+          )
+        end
+      end
+
       context 'and there is a personal config file in the home folder' do
         before do
           create_file('~/.rubocop.yml', <<~YAML)
@@ -348,6 +432,35 @@ RSpec.describe RuboCop::ConfigLoader do
             Include:
               - '*.rb'
         YAML
+      end
+
+      it 'knows the file that each parameter was set in' do
+        expect(configuration_from_file.sources).to eq(
+          'AllCops' => { 'Exclude' => File.expand_path('.rubocop.yml') },
+          'Style/StringLiterals' => { 'Include' => File.expand_path('.rubocop.yml') },
+          'Style/FrozenStringLiteralComment' => { 'Include' => File.expand_path(file_path) }
+        )
+      end
+
+      it 'goes by the last file that sets a parameter' do
+        create_file('dir/other.yml', <<~YAML)
+          Style/StringLiterals:
+            Include:
+              - lib/**/*.rb
+            EnforcedStyle: double_quotes
+        YAML
+        create_file(file_path, <<~YAML)
+          inherit_from:
+            - ../.rubocop.yml
+            - other.yml
+          Style/StringLiterals:
+            EnforcedStyle: single_quotes
+        YAML
+
+        expect(configuration_from_file.sources['Style/StringLiterals']).to eq(
+          'Include' => File.expand_path('dir/other.yml'),
+          'EnforcedStyle' => File.expand_path(file_path)
+        )
       end
 
       it 'gets an absolute AllCops/Exclude' do
