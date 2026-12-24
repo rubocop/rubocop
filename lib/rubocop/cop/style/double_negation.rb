@@ -123,6 +123,7 @@ module RuboCop
 
         def find_def_node_from_ascendant(node)
           return unless (parent = node.parent)
+          return if parent.args_type?
           return parent if parent.any_def_type?
           return node.parent.child_nodes.first if define_method?(parent)
 
