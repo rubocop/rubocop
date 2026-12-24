@@ -64,7 +64,11 @@ module RuboCop
         MSG = 'Use `%<new_method_name>s` instead of `each` to map elements into an array.'
 
         def self.autocorrect_incompatible_with
-          [Style::TrailingCommaInArguments]
+          [
+            Layout::MultilineMethodCallBraceLayout,
+            Layout::RedundantLineBreak,
+            Style::TrailingCommaInArguments
+          ]
         end
 
         # @!method suitable_argument_node?(node)
