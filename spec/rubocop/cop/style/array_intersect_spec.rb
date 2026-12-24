@@ -446,6 +446,18 @@ RSpec.describe RuboCop::Cop::Style::ArrayIntersect, :config do
         RUBY
       end
 
+      it 'does not register an offense when using `any? { |e| array2.member?(e) }`' do
+        expect_no_offenses(<<~RUBY)
+          any? { |e| array2.member?(e) }
+        RUBY
+      end
+
+      it 'does not register an offense when using `any? { array2.member?(_1) }`' do
+        expect_no_offenses(<<~RUBY)
+          any? { array2.member?(_1) }
+        RUBY
+      end
+
       it 'registers an offense when using `array1.any? { array2.member?(_1) }`' do
         expect_offense(<<~RUBY)
           array1.any? { array2.member?(_1) }
@@ -466,6 +478,12 @@ RSpec.describe RuboCop::Cop::Style::ArrayIntersect, :config do
 
           expect_correction(<<~RUBY)
             array1.intersect?(array2)
+          RUBY
+        end
+
+        it 'does not register an offense when using `any? { array2.member?(it) }`' do
+          expect_no_offenses(<<~RUBY)
+            any? { array2.member?(it) }
           RUBY
         end
 
