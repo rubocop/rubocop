@@ -47,6 +47,9 @@ module RuboCop
         extend AutoCorrector
 
         MSG = 'Use `%<prefer>s` instead of `%<current>s`.'
+        TYPES_REQUIRING_PARENTHESES = %i[
+          return next break yield any_match_pattern range iflipflop eflipflop defined?
+        ].freeze
 
         def self.autocorrect_incompatible_with
           [Style::MethodCallWithArgsParentheses, Style::ReturnNil, Style::ReturnNilInPredicateMethodDefinition]
@@ -92,7 +95,7 @@ module RuboCop
 
         # These bind looser than `&&` and `||`, or can't be their operands at all.
         def wrap_in_parentheses?(node)
-          node.type?(:return, :next, :break, :yield, :any_match_pattern, :range, :defined?) ||
+          node.type?(*TYPES_REQUIRING_PARENTHESES) ||
             node.assignment? || (node.if_type? && node.ternary?)
         end
 
