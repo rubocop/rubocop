@@ -2899,6 +2899,32 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the argument comma off the heredoc terminator when removing parentheses' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArguments:
+        EnforcedStyleForMultiline: diff_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+        bar + (<<~TEXT
+          text
+        TEXT
+        )
+      )
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/RedundantParentheses,Style/TrailingCommaInArguments'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(
+        bar + <<~TEXT,
+          text
+        TEXT
+      )
+    RUBY
+  end
+
   it 'corrects `Style/RedundantInterpolationUnfreeze` with `Style/TrailingCommaInArguments` with `EnforcedStyleForMultiline: comma`' do
     create_file('.rubocop.yml', <<~YAML)
       AllCops:
