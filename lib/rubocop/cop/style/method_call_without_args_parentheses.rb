@@ -138,7 +138,8 @@ module RuboCop
         end
 
         def variable_in_mass_assignment?(variable_name, node)
-          node.assignments.reject(&:send_type?).any? { |n| n.name == variable_name }
+          # An anonymous splat (`a, * = foo`) has no name.
+          node.assignments.any? { |n| !n.type?(:send, :splat) && n.name == variable_name }
         end
 
         def offense_range(node)
