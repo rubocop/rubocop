@@ -45,6 +45,7 @@ module RuboCop
 
         def on_block(node)
           return if node.single_line?
+          return unless node.body || node.arguments?
 
           # If the end is on its own line, there is no offense
           return if begins_its_line?(node.loc.end)
