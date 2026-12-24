@@ -10751,6 +10751,27 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'does not cause an infinite loop between `Layout/LineContinuationSpacing` and ' \
+     '`Layout/SpaceInsideArrayLiteralBrackets`' do
+    skip 'LineContinuationSpacing does not handle CRLF' if RuboCop::Platform.windows?
+
+    source_file = Pathname('example.rb')
+    create_file(source_file, <<~'RUBY')
+      foo([ \
+        1 ])
+    RUBY
+
+    status = cli.run(
+      %w[-A --only Layout/LineContinuationSpacing,Layout/SpaceInsideArrayLiteralBrackets]
+    )
+    expect(status).to eq(0)
+    expect($stderr.string).to eq('')
+    expect(source_file.read).to eq(<<~'RUBY')
+      foo([ \
+        1])
+    RUBY
+  end
+
   it 'corrects `Lint/UselessAssignment`, `Layout/ArrayAlignment` and `Layout/AssignmentIndentation` offenses for a list of values without brackets' do
     source_file = Pathname('example.rb')
     create_file(source_file, <<~RUBY)

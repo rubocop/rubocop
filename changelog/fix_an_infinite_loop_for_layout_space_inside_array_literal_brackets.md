@@ -1,0 +1,1 @@
+* [#16745](https://github.com/rubocop/rubocop/pull/16745): Fix an infinite loop for `Layout/SpaceInsideArrayLiteralBrackets` with `Layout/LineContinuationSpacing` when a line continuation follows `[`. ([@r7kamura][])

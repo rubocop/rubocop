@@ -159,7 +159,7 @@ module RuboCop
         def issue_offenses(node, tokens, left, right, start_ok, end_ok)
           case style
           when :no_space
-            start_ok = next_to_comment?(tokens, left)
+            start_ok = next_to_comment?(tokens, left) || next_to_line_continuation?(left)
             no_space_offenses(node, left, right, MSG, start_ok: start_ok, end_ok: end_ok)
           when :space
             space_offenses(node, left, right, MSG, start_ok: start_ok, end_ok: end_ok)
@@ -170,6 +170,11 @@ module RuboCop
 
         def next_to_comment?(tokens, token)
           tokens[index_for(tokens, token) + 1].comment?
+        end
+
+        def next_to_line_continuation?(token)
+          range = side_space_range(range: token.pos, side: :right)
+          processed_source.buffer.source[range.end_pos, 2] == "\\\n"
         end
 
         # rubocop:disable-next Metrics/ParameterLists
@@ -193,7 +198,8 @@ module RuboCop
           if side == :right
             multi_dimensional_array?(tokens, token) && token.space_before?
           else
-            multi_dimensional_array?(tokens, token, side: :left) && token.space_after?
+            multi_dimensional_array?(tokens, token, side: :left) && token.space_after? &&
+              !next_to_line_continuation?(token)
           end
         end
 
