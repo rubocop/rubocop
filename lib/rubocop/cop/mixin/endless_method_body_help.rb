@@ -70,26 +70,33 @@ module RuboCop
 
       def command_body_outside_statement?(body)
         return false unless command_call?(body)
-        return false if command_position?(body.parent)
 
-        call = argument_receiving_call(body.parent)
+        expression = body.parent
+        expression = expression.parent while assignment_rhs?(expression)
+        return false if command_position?(expression)
+
+        call = argument_receiving_call(expression)
         return true if call.nil?
 
         target_ruby_version < 4.0 || !call.arguments.one?
       end
 
-      def command_position?(def_node)
-        parent = def_node.parent
-        return true if parent.nil? || parent.type?(:begin, :kwbegin, :rescue, :ensure)
-        return false if parent.masgn_type?
-        return true if parent.assignment?
-        return parent.last_argument.equal?(def_node) if setter_call?(parent)
+      def assignment_rhs?(node)
+        parent = node.parent
+        return false if !parent || parent.masgn_type?
 
-        statement_body?(def_node, parent)
+        parent.assignment? || (setter_call?(parent) && parent.last_argument.equal?(node))
       end
 
       def setter_call?(node)
         node.call_type? && node.assignment_method?
+      end
+
+      def command_position?(node)
+        parent = node.parent
+        return true if parent.nil? || parent.type?(:begin, :kwbegin, :rescue, :ensure)
+
+        statement_body?(node, parent)
       end
 
       def statement_body?(def_node, parent)
