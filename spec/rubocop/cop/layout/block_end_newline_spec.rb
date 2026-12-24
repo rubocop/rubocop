@@ -21,6 +21,13 @@ RSpec.describe RuboCop::Cop::Layout::BlockEndNewline, :config do
     RUBY
   end
 
+  it 'does not register an offense when an empty multiline block has newlines before the `; end`' do
+    expect_no_offenses(<<~RUBY)
+      test do
+      ; end
+    RUBY
+  end
+
   it 'registers an offense and corrects when multiline block end is not on its own line' do
     expect_offense(<<~RUBY)
       test do
