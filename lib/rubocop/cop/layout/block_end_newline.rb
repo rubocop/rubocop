@@ -45,10 +45,7 @@ module RuboCop
 
         def on_block(node)
           return if node.single_line?
-          return unless node.body || node.arguments?
-
-          # If the end is on its own line, there is no offense
-          return if begins_its_line?(node.loc.end)
+          return if only_semicolons_before_end?(node.loc.end)
 
           offense_range = offense_range(node)
           return if offense_range.source.lstrip.start_with?(';')
@@ -60,6 +57,10 @@ module RuboCop
         alias on_itblock on_block
 
         private
+
+        def only_semicolons_before_end?(end_loc)
+          end_loc.source_line[0...end_loc.column].match?(/\A[\s;]*\z/)
+        end
 
         def register_offense(node, offense_range)
           add_offense(node.loc.end, message: message(node)) do |corrector|

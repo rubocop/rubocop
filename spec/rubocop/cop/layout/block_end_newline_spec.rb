@@ -21,6 +21,24 @@ RSpec.describe RuboCop::Cop::Layout::BlockEndNewline, :config do
     RUBY
   end
 
+  it 'does not register an offense when multiline blocks with a comment before the `; end`' do
+    expect_no_offenses(<<~RUBY)
+      test do
+        foo # comment
+      ; end
+    RUBY
+  end
+
+  it 'does not register an offense when multiline blocks with a heredoc before the `; end`' do
+    expect_no_offenses(<<~RUBY)
+      test do
+        foo(<<~EOS)
+          Heredoc text.
+        EOS
+      ; end
+    RUBY
+  end
+
   it 'does not register an offense when an empty multiline block has newlines before the `; end`' do
     expect_no_offenses(<<~RUBY)
       test do
