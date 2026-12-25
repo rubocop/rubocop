@@ -21,7 +21,7 @@ module RuboCop
         ALLOWED_NODE_TYPES = %i[or send splat kwsplat].freeze
 
         def self.autocorrect_incompatible_with
-          [Style::BlockDelimiters, Style::Lambda]
+          [Lint::Void, Style::BlockDelimiters, Style::Lambda]
         end
 
         # @!method square_brackets?(node)
