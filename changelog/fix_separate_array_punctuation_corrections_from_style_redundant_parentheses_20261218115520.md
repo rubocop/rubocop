@@ -1,0 +1,1 @@
+* [#16682](https://github.com/rubocop/rubocop/pull/16682): Fix invalid autocorrection of parenthesized heredocs in arrays by `Style/RedundantParentheses` with `Style/TrailingCommaInArrayLiteral` or `Layout/MultilineArrayBraceLayout`. ([@Starlexxx][])
