@@ -144,6 +144,7 @@ module RuboCop
             :and, :or, :if, :rescue, :while, :until, :while_post, :until_post, :any_match_pattern
           )
           return true if node.assignment?
+          return requires_parentheses?(node.receiver) if node.send_type? && node.prefix_bang?
           return true if method_call_with_changed_precedence?(node)
 
           keyword_with_changed_precedence?(node)

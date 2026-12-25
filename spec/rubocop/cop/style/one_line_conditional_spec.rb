@@ -233,6 +233,17 @@ RSpec.describe RuboCop::Cop::Style::OneLineConditional, :config do
       RUBY
     end
 
+    it 'parenthesizes negated calls with unparenthesized arguments in ternary branches' do
+      expect_offense(<<~RUBY)
+        if cond then !foo a else !bar.baz b end
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Favor the ternary operator (`?:`) over single-line `if/then/else/end` constructs.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        cond ? (!foo a) : (!bar.baz b)
+      RUBY
+    end
+
     it 'registers and corrects an offense with ternary operator without adding parentheses for ' \
        'if/then/else/end that contains method calls with parenthesized arguments' do
       expect_offense(<<~RUBY)
