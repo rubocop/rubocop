@@ -37,6 +37,17 @@ RSpec.describe RuboCop::Cop::Style::RescueModifier, :config do
     RUBY
   end
 
+  it 'does not move the rescue clause past a closing parenthesis before the heredoc body' do
+    expect_offense(<<~RUBY)
+      foo(x = bar(<<~EOS) rescue baz)
+              ^^^^^^^^^^^^^^^^^^^^^^ Avoid using `rescue` in its modifier form.
+        text
+      EOS
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense when using modifier rescue for safe navigation method call with heredoc argument' do
     expect_offense(<<~RUBY)
       obj&.method(<<~EOS) rescue handle

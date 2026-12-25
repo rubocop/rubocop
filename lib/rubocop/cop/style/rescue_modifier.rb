@@ -55,6 +55,7 @@ module RuboCop
             next if inside_corrected_rescue_body?(rescue_node)
 
             parenthesized = parenthesized?(rescue_node)
+            next if code_before_heredoc_body?(rescue_node, parenthesized)
 
             correct_rescue_block(corrector, rescue_node, parenthesized)
             ParenthesesCorrector.correct(corrector, rescue_node.parent) if parenthesized
@@ -63,6 +64,15 @@ module RuboCop
         end
 
         private
+
+        def code_before_heredoc_body?(node, parenthesized)
+          range = (parenthesized ? node.parent : node).source_range
+          trailing = processed_source.lines[range.last_line - 1][range.last_column..]
+          return false if trailing.match?(/\A\s*(#|\z)/)
+
+          heredoc = heredoc_end(node.body)
+          heredoc && heredoc.begin_pos > range.end_pos
+        end
 
         def inside_corrected_rescue_body?(node)
           node.each_ancestor(:resbody).any? { |resbody| ignored_node?(resbody.parent) }
