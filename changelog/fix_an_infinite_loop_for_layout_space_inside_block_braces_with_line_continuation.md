@@ -1,0 +1,1 @@
+* [#16749](https://github.com/rubocop/rubocop/pull/16749): Fix an infinite loop for `Layout/SpaceInsideBlockBraces` with `Layout/LineContinuationSpacing` when a line continuation follows `{`. ([@r7kamura][])
