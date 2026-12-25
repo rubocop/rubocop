@@ -31,7 +31,21 @@ module RuboCop
         max_line = last_line(children, ignore_last: ignore_last)
         return if line == max_line
 
-        add_offense(min) { |corrector| EmptyLineCorrector.insert_before(corrector, min) }
+        add_offense(min) do |corrector|
+          next if heredoc_opened_before?(min)
+
+          EmptyLineCorrector.insert_before(corrector, min)
+        end
+      end
+
+      def heredoc_opened_before?(element)
+        range = element.source_range
+        return false unless range.source_line.include?('<<')
+
+        processed_source.ast.each_node(:any_str).any? do |str|
+          str.heredoc? && str.first_line == range.line &&
+            str.source_range.end_pos <= range.begin_pos
+        end
       end
 
       def first_by_line(nodes)
