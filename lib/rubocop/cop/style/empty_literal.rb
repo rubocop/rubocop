@@ -86,7 +86,10 @@ module RuboCop
           add_offense(node, message: message) do |corrector|
             literal = correction(node)
             corrector.replace(node, literal)
-            wrap_arguments(node.parent, corrector) if literal == '{}' && needs_parentheses?(node)
+            next unless literal == '{}'
+
+            argument = outermost_node_starting_with(node)
+            wrap_arguments(argument.parent, corrector) if needs_parentheses?(argument)
           end
         end
 
@@ -100,6 +103,13 @@ module RuboCop
           elsif str_node(node) && !frozen_strings?
             format(STR_MSG, prefer: preferred_string_literal)
           end
+        end
+
+        # In `foo Hash.new.merge(bar)`, the braces start the whole argument.
+        def outermost_node_starting_with(node)
+          begin_pos = node.source_range.begin_pos
+          node = node.parent while node.parent&.source_range&.begin_pos == begin_pos
+          node
         end
 
         def needs_parentheses?(node)
