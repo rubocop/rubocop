@@ -176,6 +176,7 @@ module RuboCop
       #     bar: 2})
       #
       class HashAlignment < Base
+        include Alignment
         include HashAlignmentStyles
         include RangeHelp
         extend AutoCorrector
@@ -336,9 +337,22 @@ module RuboCop
                               node.value.source_range,
                               node.loc.operator)
           else
-            delta_value = delta[:key] || 0
-            adjust(corrector, delta_value, node.source_range)
+            correct_key(corrector, node, delta[:key] || 0)
           end
+        end
+
+        def correct_key(corrector, node, delta)
+          range = node.source_range
+          if node.kwsplat_type? && using_tabs? && (indent = first_pair_indentation(node))
+            corrector.replace(range.begin.adjust(begin_pos: -range.column), indent)
+          else
+            adjust(corrector, delta, range)
+          end
+        end
+
+        def first_pair_indentation(node)
+          pair = node.parent.pairs.first.source_range
+          pair.source_line[0...pair.column] if begins_its_line?(pair)
         end
 
         def correct_key_value(corrector, delta, key, value, separator)
