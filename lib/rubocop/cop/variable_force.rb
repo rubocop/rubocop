@@ -334,6 +334,7 @@ module RuboCop
           next unless loop_assignments.any?
 
           reference_assignments(loop_assignments, node)
+          reference_assignments_before_next(variable, loop_assignments, node)
         end
       end
 
@@ -382,6 +383,19 @@ module RuboCop
           assignment.reference!(loop_node) if assignment.node.each_ancestor(*BRANCH_NODES).any?
         end
         loop_assignments.last&.reference!(loop_node)
+      end
+
+      # `next` carries a value to the next iteration if nothing overwrites it before that.
+      def reference_assignments_before_next(variable, loop_assignments, loop_node)
+        loop_assignments.each do |assignment|
+          branch = assignment.branch
+          next unless branch&.control_node.equal?(loop_node)
+
+          carried = branch.loop_exits.any? do |exit_node, _|
+            exit_node.next_type? && variable.reach?(assignment, exit_node)
+          end
+          assignment.reference!(loop_node) if carried
+        end
       end
 
       def scanned_node?(node)

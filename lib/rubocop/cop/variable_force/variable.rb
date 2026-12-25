@@ -54,7 +54,7 @@ module RuboCop
           consumed_branches = nil
 
           @assignments.reverse_each do |assignment|
-            next if consumed_branches&.include?(assignment.branch)
+            next if overwritten?(assignment, consumed_branches, node)
 
             assignment.reference!(node) unless assignment.run_exclusively_with?(reference)
 
@@ -72,6 +72,35 @@ module RuboCop
               (consumed_branches ||= Set.new) << assignment.branch
             end
           end
+        end
+
+        # Whether a later assignment in the same branch always overwrites the value before the
+        # reference. `break` or `next` can still carry it out of a loop to a reference after it,
+        # unless a later assignment outside that loop overwrites it.
+        def overwritten?(assignment, consumed_branches, reference_node)
+          return false unless consumed_branches&.include?(assignment.branch)
+
+          assignment.branch.loop_exits.none? do |exit_node, loop_node|
+            !covers?(loop_node, reference_node) && reach?(assignment, exit_node) &&
+              consumed_branches.none? { |branch| covers?(branch.child_node, loop_node) }
+          end
+        end
+
+        # Whether the assigned value can still be in the variable when `break` or `next` runs.
+        def reach?(assignment, exit_node)
+          return false unless assigned_before?(assignment, exit_node)
+
+          later_assignments = @assignments.drop(@assignments.index(assignment) + 1)
+          later_assignments.none? do |later_assignment|
+            branch = later_assignment.branch
+            assigned_before?(later_assignment, exit_node) &&
+              (!branch || covers?(branch.child_node, exit_node))
+          end
+        end
+
+        def assigned_before?(assignment, exit_node)
+          assignment.node.source_range.end_pos <= exit_node.source_range.begin_pos ||
+            in_modifier_conditional?(assignment, exit_node)
         end
 
         def in_modifier_conditional?(assignment, reference_node)
