@@ -60,7 +60,7 @@ module RuboCop
         end
 
         def find_offense_node(node, regexp_receiver)
-          return node if offense_node?(node)
+          return node if offense_node?(node, regexp_receiver)
 
           if (node.parent.call_type? && node.receiver) ||
              method_chain_to_regexp_receiver?(node, regexp_receiver) ||
@@ -71,12 +71,14 @@ module RuboCop
           node
         end
 
-        def offense_node?(node)
-          first_argument_is_regexp?(node) || !node.parent || operand_of_not?(node)
+        def offense_node?(node, regexp_receiver)
+          first_argument_starts_with_regexp?(node, regexp_receiver) || !node.parent ||
+            operand_of_not?(node)
         end
 
-        def first_argument_is_regexp?(node)
-          node.call_type? && node.first_argument&.regexp_type?
+        def first_argument_starts_with_regexp?(node, regexp_receiver)
+          node.call_type? && node.arguments? &&
+            node.first_argument.source_range.begin_pos == regexp_receiver.source_range.begin_pos
         end
 
         def operand_of_not?(node)
