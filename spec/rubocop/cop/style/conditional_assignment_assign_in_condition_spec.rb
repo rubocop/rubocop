@@ -964,6 +964,25 @@ RSpec.describe RuboCop::Cop::Style::ConditionalAssignment, :config do
       RUBY
     end
 
+    it 'preserves the space before a modifier rescue in a tab-indented branch' do
+      expect_offense(<<~RUBY)
+        x = if a
+        ^^^^^^^^ Assign variables inside of conditionals.
+        \ta
+        else
+        \tb rescue c
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        if a
+        \tx = a
+        else
+        \tx = b rescue c
+        end
+      RUBY
+    end
+
     it 'registers an offense for assignment to an if then else' do
       expect_offense(<<~RUBY)
         bar = if foo then 1
