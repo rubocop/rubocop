@@ -269,6 +269,30 @@ RSpec.describe RuboCop::Cop::Style::RedundantParentheses, :config do
     RUBY
   end
 
+  it 'keeps one pair of parentheses around a multiple assignment argument' do
+    expect_offense(<<~RUBY)
+      publish(((@x, @y = 10, 20)))
+              ^^^^^^^^^^^^^^^^^^^ Don't use parentheses around a method argument.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      publish((@x, @y = 10, 20))
+    RUBY
+  end
+
+  it 'also corrects independent arguments when two corrections conflict' do
+    expect_offense(<<~RUBY)
+      sink&.publish((1), ((@x, @y = pair)), (2))
+                    ^^^ Don't use parentheses around a literal.
+                         ^^^^^^^^^^^^^^^^^ Don't use parentheses around a method argument.
+                                            ^^^ Don't use parentheses around a literal.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      sink&.publish(1, (@x, @y = pair), 2)
+    RUBY
+  end
+
   it 'registers an offense for parens around a method argument of a parenthesized method call with safe navigation' do
     expect_offense(<<~RUBY)
       x&.y((z))
@@ -2068,8 +2092,12 @@ RSpec.describe RuboCop::Cop::Style::RedundantParentheses, :config do
     RUBY
   end
 
-  context 'when the reparse check is skipped for a large scope' do
+  context 'when the scope exceeds the usual reparse size limit' do
     before { stub_const('RuboCop::Cop::ReparsedEquivalence::MAX_VERIFICATION_FRAGMENT_SIZE', 0) }
+
+    it 'accepts the parentheses required around a multiple assignment argument' do
+      expect_no_offenses('publish((@x, @y = 10, 20))')
+    end
 
     it 'registers an offense and corrects a heredoc with a method chained after its terminator' do
       expect_offense(<<~RUBY)
