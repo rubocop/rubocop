@@ -99,6 +99,8 @@ module RuboCop
             assignment_value = opposite_branch ? opposite_branch.source : 'nil'
             replacement = "#{assignment_value} #{keyword} #{if_node.condition.source}"
             if opposite_branch.respond_to?(:heredoc?) && opposite_branch.heredoc?
+              next unless ends_its_line?(if_node.source_range)
+
               replacement += opposite_branch.loc.heredoc_end.with(
                 begin_pos: opposite_branch.source_range.end_pos
               ).source
@@ -106,6 +108,10 @@ module RuboCop
 
             corrector.replace(if_node, replacement)
           end
+        end
+
+        def ends_its_line?(range)
+          range.last_column == processed_source.lines[range.last_line - 1].length
         end
       end
     end
