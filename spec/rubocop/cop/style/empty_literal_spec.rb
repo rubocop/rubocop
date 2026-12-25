@@ -368,6 +368,72 @@ RSpec.describe RuboCop::Cop::Style::EmptyLiteral, :config do
         foo.[]({}, bar)
       RUBY
     end
+
+    it 'wraps the arguments in parentheses when Hash.new is the receiver of the first argument' do
+      expect_offense(<<~RUBY)
+        publish Hash.new.merge(defaults), settings
+                ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        publish({}.merge(defaults), settings)
+      RUBY
+    end
+
+    it 'wraps the arguments in parentheses when Hash.new is the left operand of the first argument' do
+      expect_offense(<<~RUBY)
+        publish Hash.new == settings
+                ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        publish({} == settings)
+      RUBY
+    end
+
+    it 'wraps the arguments in parentheses when Hash.new is the first key of a braceless hash argument' do
+      expect_offense(<<~RUBY)
+        publish Hash.new => settings
+                ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        publish({} => settings)
+      RUBY
+    end
+
+    it 'wraps only the arguments of the innermost call when Hash.new is the receiver of its first argument' do
+      expect_offense(<<~RUBY)
+        puts publish Hash.new.merge(defaults)
+                     ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        puts publish({}.merge(defaults))
+      RUBY
+    end
+
+    it 'does not add parentheses when Hash.new is a receiver inside a parenthesized call' do
+      expect_offense(<<~RUBY)
+        publish(Hash.new.merge(defaults))
+                ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        publish({}.merge(defaults))
+      RUBY
+    end
+
+    it 'does not add parentheses when Hash.new is the receiver of an assigned value' do
+      expect_offense(<<~RUBY)
+        settings = Hash.new.merge(defaults)
+                   ^^^^^^^^ Use hash literal `{}` instead of `Hash.new`.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        settings = {}.merge(defaults)
+      RUBY
+    end
   end
 
   describe 'Empty String', :config do
