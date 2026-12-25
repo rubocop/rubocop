@@ -404,6 +404,160 @@ RSpec.describe RuboCop::Cop::Style::MultilineTernaryOperator, :config do
     RUBY
   end
 
+  it 'does not copy a branch comment when collapsing a ternary' do
+    expect_offense(<<~RUBY)
+      save(ok ? # keep
+           ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        [1, # keep
+         2] : [])
+    RUBY
+
+    expect_correction(<<~RUBY)
+      # keep
+      save(ok ? [1, # keep
+         2] : [])
+    RUBY
+  end
+
+  it 'moves a comment before the return rather than between return and the call' do
+    expect_offense(<<~RUBY)
+      def foo
+        return bar(ok ? # note
+                   ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+          1 : 2)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def foo
+        # note
+        return bar(ok ? 1 : 2)
+      end
+    RUBY
+  end
+
+  it 'keeps a comment out of the string when the call is interpolated' do
+    expect_offense(<<~'RUBY')
+      message = "result:
+      #{bar(ok ? # note
+            ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        1 : 2)}"
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      # note
+      message = "result:
+      #{bar(ok ? 1 : 2)}"
+    RUBY
+  end
+
+  it 'keeps a line continuation between return and the call' do
+    expect_offense(<<~'RUBY')
+      return \
+        bar(ok ? # note
+            ^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+          1 : 2)
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      # note
+      return \
+        bar(ok ? 1 : 2)
+    RUBY
+  end
+
+  it 'keeps a block comment at the start of the line in an indented method body' do
+    expect_offense(<<~RUBY)
+      def foo
+        return bar(ok ?
+                   ^^^^ Avoid multi-line ternary operators, use single-line instead.
+      =begin
+      note
+      =end
+          1 : 2)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def foo
+      =begin
+      note
+      =end
+        return bar(ok ? 1 : 2)
+      end
+    RUBY
+  end
+
+  it 'does not turn a single-line directive into a block directive' do
+    expect_offense(<<~RUBY)
+      return bar(ok ? # rubocop:disable Lint/Void
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        1 : 2)
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'moves a plain comment before a standalone ternary' do
+    expect_offense(<<~RUBY)
+      ready? ? # note
+      ^^^^^^^^^^^^^^^ Avoid multi-line ternary operators, use `if` or `unless` instead.
+        yes : no
+    RUBY
+
+    expect_correction(<<~RUBY)
+      # note
+      if ready?
+        yes
+      else
+        no
+      end
+    RUBY
+  end
+
+  it 'does not move a comment before a standalone ternary' do
+    expect_offense(<<~RUBY)
+      ready? ? # frozen_string_literal: true
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Avoid multi-line ternary operators, use `if` or `unless` instead.
+        'yes' : 'no'
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not turn a comment between branches into an encoding directive' do
+    expect_offense(<<~RUBY)
+      save((ok && # marker
+           ^^^^^^^^^^^^^^^ Avoid multi-line ternary operators, use single-line instead.
+        ready?) ? # encoding: US-ASCII
+        ["é"] : [])
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not copy a condition comment when converting to an `if`' do
+    expect_offense(<<~RUBY)
+      result = ready?(
+               ^^^^^^^ Avoid multi-line ternary operators, use `if` or `unless` instead.
+        first, # keep
+        last
+      ) ?
+        yes : no
+    RUBY
+
+    expect_correction(<<~RUBY)
+      result = if ready?(
+        first, # keep
+        last
+      )
+        yes
+      else
+        no
+      end
+    RUBY
+  end
+
   it 'registers an offense and corrects when if branch and the else branch are ' \
      'on a separate line from the condition and contains a comment' do
     expect_offense(<<~RUBY)
