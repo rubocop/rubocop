@@ -310,11 +310,15 @@ module RuboCop
           ].join(' || ')
           ternary_form += ')' if branches_have_method?(node) && if_branch.parenthesized?
 
-          if node.parent&.send_type?
+          if node.parent&.send_type? || command_in_collection?(node)
             "(#{ternary_form})"
           else
             ternary_form
           end
+        end
+
+        def command_in_collection?(node)
+          node.parent&.type?(:array, :pair) && without_argument_parentheses_method?(node.if_branch)
         end
 
         def correct_ternary(corrector, node)
