@@ -482,10 +482,9 @@ module RuboCop
           end_pos = expression.begin_pos
           begin_pos = end_pos - (expression.column - column - 2)
 
-          return nil if begin_pos > end_pos
+          return unless begin_pos < end_pos && Util.begins_its_line?(expression)
 
-          white_space = Parser::Source::Range.new(expression.source_buffer, begin_pos, end_pos)
-          white_space if white_space.source.strip.empty?
+          Parser::Source::Range.new(expression.source_buffer, begin_pos, end_pos)
         end
 
         def assignment(node)
