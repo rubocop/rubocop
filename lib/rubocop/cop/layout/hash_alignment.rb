@@ -176,6 +176,7 @@ module RuboCop
       #     bar: 2})
       #
       class HashAlignment < Base
+        include Alignment
         include HashAlignmentStyles
         include RangeHelp
         extend AutoCorrector
@@ -374,11 +375,21 @@ module RuboCop
 
         def adjust(corrector, delta, range)
           if delta.positive?
+            return if leading_space_conflict?(range, delta)
+
             corrector.insert_before(range, ' ' * delta)
           elsif delta.negative?
             range = range_between(range.begin_pos - delta.abs, range.begin_pos)
             corrector.remove(range)
           end
+        end
+
+        def leading_space_conflict?(range, delta)
+          return false unless range.column.zero? && using_tabs?
+
+          style = config.for_cop('Layout/IndentationStyle')
+          width = style['IndentationWidth'] || configured_indentation_width
+          delta < width
         end
 
         def good_alignment?(column_deltas)

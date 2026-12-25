@@ -9489,6 +9489,67 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  ['b: 2', '**b'].each do |element|
+    it "does not loop when aligning #{element} at column zero with tab indentation" do
+      create_file('.rubocop.yml', <<~YAML)
+        Layout/IndentationStyle:
+          EnforcedStyle: tabs
+      YAML
+      source = <<~RUBY
+        values = {
+        \ta: 1,
+        #{element}
+        }
+      RUBY
+      create_file('example.rb', source)
+
+      cli.run(['-A', '--only', 'Layout/HashAlignment,Layout/IndentationStyle'])
+
+      expect($stderr.string).to eq('')
+    end
+  end
+
+  it 'uses the tab indentation width from IndentationStyle when aligning hash separators' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/IndentationStyle:
+        EnforcedStyle: tabs
+        IndentationWidth: 4
+      Layout/HashAlignment:
+        EnforcedHashRocketStyle: separator
+    YAML
+    source = <<~RUBY
+      values = {
+      :year => 1,
+      :da => 2
+      }
+    RUBY
+    create_file('example.rb', source)
+
+    expect(cli.run(['-A', '--only', 'Layout/HashAlignment,Layout/IndentationStyle'])).to eq(1)
+    expect($stderr.string).to eq('')
+    expect(File.read('example.rb')).to eq(source)
+  end
+
+  it 'does not loop when aligning hash separators at column zero with tab indentation' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/IndentationStyle:
+        EnforcedStyle: tabs
+      Layout/HashAlignment:
+        EnforcedHashRocketStyle: separator
+    YAML
+    source = <<~RUBY
+      values = {
+      :year => 1,
+      :day => 2
+      }
+    RUBY
+    create_file('example.rb', source)
+
+    expect(cli.run(['-A', '--only', 'Layout/HashAlignment,Layout/IndentationStyle'])).to eq(1)
+    expect($stderr.string).to eq('')
+    expect(File.read('example.rb')).to eq(source)
+  end
+
   it 'does not cause an infinite loop between `Layout/HashAlignment` with `EnforcedHashRocketStyle: separator` ' \
      'and `Layout/SpaceAroundOperators` when a key is too wide to right-align' do
     source_file = Pathname('example.rb')
