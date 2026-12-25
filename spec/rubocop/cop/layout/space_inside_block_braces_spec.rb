@@ -179,6 +179,14 @@ RSpec.describe RuboCop::Cop::Layout::SpaceInsideBlockBraces, :config do
     RUBY
   end
 
+  it 'accepts no space between the left brace and a line continuation' do
+    expect_no_offenses(<<~'RUBY')
+      each {\
+        puts
+      }
+    RUBY
+  end
+
   context 'with passed in parameters' do
     context 'for single-line blocks' do
       it 'accepts left brace with inner space' do
@@ -301,6 +309,14 @@ RSpec.describe RuboCop::Cop::Layout::SpaceInsideBlockBraces, :config do
 
     it 'accepts braces without spaces inside' do
       expect_no_offenses('each {puts}')
+    end
+
+    it 'accepts a space between the left brace and a line continuation' do
+      expect_no_offenses(<<~'RUBY')
+        each { \
+          puts
+        }
+      RUBY
     end
 
     it 'accepts a multiline block whose closing brace follows the body' do

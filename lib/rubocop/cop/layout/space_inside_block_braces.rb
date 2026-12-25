@@ -187,7 +187,7 @@ module RuboCop
             else
               correct_style_detected
             end
-          else
+          elsif !next_to_line_continuation?(left_brace)
             # We indicate the position after the left brace. Otherwise it's
             # difficult to distinguish between space missing to the left and to
             # the right of the brace in autocorrect.
@@ -216,6 +216,7 @@ module RuboCop
           brace_with_space = range_with_surrounding_space(left_brace, side: :right)
           return if brace_with_space.source.match?(/\R/)
           return if comment_at?(brace_with_space.end_pos)
+          return if next_to_line_continuation?(left_brace)
 
           space(
             brace_with_space.begin_pos + 1, brace_with_space.end_pos, 'Space inside { detected.'
@@ -224,6 +225,11 @@ module RuboCop
 
         def comment_at?(pos)
           processed_source.comments.any? { |comment| comment.source_range.begin_pos == pos }
+        end
+
+        def next_to_line_continuation?(left_brace)
+          range = side_space_range(range: left_brace, side: :right)
+          processed_source.buffer.source[range.end_pos, 2] == "\\\n"
         end
 
         def space_inside_right_brace(inner, right_brace, column)
