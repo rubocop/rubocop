@@ -79,7 +79,9 @@ module RuboCop
         end
 
         def operator?(node)
-          (node.send_type? && RESTRICT_ON_SEND.include?(node.method_name)) || node.operator_keyword?
+          return node.operator_keyword? unless node.send_type?
+
+          !node.loc.dot && RESTRICT_ON_SEND.include?(node.method_name)
         end
 
         def greater_precedence?(node1, node2)

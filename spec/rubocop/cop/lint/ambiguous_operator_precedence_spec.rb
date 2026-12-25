@@ -19,6 +19,7 @@ RSpec.describe RuboCop::Cop::Lint::AmbiguousOperatorPrecedence, :config do
     expect_no_offenses(<<~RUBY)
       1 + CONST.*
       CONST.* + 1
+      1.+(x * 2)
     RUBY
   end
 
