@@ -2696,6 +2696,24 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Layout/RedundantLineBreak` with `Style/StructInheritance` when joining a block' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/RedundantLineBreak:
+        InspectBlocks: true
+    YAML
+    create_file('example.rb', <<~RUBY)
+      class Person < Struct.new(:name) do
+        include Comparable
+      end
+      end
+    RUBY
+
+    expect(cli.run(['-A', '--only', 'Layout/RedundantLineBreak,Style/StructInheritance'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      Person = Struct.new(:name) do include Comparable end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: omit_parentheses` of `Style/MethodCallWithArgsParentheses` with `Style/StructInheritance`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/MethodCallWithArgsParentheses:
