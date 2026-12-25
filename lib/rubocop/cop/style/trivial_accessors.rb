@@ -9,6 +9,9 @@ module RuboCop
       # `to_open`, `to_path`, `to_proc`, `to_r`, `to_regexp`, `to_str`, `to_s`, and `to_sym` methods
       # are allowed by default. These are customizable with `AllowedMethods` option.
       #
+      # Autocorrection leaves a definition in place when its result is used:
+      # `def` returns the method name, unlike `attr_reader` and `attr_writer`.
+      #
       # @example
       #   # bad
       #   def foo
@@ -100,6 +103,9 @@ module RuboCop
         extend AutoCorrector
 
         MSG = 'Use `attr_%<kind>s` to define trivial %<kind>s methods.'
+        EVAL_METHODS = %i[
+          class_eval class_exec instance_eval instance_exec module_eval module_exec
+        ].freeze
 
         def on_def(node)
           return if top_level_node?(node)
@@ -140,13 +146,46 @@ module RuboCop
         end
 
         def autocorrect(corrector, node)
-          parent = node.parent
-          return if parent&.send_type?
+          return unless value_discarded?(node)
 
           if node.def_type?
             autocorrect_instance(corrector, node)
           elsif node.defs_type? && node.children.first.self_type?
             autocorrect_class(corrector, node)
+          end
+        end
+
+        def value_discarded?(node)
+          parent = node.parent
+          return true if !parent || discards_value?(parent, node)
+          return block_discards_value?(parent, node) if parent.any_block_type?
+
+          forwards_value?(parent, node) && value_discarded?(parent)
+        end
+
+        def discards_value?(parent, node)
+          case parent.type
+          when :begin, :kwbegin then !parent.children.last.equal?(node)
+          when :while, :until, :while_post, :until_post, :for then parent.body.equal?(node)
+          when :ensure then parent.branch.equal?(node)
+          else false
+          end
+        end
+
+        def block_discards_value?(block, node)
+          return false unless block.body.equal?(node)
+          return true if block.class_constructor?
+
+          EVAL_METHODS.include?(block.method_name) && value_discarded?(block)
+        end
+
+        def forwards_value?(parent, node)
+          case parent.type
+          when :begin, :kwbegin, :ensure, :rescue then true
+          when :if then !parent.ternary? && !parent.condition.equal?(node)
+          when :case, :case_match then !parent.condition.equal?(node)
+          when :class, :sclass, :module, :when, :in_pattern, :resbody then parent.body.equal?(node)
+          else false
           end
         end
 
