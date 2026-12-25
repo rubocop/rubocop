@@ -85,6 +85,7 @@ module RuboCop
           allowed_ancestor?(node) ||
             allowed_multiple_expression?(node) ||
             allowed_ternary?(node) ||
+            grouped_command_argument?(node) ||
             node.parent&.range_type?
         end
 
@@ -113,6 +114,22 @@ module RuboCop
           allowed_styles = %w[require_parentheses require_parentheses_when_complex]
 
           config.fetch('Enabled') && allowed_styles.include?(config['EnforcedStyle'])
+        end
+
+        def grouped_command_argument?(begin_node)
+          return false unless parenthesized_call_argument?(begin_node)
+
+          node = begin_node.children.first
+          node = node.receiver while node.call_type? && node.receiver
+          return false unless node.any_block_type? && node.keywords?
+
+          call = node.send_node
+          call.call_type? && call.command_call?
+        end
+
+        def parenthesized_call_argument?(begin_node)
+          parent = begin_node.parent
+          parent&.call_type? && parent.parenthesized? && parent.receiver != begin_node
         end
 
         def like_method_argument_parentheses?(node)
@@ -205,9 +222,8 @@ module RuboCop
           if node.basic_conditional? || node.rescue_type? || method_call_parentheses_required?(node)
             return false
           end
-          return false unless (parent = begin_node.parent)
 
-          parent.call_type? && parent.parenthesized? && parent.receiver != begin_node
+          parenthesized_call_argument?(begin_node)
         end
 
         def oneline_rescue_parentheses_required?(begin_node, node)
