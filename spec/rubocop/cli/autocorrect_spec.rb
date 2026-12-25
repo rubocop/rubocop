@@ -3407,6 +3407,23 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/NestedParenthesizedCalls` with `Style/NestedTernaryOperator` in a command argument' do
+    create_file('example.rb', <<~RUBY)
+      foo(puts a ? (b ? 1 : 2) : 3)
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/NestedParenthesizedCalls,Style/NestedTernaryOperator'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(puts(if a
+      b ? 1 : 2
+      else
+      3
+      end))
+    RUBY
+  end
+
   it 'corrects `Style/ExplicitBlockArgument` with `Style/NestedParenthesizedCalls`' do
     create_file('example.rb', <<~RUBY)
       def foo
