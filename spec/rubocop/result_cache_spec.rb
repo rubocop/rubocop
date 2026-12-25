@@ -227,6 +227,30 @@ RSpec.describe RuboCop::ResultCache, :isolated_environment do
         end
       end
 
+      context 'when a literal Exclude of the config changes' do
+        let(:config_store) { RuboCop::ConfigStore.new }
+        let(:other) { abs('other.rb') }
+
+        def config_excluding(*paths)
+          RuboCop::Config.new('Layout/LineLength' => { 'Exclude' => paths })
+        end
+
+        def cache_for(config)
+          allow(config_store).to receive(:for_file).with(file).and_return(config)
+          described_class.new(file, team, options, config_store, cache_root)
+        end
+
+        before { cache_for(config_excluding(other)).save(offenses) }
+
+        it 'is valid when the entry is for another file' do
+          expect(cache_for(config_excluding(other, abs('third.rb')))).to be_valid
+        end
+
+        it 'is invalid when the entry is for the inspected file' do
+          expect(cache_for(config_excluding(other, abs(file)))).not_to be_valid
+        end
+      end
+
       context 'when a symlink is present in the cache location' do
         include_context 'mock console output'
 

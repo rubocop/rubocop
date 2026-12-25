@@ -191,7 +191,7 @@ module RuboCop
       return unavailable_checksum unless stat.file?
 
       digester = Digest::SHA1.new
-      digester.update("#{file}#{stat.mode}#{config_store.for_file(file).signature}")
+      digester.update("#{file}#{stat.mode}#{config_store.for_file(file).signature_for(file)}")
       digester.file(file)
       digester.hexdigest
     rescue Errno::ENOENT

@@ -1,0 +1,1 @@
+* [#16655](https://github.com/rubocop/rubocop/issues/16655): Key the result cache per file for `Exclude` entries that name a single file, so editing one, as when `--auto-gen-config` updates a todo file, no longer invalidates the cache of every other file. ([@ddieulivol][])
