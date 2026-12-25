@@ -1,0 +1,1 @@
+* [#16628](https://github.com/rubocop/rubocop/issues/16628): Fix an incorrect autocorrect for `Style/SingleLineBlockParams` when a block parameter is used as a shorthand hash value. ([@MIbtehajNasar][])
