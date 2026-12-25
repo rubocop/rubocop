@@ -2444,6 +2444,21 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Lint/AmbiguousOperator` with `Style/AndOr`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/AndOr:
+        EnforcedStyle: always
+    YAML
+    create_file('example.rb', <<~RUBY)
+      ready and foo **options
+    RUBY
+
+    expect(cli.run(['-A', '--only', 'Lint/AmbiguousOperator,Style/AndOr'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      ready && foo(**options)
+    RUBY
+  end
+
   it 'corrects `Lint/AmbiguousBlockAssociation` with `Style/AndOr`' do
     create_file('example.rb', <<~RUBY)
       if foo bar, baz.map { |x| x } and qux
