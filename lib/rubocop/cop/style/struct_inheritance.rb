@@ -47,7 +47,7 @@ module RuboCop
         # When the closing parenthesis of `Struct.new` is on its own line, omitting the
         # parentheses in the same pass leaves a line break before the appended `do`.
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses]
+          [Layout::RedundantLineBreak, Style::MethodCallWithArgsParentheses]
         end
 
         def on_class(node)
