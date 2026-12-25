@@ -55,7 +55,7 @@ module RuboCop
           return if heredoc_in_body?(node)
 
           add_offense(operation, message: format(MSG, keyword: keyword(operation))) do |corrector|
-            correct_to_multiline(corrector, node)
+            correct_to_multiline(corrector, node) unless heredoc_opener_before?(signature_end(node))
           end
         end
         alias on_defs on_def
