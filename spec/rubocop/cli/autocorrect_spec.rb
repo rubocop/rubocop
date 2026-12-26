@@ -537,6 +537,30 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps parentheses when a keyword comment moves before the first argument' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/MethodCallWithArgsParentheses:
+        EnforcedStyle: omit_parentheses
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+        class X # comment
+        end, bar
+      )
+    RUBY
+
+    expect(
+      cli.run(%w[-A --only Style/CommentedKeyword,Style/MethodCallWithArgsParentheses])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(
+      # comment
+        class X
+        end, bar
+      )
+    RUBY
+  end
+
   it 'corrects `Style/EmptyStringInsideInterpolation` with `Style/MethodCallWithArgsParentheses` omitting parentheses' do
     create_file('.rubocop.yml', <<~YAML)
       Style/EmptyStringInsideInterpolation:
