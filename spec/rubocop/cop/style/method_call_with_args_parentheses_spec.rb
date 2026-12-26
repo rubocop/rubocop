@@ -815,6 +815,18 @@ RSpec.describe RuboCop::Cop::Style::MethodCallWithArgsParentheses, :config do
       RUBY
     end
 
+    it 'removes empty multiline parentheses without continuing the line' do
+      expect_offense(<<~RUBY)
+        client.flush(
+                    ^ Omit parentheses for method calls with arguments.
+        ) # Before returning the connection.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        client.flush # Before returning the connection.
+      RUBY
+    end
+
     it 'registers an offense for multi-line method calls' do
       expect_offense(<<~RUBY)
         test(
