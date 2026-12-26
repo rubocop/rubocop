@@ -3582,6 +3582,30 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  %w[Layout/MultilineMethodCallBraceLayout Layout/RedundantLineBreak].each do |cop|
+    it "unwraps the multiline push with `Style/MapIntoArray` and `#{cop}`" do
+      create_file('.rubocop.yml', <<~YAML)
+        Layout/MultilineMethodCallBraceLayout:
+          EnforcedStyle: same_line
+      YAML
+      create_file('example.rb', <<~RUBY)
+        dest = []
+        src.each do |e|
+          dest.push(
+            e
+          )
+        end
+      RUBY
+
+      expect(cli.run(['-A', '--only', "Style/MapIntoArray,#{cop}"])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        dest = src.map do |e|
+          e
+        end
+      RUBY
+    end
+  end
+
   it 'corrects `Style/MapIntoArray` with `EnforcedStyleForMultiline: comma` of `Style/TrailingCommaInArguments`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
