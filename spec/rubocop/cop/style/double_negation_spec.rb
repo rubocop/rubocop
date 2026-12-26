@@ -34,6 +34,60 @@ RSpec.describe RuboCop::Cop::Style::DoubleNegation, :config do
       RUBY
     end
 
+    it 'registers an offense and corrects for `!!` in the default value of an optional argument' do
+      expect_offense(<<~RUBY)
+        def foo?(bar = !!test.something)
+                       ^ Avoid the use of double negation (`!!`).
+          bar
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo?(bar = !test.something.nil?)
+          bar
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects for `!!` in the default value of an optional keyword argument' do
+      expect_offense(<<~RUBY)
+        def foo?(bar: !!test.something)
+                      ^ Avoid the use of double negation (`!!`).
+          bar
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo?(bar: !test.something.nil?)
+          bar
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects for `!!` in a default value when the method body is empty' do
+      expect_offense(<<~RUBY)
+        def foo?(bar = !!test.something)
+                       ^ Avoid the use of double negation (`!!`).
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo?(bar = !test.something.nil?)
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects for `!!` in a default value of an endless method', :ruby30 do
+      expect_offense(<<~RUBY)
+        def foo?(bar = !!test.something) = bar.baz
+                       ^ Avoid the use of double negation (`!!`).
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo?(bar = !test.something.nil?) = bar.baz
+      RUBY
+    end
+
     it 'does not register an offense for !' do
       expect_no_offenses('!test.something')
     end
