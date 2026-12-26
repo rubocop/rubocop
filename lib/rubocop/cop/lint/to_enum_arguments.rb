@@ -61,7 +61,9 @@ module RuboCop
         def arguments_match?(arguments, def_node)
           index = 0
 
-          all_present = def_node.arguments.reject(&:blockarg_type?).all? do |def_arg|
+          all_present = def_node.arguments.all? do |def_arg|
+            next true if def_arg.type?(:blockarg, :blocknilarg, :kwnilarg)
+
             send_arg = arguments[index]
             case def_arg.type
             when :arg, :restarg, :optarg
