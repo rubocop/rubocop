@@ -268,6 +268,22 @@ RSpec.describe RuboCop::Cop::Layout::SpaceInsideReferenceBrackets, :config do
       RUBY
     end
 
+    it 'corrects only the indexed assignment with a nested key and indexed value' do
+      expect_offense(<<~RUBY)
+        rows[0][ keys[1] ] = values[2]
+                ^ Do not use space inside reference brackets.
+                        ^ Do not use space inside reference brackets.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        rows[0][keys[1]] = values[2]
+      RUBY
+    end
+
+    it 'accepts an explicit call to the index writer' do
+      expect_no_offenses('rows.[]=(keys[1], values[2])')
+    end
+
     it 'registers an offense and corrects outer ref brackets' do
       expect_offense(<<~RUBY)
         record[ options[:attribute] ]
