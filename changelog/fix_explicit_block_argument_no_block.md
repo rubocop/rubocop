@@ -1,0 +1,1 @@
+* [#16758](https://github.com/rubocop/rubocop/pull/16758): Fix an incorrect autocorrect for `Style/ExplicitBlockArgument` when a method definition rejects blocks with `&nil` in Ruby 4.1. ([@ken3ypa][])

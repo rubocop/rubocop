@@ -430,6 +430,24 @@ RSpec.describe RuboCop::Cop::Style::ExplicitBlockArgument, :config do
     RUBY
   end
 
+  if Gem::Specification.find_all_by_name('prism', '>= 2.0').any?
+    it 'does not register an offense when the method rejects a block argument', :ruby41 do
+      expect_no_offenses(<<~RUBY)
+        def my_method(&nil)
+          bar { |x| yield x }
+        end
+      RUBY
+    end
+
+    it 'does not register an offense when the method rejects a block argument with other arguments', :ruby41 do
+      expect_no_offenses(<<~RUBY)
+        def my_method(a, &nil)
+          bar { |x| yield x }
+        end
+      RUBY
+    end
+  end
+
   it 'registers an offense when using a no keywords argument with zsuper', :ruby27 do
     expect_offense(<<~RUBY)
       def my_method(x, **nil)
