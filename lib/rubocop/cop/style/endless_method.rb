@@ -165,6 +165,7 @@ module RuboCop
             Style::IfUnlessModifier,
             Style::MethodCallWithArgsParentheses,
             Style::MethodDefParentheses,
+            Style::MultilineMethodSignature,
             Style::RaiseArgs,
             Style::WhileUntilModifier
           ]
