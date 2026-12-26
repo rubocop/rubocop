@@ -70,6 +70,10 @@ module RuboCop
           }
         PATTERN
 
+        def self.autocorrect_incompatible_with
+          [Layout::DotPosition, Style::TrailingCommaInArguments]
+        end
+
         def on_send(node)
           evidence(node) do |filename, mode, content, write_node|
             message = format(MSG, write_method: write_method(mode))

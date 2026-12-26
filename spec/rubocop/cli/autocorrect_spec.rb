@@ -2853,6 +2853,56 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the trailing dot off the heredoc terminator when correcting `File.open`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/DotPosition:
+        EnforcedStyle: trailing
+    YAML
+    create_file('example.rb', <<~RUBY)
+      File.open(a, 'w') do |f|
+        f.write(<<~X)
+          x
+        X
+      end
+      .to_s
+    RUBY
+
+    cops = 'Style/FileWrite,Layout/DotPosition'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      File.write(a, <<~X).
+          x
+        X
+      to_s
+    RUBY
+  end
+
+  it 'keeps the trailing comma off the heredoc terminator when correcting `File.open`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArguments:
+        EnforcedStyleForMultiline: diff_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+        File.open(a, 'w') do |f|
+          f.write(<<~X)
+            x
+          X
+        end
+      )
+    RUBY
+
+    cops = 'Style/FileWrite,Style/TrailingCommaInArguments'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(
+        File.write(a, <<~X),
+            x
+          X
+      )
+    RUBY
+  end
+
   it 'corrects `Style/RedundantArrayConstructor` with `Style/TrailingCommaInArguments`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
