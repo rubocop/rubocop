@@ -49,7 +49,7 @@ module RuboCop
 
         # @!method each_arguments(node)
         def_node_matcher :each_arguments, <<~PATTERN
-          (block (call _ :each)(args $_key $_value) ...)
+          (block (call _ :each) (args $!shadowarg $!shadowarg) ...)
         PATTERN
 
         # @!method kv_each_with_block_pass(node)
