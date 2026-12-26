@@ -111,6 +111,18 @@ RSpec.describe RuboCop::Cop::Layout::HeredocArgumentClosingParenthesis, :config 
         RUBY
       end
 
+      it 'accepts a space after the trailing comma of a nested heredoc call' do
+        expect_no_offenses(<<~RUBY)
+          foo#{dot}bar(
+            baz(<<~FOO),
+              foo
+            FOO
+            baz(<<~BAZ), )
+              baz
+            BAZ
+        RUBY
+      end
+
       it 'accepts when there is an argument between a heredoc argument and the closing parentheses' do
         expect_no_offenses(<<~RUBY)
           foo#{dot}bar(<<~TEXT,
