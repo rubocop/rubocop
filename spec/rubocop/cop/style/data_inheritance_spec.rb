@@ -71,6 +71,19 @@ RSpec.describe RuboCop::Cop::Style::DataInheritance, :config do
       RUBY
     end
 
+    it 'keeps the block bound to `Data.define` in a command argument' do
+      expect_offense(<<~RUBY)
+        foo bar, class Person < Data.define(:name) { def age = 42 }
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Don't extend an instance initialized by `Data.define`. Use a block to customize the class.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo bar, (Person = Data.define(:name) do def age = 42
+        end)
+      RUBY
+    end
+
     it 'registers an offense when extending instance of `Data.define` without `do` ... `end` and class body is empty' do
       expect_offense(<<~RUBY)
         class Person < Data.define(:first_name, :last_name)
