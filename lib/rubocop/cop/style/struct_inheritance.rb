@@ -35,6 +35,7 @@ module RuboCop
       #   Person.ancestors
       #   # => [Person, Struct, (...)]
       class StructInheritance < Base
+        include Parentheses
         include RangeHelp
         extend AutoCorrector
 
@@ -61,7 +62,7 @@ module RuboCop
             corrector.replace(node.loc.operator, '=')
 
             correct_parent(node.parent_class, corrector)
-            parenthesize_left_operand(corrector, node, keyword_range)
+            parenthesize_assignment(corrector, node, keyword_range)
           end
         end
 
@@ -168,11 +169,18 @@ module RuboCop
           parent.send_type? && parent.arguments.any? && !parent.parenthesized?
         end
 
-        def parenthesize_left_operand(corrector, class_node, keyword_range)
-          return unless left_operand?(class_node)
+        def parenthesize_assignment(corrector, class_node, keyword_range)
+          return unless left_operand?(class_node) || block_in_command_argument?(class_node)
 
           corrector.insert_before(keyword_range, '(')
           corrector.insert_after(class_node.source_range.end, ')')
+        end
+
+        def block_in_command_argument?(class_node)
+          return false unless in_command_arguments?(class_node)
+
+          parent = class_node.parent_class
+          parent.block_type? || !range_for_empty_class_body(parent)
         end
       end
     end
