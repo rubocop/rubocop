@@ -77,7 +77,7 @@ module RuboCop
             # this is not a valid ruby pattern, but can happen in haml or erb,
             # so this can cause crashes in haml_lint
             return unless def_node
-            return if argument_forwarding?(def_node)
+            return if block_parameter_disallowed?(def_node)
 
             block_name = extract_block_name(def_node)
 
@@ -94,9 +94,9 @@ module RuboCop
 
         private
 
-        # A block parameter can't be added next to `...`.
-        def argument_forwarding?(def_node)
-          def_node.arguments.any?(&:forward_arg_type?)
+        # A block parameter can't be added next to `...` or `&nil`.
+        def block_parameter_disallowed?(def_node)
+          def_node.arguments.any?(&:forward_arg_type?) || def_node.last_argument&.blocknilarg_type?
         end
 
         def extract_block_name(def_node)
