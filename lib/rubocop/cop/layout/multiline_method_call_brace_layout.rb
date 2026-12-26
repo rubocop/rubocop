@@ -108,8 +108,10 @@ module RuboCop
 
         # Moving the closing parenthesis and removing it under `omit_parentheses` in the same pass
         # leaves the moved parenthesis behind.
+        # Moving it before a comment also copies the rest of its line, which can include
+        # an outer parenthesis removed by `Style/RedundantParentheses`.
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses]
+          [Style::MethodCallWithArgsParentheses, Style::RedundantParentheses]
         end
 
         def on_send(node)
