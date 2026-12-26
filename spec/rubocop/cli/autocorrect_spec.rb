@@ -1085,6 +1085,29 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the trailing argument comma on the array when moving a block comment' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArguments:
+        EnforcedStyleForMultiline: diff_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+        [bar {
+        }] # comment
+      )
+    RUBY
+
+    cops = 'Style/BlockDelimiters,Style/TrailingCommaInArguments'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(
+        [# comment
+      bar do
+        end],
+      )
+    RUBY
+  end
+
   it 'corrects `Layout/BlockEndNewline` with the trailing comma cops when the block ends with a heredoc argument' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
