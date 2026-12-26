@@ -1,0 +1,1 @@
+* [#16256](https://github.com/rubocop/rubocop/issues/16256): With `UseProjectIndex`, keep the cached results of the cops without an `external_dependency_checksum` when an indexed file changes. ([@czj][])

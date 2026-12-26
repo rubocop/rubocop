@@ -78,7 +78,7 @@ module RuboCop
     end
 
     def run(paths)
-      @inspection_team_by_config = {}.compare_by_identity
+      forget_inspection_teams
 
       # Compute the cache source checksum once to avoid potential
       # inconsistencies between workers.
@@ -105,6 +105,12 @@ module RuboCop
     end
 
     private
+
+    # Their cops hold the project index, which each run builds anew.
+    def forget_inspection_teams
+      @inspection_team_by_config = {}.compare_by_identity
+      @externally_dependent_team_by_config = {}.compare_by_identity
+    end
 
     # The project index is deliberately built from the unfiltered file list:
     # cross-file offenses must not depend on which files happen to have changed.
@@ -313,7 +319,7 @@ module RuboCop
 
     def file_offenses(file)
       file_offense_cache(file) do
-        source, offenses = do_inspection_loop(file)
+        source, offenses = inspect_with_independent_cache(file)
         offenses = add_redundant_disables(file, offenses.compact.sort, source)
         offenses = offenses.reject(&:disabled?) unless @options[:display_suppressed]
         offenses.sort.freeze
@@ -344,6 +350,86 @@ module RuboCop
       end
 
       offenses
+    end
+
+    # When some cops depend on more than the inspected file (the project index),
+    # the offenses of the others are also cached on their own, keyed without
+    # those dependencies, so that a change there re-runs only the cops that
+    # depend on it. They are cached before the check for redundant directives,
+    # disabled ones included, since that check needs the offenses of every cop.
+    def inspect_with_independent_cache(file)
+      config = @config_store.for_file(file)
+      cache = independent_result_cache(file, config)
+      return do_inspection_loop(file) unless cache
+
+      cached = load_independent_offenses(cache)
+      return inspect_externally_dependent_cops(file, config, cached) if cached
+
+      source, offenses = do_inspection_loop(file)
+      save_independent_offenses(cache, file, config, source, offenses)
+
+      [source, offenses]
+    end
+
+    # Only when the project index is in use, since its signature changes with any
+    # indexed file; then every cop with an external dependency is left out.
+    # Other external dependencies (a schema) change too rarely to be worth
+    # a second entry per file. Corrections change the file the cached offenses
+    # were found in.
+    def independent_result_cache(file, config)
+      return if !@project_index || !cached_run? || @options[:autocorrect]
+
+      team = standby_team(config)
+      return if team.externally_dependent_cops.empty?
+
+      ResultCache.new(file, team, @options, @config_store, independent: true)
+    end
+
+    # Read before anything runs, since the cleanup of another process sharing
+    # the cache may remove the entry at any time; a missing entry is a miss.
+    def load_independent_offenses(cache)
+      return unless cache.valid?
+
+      offenses = cache.load
+      cache.touch
+      offenses
+    rescue Errno::ENOENT
+      nil
+    end
+
+    def inspect_externally_dependent_cops(file, config, cached)
+      processed_source = initial_processed_source(file, nil)
+      offenses, = inspect_file(processed_source, externally_dependent_team(config))
+
+      [processed_source, (offenses + cached).uniq]
+    end
+
+    def externally_dependent_team(config)
+      @externally_dependent_team_by_config ||= {}.compare_by_identity
+      @externally_dependent_team_by_config[config] ||=
+        assemble_team(config, standby_team(config).externally_dependent_cops.map(&:class))
+    end
+
+    def save_independent_offenses(cache, file, config, source, offenses)
+      return if Cop::Registry.global.warnings?(file)
+      return if opts_in_cops_outside_team?(source, config)
+
+      dependent_names = externally_dependent_cop_names(config)
+      independent = offenses.compact.reject { |offense| dependent_names.include?(offense.cop_name) }
+      save_in_cache(cache, independent)
+    end
+
+    # A cop that a directive enables is not in the team, so whether it depends
+    # on more than the file is unknown.
+    def opts_in_cops_outside_team?(source, config)
+      opted_in = source.comment_config.opt_in_cops
+      return false if opted_in.empty?
+
+      !opted_in.subset?(standby_team(config).cops.to_set(&:cop_name))
+    end
+
+    def externally_dependent_cop_names(config)
+      standby_team(config).externally_dependent_cops.map(&:cop_name)
     end
 
     def add_redundant_disables(file, offenses, source)
@@ -780,8 +866,8 @@ module RuboCop
       @standby_team_by_config[config] ||= assemble_team(config)
     end
 
-    def assemble_team(config)
-      team = Cop::Team.mobilize(mobilized_cop_classes(config), config, @options)
+    def assemble_team(config, cop_classes = mobilized_cop_classes(config))
+      team = Cop::Team.mobilize(cop_classes, config, @options)
 
       if @project_index
         team.cops.each do |cop|

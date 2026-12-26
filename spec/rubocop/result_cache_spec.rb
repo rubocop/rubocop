@@ -227,6 +227,67 @@ RSpec.describe RuboCop::ResultCache, :isolated_environment do
         end
       end
 
+      context 'when saved for the cops without external dependencies' do
+        let(:dependent_cop) { instance_double(RuboCop::Cop::Base, cop_name: 'Lint/Foo') }
+
+        before { allow(team).to receive(:externally_dependent_cops).and_return([dependent_cop]) }
+
+        def independent_cache
+          described_class.new(file, team, options, config_store, cache_root, independent: true)
+        end
+
+        it 'stays valid when team external_dependency_checksum changes' do
+          independent_cache.save(offenses)
+          allow(team).to(receive(:external_dependency_checksum).and_return('bar'))
+          expect(independent_cache).to be_valid
+        end
+
+        it 'is invalid when the cops with external dependencies change' do
+          independent_cache.save(offenses)
+          allow(team).to receive(:externally_dependent_cops).and_return([])
+          expect(independent_cache).not_to be_valid
+        end
+
+        it 'is not mistaken for the results of every cop' do
+          independent_cache.save(offenses)
+          expect(described_class.new(file, team, options, config_store, cache_root)).not_to be_valid
+        end
+
+        it 'is invalid when a target version inferred from the project changes' do
+          independent_cache.save(offenses)
+          config = RuboCop::Config.new
+          allow(config).to receive(:target_ruby_version).and_return(99.9)
+          allow(config_store).to receive(:for_file).with(file).and_return(config)
+          expect(independent_cache).not_to be_valid
+        end
+
+        it 'is invalid when a locked gem version changes' do
+          independent_cache.save(offenses)
+          config = RuboCop::Config.new
+          allow(config).to receive(:gem_versions_in_target)
+            .and_return('rack' => Gem::Version.new('9.9'))
+          allow(config_store).to receive(:for_file).with(file).and_return(config)
+          expect(independent_cache).not_to be_valid
+        end
+
+        it 'is not recreated by touch once removed' do
+          cache = independent_cache
+          cache.save(offenses)
+          File.delete(cache.path)
+          cache.touch
+
+          expect(File).not_to exist(cache.path)
+        end
+
+        it 'is kept fresh for cleanup while it is read' do
+          cache = independent_cache
+          cache.save(offenses)
+          File.utime(Time.now - 3600, Time.now - 3600, cache.path)
+
+          expect { cache.touch }.to change { File.mtime(cache.path) }
+        end
+      end
+
       context 'when a symlink is present in the cache location' do
         include_context 'mock console output'
 
@@ -458,6 +519,34 @@ RSpec.describe RuboCop::ResultCache, :isolated_environment do
       cache.class.cleanup(config_store, :verbose, cache_root)
       expect(File).not_to exist(underscore_dir)
       expect($stdout.string).to eq("Removing the 2 oldest files from #{rubocop_cache_dir}\n")
+    end
+
+    it 'does not count the entries saved for the cops without external dependencies' do
+      cache.save(offenses)
+      described_class.new(file, team, options, config_store, cache_root, independent: true)
+                     .save(offenses)
+      cache.class.cleanup(config_store, :verbose, cache_root)
+
+      expect(Dir["#{rubocop_cache_dir}/*/*/*"].size).to eq(2)
+      expect($stdout.string).to eq('')
+    end
+
+    it 'removes as many files as the full entries call for' do
+      independent = %w[some.rb other.rb].map do |path|
+        described_class.new(path, team, options, config_store, cache_root, independent: true)
+      end
+      independent.each { |entry| entry.save(offenses) }
+      cache.save(offenses)
+      described_class.new('other.rb', team, options, config_store, cache_root).save(offenses)
+      # The full entries are stale: the partial ones were read since.
+      Dir["#{rubocop_cache_dir}/*/*/*"].each do |path|
+        File.utime(Time.now - 60, Time.now - 60, path)
+      end
+      independent.each(&:touch)
+
+      cache.class.cleanup(config_store, :verbose, cache_root)
+
+      expect(Dir["#{rubocop_cache_dir}/*/*/*"]).to match_array(independent.map(&:path))
     end
 
     it 'removes the oldest files in a custom cache_root if needed' do
