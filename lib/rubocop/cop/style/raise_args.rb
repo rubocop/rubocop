@@ -177,7 +177,23 @@ module RuboCop
           new_call = node.first_argument
           remove_trailing_comma(corrector, new_call)
           corrector.replace(range_between(new_call.receiver, new_call.first_argument), ', ')
-          corrector.remove(new_call.loc.end) if new_call.loc.end
+          correct_heredoc_parentheses(corrector, node, new_call) if new_call.loc.end
+        end
+
+        def correct_heredoc_parentheses(corrector, node, new_call)
+          if modifier_after_heredoc?(node, new_call)
+            corrector.replace(node.loc.selector.end.join(new_call.source_range.begin), '(')
+          else
+            corrector.remove(new_call.loc.end)
+          end
+        end
+
+        def modifier_after_heredoc?(node, new_call)
+          return false if node.parenthesized?
+          return false if new_call.last_line == new_call.first_argument.last_line
+
+          parent = node.parent
+          parent&.if_type? && parent.modifier_form? && parent.if_branch.equal?(node)
         end
 
         def remove_trailing_comma(corrector, new_call)

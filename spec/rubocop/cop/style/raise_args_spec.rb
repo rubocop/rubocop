@@ -362,6 +362,24 @@ RSpec.describe RuboCop::Cop::Style::RaiseArgs, :config do
           RUBY
         end
 
+        it 'keeps a modifier attached to raise after a heredoc message' do
+          expect_offense(<<~RUBY)
+            raise ArgumentError.new(
+            ^^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+              <<~MSG
+                text
+              MSG
+            ) if condition
+          RUBY
+
+          expect_correction(<<~RUBY)
+            raise(ArgumentError, <<~MSG
+                text
+              MSG
+            ) if condition
+          RUBY
+        end
+
         it 'reports an offense and keeps the heredoc body without parentheses' do
           expect_offense(<<~RUBY)
             raise ArgumentError.new(
