@@ -134,7 +134,11 @@ module RuboCop
         return node.arguments? if node.return_type?
         return false unless node.type?(:call, :super, :yield)
 
-        node.arguments? && !node.parenthesized? && !node.operator_method? && !node.setter_method?
+        node.arguments? && !node.parenthesized? && !operator_syntax?(node) && !node.setter_method?
+      end
+
+      def operator_syntax?(node)
+        node.operator_method? && !node.loc?(:dot)
       end
 
       def negated_command_call?(node)
