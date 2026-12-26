@@ -3606,6 +3606,21 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/SymbolProc` with `EnforcedStyle: braces` of `Style/LambdaCall`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/LambdaCall:
+        EnforcedStyle: braces
+    YAML
+    create_file('example.rb', <<~RUBY)
+      block.call { |item| item.do_something }
+    RUBY
+
+    expect(cli.run(['-A', '--only', 'Style/SymbolProc,Style/LambdaCall'])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      block.(&:do_something)
+    RUBY
+  end
+
   it 'corrects `Style/SymbolProc` with `EnforcedStyleForMultiline: consistent_comma` of `Style/TrailingCommaInArguments`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
