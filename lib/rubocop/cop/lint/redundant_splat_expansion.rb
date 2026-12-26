@@ -121,12 +121,38 @@ module RuboCop
               return unless redundant_array_new_splat?(node, expanded_item)
             # An empty array/percent literal (`*[]`, `*%w()`, ...) expands to nothing, so
             # removing the splat would produce invalid or semantically different code.
-            elsif expanded_item.array_type? && expanded_item.children.empty?
-              return
+            elsif expanded_item.array_type?
+              return if expanded_item.children.empty? || unbraced_hash_kept?(node, expanded_item)
             end
 
             yield
           end
+        end
+
+        # A trailing unbraced hash is left alone in `when` and `rescue`, where it would no longer
+        # be evaluated before the first match, and when it has only double splats (`*[**opts]`
+        # expands to nothing when `opts` is empty) unless it stays last in an array literal.
+        def unbraced_hash_kept?(node, array)
+          hash = array.children.last
+          return false unless hash.hash_type? && !hash.braces?
+          return true if when_or_rescue_condition?(node)
+
+          double_splats_only?(hash) && redundant_brackets?(node) && !last_array_element?(node)
+        end
+
+        def double_splats_only?(hash)
+          hash.children.all?(&:kwsplat_type?)
+        end
+
+        def last_array_element?(node)
+          part_of_an_array?(node) && node.equal?(node.parent.children.last)
+        end
+
+        def when_or_rescue_condition?(node)
+          return true if node.parent.when_type?
+
+          resbody = node.parent.parent
+          resbody&.resbody_type? && node.parent.equal?(resbody.children.first)
         end
 
         # A splatted `Array.new` passed as a method argument provides the arguments,
@@ -194,8 +220,7 @@ module RuboCop
 
         def remove_brackets(array)
           array_start = array.loc.begin.source
-          elements = *array
-          elements = elements.map(&:source)
+          elements = splatted_elements(array)
 
           if array_start.start_with?(PERCENT_W)
             "'#{elements.join("', '")}'"
@@ -208,6 +233,28 @@ module RuboCop
           else
             elements.join(', ')
           end
+        end
+
+        def splatted_elements(array)
+          elements = array.children.map do |element|
+            next element.source if !element.hash_type? || element.braces? ||
+                                   double_splats_only?(element)
+
+            "{#{element.source}}"
+          end
+          return elements unless array.children.first.hash_type? &&
+                                 leading_command_argument?(array.parent)
+
+          # A leading brace in a command call would open a block.
+          ["(#{elements.first})", *elements.drop(1)]
+        end
+
+        def leading_command_argument?(node)
+          call = node.parent
+          return false unless call.call_type? && !call.parenthesized?
+          return false if call.operator_method? && !call.loc?(:dot)
+
+          node.equal?(call.first_argument)
         end
 
         def use_percent_literal_array_argument?(node)
