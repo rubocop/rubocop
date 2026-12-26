@@ -4,11 +4,13 @@ RSpec.describe RuboCop::Cop::Layout::SpaceBeforeSemicolon, :config do
   let(:config) do
     RuboCop::Config.new(
       'Layout/SpaceInsideBlockBraces' => brace_config,
-      'Layout/SpaceInsideParens' => parens_config
+      'Layout/SpaceInsideParens' => parens_config,
+      'Layout/SpaceInsideStringInterpolation' => interpolation_config
     )
   end
   let(:brace_config) { {} }
   let(:parens_config) { {} }
+  let(:interpolation_config) { {} }
 
   it 'registers an offense and corrects space before semicolon' do
     expect_offense(<<~RUBY)
@@ -118,6 +120,31 @@ RSpec.describe RuboCop::Cop::Layout::SpaceBeforeSemicolon, :config do
 
         expect_correction(<<~RUBY)
           (; )
+        RUBY
+      end
+    end
+  end
+
+  context 'inside string interpolation' do
+    context 'when SpaceInsideStringInterpolation requires a space' do
+      let(:interpolation_config) { { 'Enabled' => true, 'EnforcedStyle' => 'space' } }
+
+      it 'accepts a space before a leading semicolon' do
+        expect_no_offenses('"#{ ; foo }"')
+      end
+    end
+
+    context 'when SpaceInsideStringInterpolation is disabled' do
+      let(:interpolation_config) { { 'Enabled' => false, 'EnforcedStyle' => 'space' } }
+
+      it 'removes the space before a leading semicolon' do
+        expect_offense(<<~'RUBY')
+          "#{ ; foo }"
+             ^ Space found before semicolon.
+        RUBY
+
+        expect_correction(<<~'RUBY')
+          "#{; foo }"
         RUBY
       end
     end
