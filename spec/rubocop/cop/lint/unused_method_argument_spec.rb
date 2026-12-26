@@ -539,6 +539,30 @@ RSpec.describe RuboCop::Cop::Lint::UnusedMethodArgument, :config do
       RUBY
     end
 
+    it 'accepts a method with a single unused parameter & raises AbstractMethodError' do
+      expect_no_offenses(<<~RUBY)
+        def method(arg)
+          raise AbstractMethodError
+        end
+      RUBY
+    end
+
+    it 'accepts a method with a single unused parameter & raises AbstractMethodError, message' do
+      expect_no_offenses(<<~RUBY)
+        def method(arg)
+          raise AbstractMethodError, message
+        end
+      RUBY
+    end
+
+    it 'accepts a method with a single unused parameter & raises ::AbstractMethodError' do
+      expect_no_offenses(<<~RUBY)
+        def method(arg)
+          raise ::AbstractMethodError
+        end
+      RUBY
+    end
+
     it 'accepts a method with a single unused parameter & fails with message' do
       expect_no_offenses(<<~RUBY)
         def method(arg)
@@ -621,29 +645,29 @@ RSpec.describe RuboCop::Cop::Lint::UnusedMethodArgument, :config do
     context 'when `NotImplementedExceptions` is configured' do
       let(:cop_config) do
         { 'IgnoreNotImplementedMethods' => true,
-          'NotImplementedExceptions' => ['AbstractMethodError'] }
+          'NotImplementedExceptions' => ['CustomError'] }
       end
 
-      it 'accepts a method with a single unused parameter & raises AbstractMethodError' do
+      it 'accepts a method with a single unused parameter & raises CustomError' do
         expect_no_offenses(<<~RUBY)
           def method(arg)
-            raise AbstractMethodError
+            raise CustomError
           end
         RUBY
       end
 
-      it 'accepts a method with a single unused parameter & raises AbstractMethodError, message' do
+      it 'accepts a method with a single unused parameter & raises CustomError, message' do
         expect_no_offenses(<<~RUBY)
           def method(arg)
-            raise AbstractMethodError, message
+            raise CustomError, message
           end
         RUBY
       end
 
-      it 'accepts a method with a single unused parameter & raises ::AbstractMethodError' do
+      it 'accepts a method with a single unused parameter & raises ::CustomError' do
         expect_no_offenses(<<~RUBY)
           def method(arg)
-            raise ::AbstractMethodError
+            raise ::CustomError
           end
         RUBY
       end
