@@ -52,6 +52,10 @@ module RuboCop
           end
 
           def autocorrect(corrector, node)
+            if node.arguments.empty? && offense_range(node).source.match?(/\A\(\s+\)\z/)
+              return corrector.remove(offense_range(node))
+            end
+
             range = args_begin(node)
             if parentheses_at_the_end_of_multiline_call?(node)
               # Whitespace after line continuation (`\ `) is a syntax error
