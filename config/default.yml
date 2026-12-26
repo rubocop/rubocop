@@ -1679,6 +1679,14 @@ Layout/TrailingWhitespace:
 #################### Lint ##################################
 ### Warnings
 
+Lint/AbstractMethodError:
+  Description: 'Checks for abstract methods that raise `NotImplementedError` instead of `AbstractMethodError`.'
+  # This cop is disabled by default because a method that correctly reports an unsupported feature with
+  # `NotImplementedError` can look exactly the same as an abstract method.
+  Enabled: false
+  Safe: false
+  VersionAdded: '<<next>>'
+
 Lint/AmbiguousAssignment:
   Description: 'Checks for mistyped shorthand assignments.'
   Enabled: pending
