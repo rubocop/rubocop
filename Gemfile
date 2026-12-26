@@ -44,7 +44,11 @@ end
 # FIXME: With rubydex 0.4.3, `Lint/DeprecatedReference` reports references to constants that
 # are not deprecated in the internal investigation on CI. Remove the exclusion once that is fixed.
 # https://github.com/rubocop/rubocop/actions/runs/40363639316/job/121716004034
-if RUBY_VERSION >= '3.2' && RUBY_ENGINE == 'ruby'
+# FIXME: rubydex 0.4.4 has no prebuilt gem for Ruby 4.1, and building it from source fails to link
+# on Windows. Remove `rubydex_installable` once a release with the fix ships.
+# https://github.com/Shopify/rubydex/commit/86f6610e62
+rubydex_installable = !Gem.win_platform? || RUBY_VERSION < '4.1'
+if RUBY_VERSION >= '3.2' && RUBY_ENGINE == 'ruby' && rubydex_installable
   gem 'rubydex', '>= 0.4.0', '!= 0.4.3', require: false
 end
 # SimpleCov 1.0 requires Ruby 3.2+. Coverage measurement is opt-in (`COVERAGE=1`)
