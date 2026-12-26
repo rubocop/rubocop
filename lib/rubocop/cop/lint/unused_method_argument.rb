@@ -39,9 +39,14 @@ module RuboCop
       #   end
       #
       # @example IgnoreNotImplementedMethods: true (default)
-      #   # with default value of `NotImplementedExceptions: ['NotImplementedError']`
+      #   # with default value of
+      #   # `NotImplementedExceptions: ['AbstractMethodError', 'NotImplementedError']`
       #
       #   # good
+      #   def do_something(unused)
+      #     raise AbstractMethodError
+      #   end
+      #
       #   def do_something(unused)
       #     raise NotImplementedError
       #   end
@@ -51,11 +56,11 @@ module RuboCop
       #   end
       #
       # @example IgnoreNotImplementedMethods: true
-      #   # with `NotImplementedExceptions: ['AbstractMethodError']`
+      #   # with `NotImplementedExceptions: ['Library::AbstractMethodError']`
       #
       #   # good
       #   def do_something(unused)
-      #     raise AbstractMethodError
+      #     raise Library::AbstractMethodError
       #   end
       #
       # @example IgnoreNotImplementedMethods: false
