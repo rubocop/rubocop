@@ -60,10 +60,9 @@ module RuboCop
 
         # @!method conditional_block(node)
         def_node_matcher :conditional_block, <<~RUBY
-          (block
+          (any_block
             (call _ {:map :filter_map})
-            (args
-              $(arg _))
+            {(args (arg _)) 1 :it}
             {
               (if $_ $(lvar _) {next nil?})
               (if $_ {next nil?} $(lvar _))
@@ -86,26 +85,28 @@ module RuboCop
 
         def on_send(node)
           map_candidate = node.children.first
-          if (block_argument, condition, return_value = conditional_block(map_candidate))
+          if (condition, return_value = conditional_block(map_candidate))
             return unless node.method?(:compact) && node.arguments.empty?
 
+            block_node = map_candidate
             range = map_with_compact_range(node)
-          elsif (block_argument, condition, return_value = conditional_block(node.parent))
+          elsif (condition, return_value = conditional_block(node.parent))
             return unless node.method?(:filter_map)
 
+            block_node = node.parent
             range = filter_map_range(node)
           else
             return
           end
 
-          inspect(node, block_argument, condition, return_value, range)
+          inspect(node, block_node, condition, return_value, range)
         end
         alias on_csend on_send
 
         private
 
-        def inspect(node, block_argument_node, condition_node, return_value_node, range)
-          return unless returns_block_argument?(block_argument_node, return_value_node)
+        def inspect(node, block_node, condition_node, return_value_node, range)
+          return unless returns_block_argument?(block_node.argument_list.first, return_value_node)
           return if condition_node.parent.elsif?
 
           method = truthy_branch?(return_value_node) ? 'select' : 'reject'
@@ -115,11 +116,16 @@ module RuboCop
             return if part_of_ignored_node?(node) || ignored_node?(node)
 
             corrector.replace(
-              range, "#{method} { |#{block_argument_node.source}| #{condition_node.source} }"
+              range, "#{method} { #{block_parameters(block_node)}#{condition_node.source} }"
             )
 
             ignore_node(node)
           end
+        end
+
+        # A numbered parameter or `it` block keeps its implicit parameter.
+        def block_parameters(block_node)
+          "|#{block_node.argument_list.first.source}| " if block_node.block_type?
         end
 
         def returns_block_argument?(block_argument_node, return_value_node)
