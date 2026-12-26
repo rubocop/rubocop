@@ -100,6 +100,17 @@ module RuboCop
         raise "Cop #{cop} could not be dismissed" unless dismissed
       end
 
+      # Returns true when at least one already-loaded cop class supports
+      # deferred cross-file investigation without triggering lazy autoloads.
+      #
+      # @api private
+      def deferred_cops?
+        clear_enrollment_queue
+        @cops_by_badge.each_value.any? do |entry|
+          entry.is_a?(Class) && entry.support_deferred_investigation?
+        end
+      end
+
       # @return [Array<Symbol>] list of departments for current cops.
       def departments
         clear_enrollment_queue

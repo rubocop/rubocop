@@ -1,0 +1,1 @@
+* [#16301](https://github.com/rubocop/rubocop/issues/16301): Add `defer_investigation`, `investigate_deferred`, and `add_deferred_offense` to support two-phase batched investigations across files. ([@Shadow-Blades][])
