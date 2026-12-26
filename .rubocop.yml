@@ -18,6 +18,7 @@ AllCops:
   Exclude:
     - 'vendor/**/*'
     - 'spec/fixtures/**/*'
+    - 'benchmark/fixtures/**/*'
     - 'tmp/**/*'
     - '.git/**/*'
     - 'bin/*'
