@@ -2853,6 +2853,22 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'does not move the closing parenthesis of a redundant array constructor' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineMethodCallBraceLayout:
+        EnforcedStyle: same_line
+    YAML
+    create_file('example.rb', <<~RUBY)
+      values = Array.new(
+        [name]
+      )
+    RUBY
+
+    cops = 'Style/RedundantArrayConstructor,Layout/MultilineMethodCallBraceLayout'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq("values = [name]\n")
+  end
+
   it 'corrects `Style/RedundantArrayConstructor` with `Style/TrailingCommaInArguments`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
