@@ -149,6 +149,35 @@ RSpec.describe RuboCop::Cop::Style::MethodDefParentheses, :config do
         end
       RUBY
     end
+
+    if Gem::Specification.find_all_by_name('prism', '>= 2.0').any?
+      context 'when parameters have a trailing comma', :ruby41 do
+        it 'accepts parens with a single-line trailing comma' do
+          expect_no_offenses(<<~RUBY)
+            def func(a, b,)
+              a + b
+            end
+          RUBY
+        end
+
+        it 'accepts parens with a single parameter and trailing comma' do
+          expect_no_offenses(<<~RUBY)
+            def func(a,)
+              a
+            end
+          RUBY
+        end
+
+        it 'accepts parens with a trailing comma followed by a comment' do
+          expect_no_offenses(<<~RUBY)
+            def func(a, b, # comment
+            )
+              a + b
+            end
+          RUBY
+        end
+      end
+    end
   end
 
   shared_examples 'endless methods' do
