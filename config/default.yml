@@ -3331,7 +3331,7 @@ Naming/PredicateMethod:
 
 Naming/PredicatePrefix:
   Description: 'Checks that predicate method names end with a question mark and do not start with a forbidden prefix.'
-  StyleGuide: '#bool-methods-qmark'
+  StyleGuide: '#bool-methods-prefix'
   Enabled: true
   VersionAdded: '0.50'
   VersionChanged: '1.89'
@@ -4987,7 +4987,7 @@ Style/MethodCallWithArgsParentheses:
 
 Style/MethodCallWithoutArgsParentheses:
   Description: 'Do not use parentheses for method calls with no arguments.'
-  StyleGuide: '#method-invocation-parens'
+  StyleGuide: '#method-invocation-parens-no-args'
   Enabled: true
   VersionAdded: '0.47'
   VersionChanged: '0.55'
