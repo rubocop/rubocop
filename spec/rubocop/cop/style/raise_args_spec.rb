@@ -275,6 +275,67 @@ RSpec.describe RuboCop::Cop::Style::RaiseArgs, :config do
         end
       end
 
+      context 'with a method call without parentheses as the message' do
+        it 'registers an offense and adds parentheses to the method call' do
+          expect_offense(<<~RUBY)
+            raise Ex.new(I18n.t 'errors.message', name: name)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            raise Ex, I18n.t('errors.message', name: name)
+          RUBY
+        end
+
+        it 'registers an offense and adds parentheses when `raise` is parenthesized' do
+          expect_offense(<<~RUBY)
+            raise(Ex.new(translator&.t 'errors.message'))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            raise(Ex, translator&.t('errors.message'))
+          RUBY
+        end
+
+        it 'registers an offense, adds parentheses, and keeps a heredoc body' do
+          expect_offense(<<~RUBY)
+            raise Ex.new(format <<~MSG, name: name)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+              %<name>s failed
+            MSG
+          RUBY
+
+          expect_correction(<<~RUBY)
+            raise Ex, format(<<~MSG, name: name)
+              %<name>s failed
+            MSG
+          RUBY
+        end
+
+        it 'registers an offense and adds parentheses to `super`' do
+          expect_offense(<<~RUBY)
+            raise Ex.new(super msg)
+            ^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            raise Ex, super(msg)
+          RUBY
+        end
+      end
+
+      it 'registers an offense and does not add parentheses to an operator call' do
+        expect_offense(<<~RUBY)
+          raise Ex.new('%s failed' % name)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Provide an exception class and message as arguments to `raise`.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          raise Ex, '%s failed' % name
+        RUBY
+      end
+
       context 'with a heredoc message' do
         it 'reports an offense and keeps the heredoc body' do
           expect_offense(<<~RUBY)

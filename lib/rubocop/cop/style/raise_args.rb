@@ -76,13 +76,33 @@ module RuboCop
         def correction_compact_to_exploded(node)
           exception_node, _new, message_node = *node.first_argument
 
-          arguments = [exception_node, message_node].compact.map(&:source).join(', ')
+          arguments = [exception_node.source, message_source(message_node)].compact.join(', ')
 
           if parenthesize?(node)
             "#{node.method_name}(#{arguments})"
           else
             "#{node.method_name} #{arguments}"
           end
+        end
+
+        # A method call without parentheses is only valid as the sole argument of `new`,
+        # so it needs parentheses to follow the exception class.
+        def message_source(message_node)
+          return unless message_node
+          return message_node.source unless command_call?(message_node)
+
+          method_range = message_node.source_range.with(
+            end_pos: args_begin(message_node).begin_pos
+          )
+
+          "#{method_range.source}(#{message_node.arguments.map(&:source).join(', ')})"
+        end
+
+        def command_call?(node)
+          return false unless node.type?(:call, :super, :yield)
+          return false if !node.arguments? || node.parenthesized?
+
+          !(node.call_type? && (node.operator_method? || node.assignment_method?))
         end
 
         def correction_exploded_to_compact(node)
@@ -175,8 +195,10 @@ module RuboCop
 
         def correct_heredoc_compact_to_exploded(corrector, node)
           new_call = node.first_argument
+          message_node = new_call.first_argument
+          add_parentheses(message_node, corrector) if command_call?(message_node)
           remove_trailing_comma(corrector, new_call)
-          corrector.replace(range_between(new_call.receiver, new_call.first_argument), ', ')
+          corrector.replace(range_between(new_call.receiver, message_node), ', ')
           corrector.remove(new_call.loc.end) if new_call.loc.end
         end
 
