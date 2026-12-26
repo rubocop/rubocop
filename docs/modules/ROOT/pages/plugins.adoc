@@ -190,6 +190,10 @@ SketchUp Ruby API specific analysis
 Standardizes the style of raised exception messages (casing, punctuation, quoting of interpolated values)
 * https://github.com/dblock/rubocop-spellcheck[rubocop-spellcheck] -
 Spelling checks for Ruby comments, Markdown prose, and plain text using offline dictionaries
+* https://github.com/dblock/rubocop-prose[rubocop-prose] -
+Style checks for Markdown and plain-text prose, such as heading capitalization and link text
+* https://github.com/dblock/rubocop-github-actions[rubocop-github-actions] -
+Policy and style checks for GitHub Actions workflows, such as explicit permissions, pinned actions, and concurrency
 * https://github.com/carldaws/rubocop-guardrails[rubocop-guardrails] -
 Cops that keep Rails apps on the golden path
 
