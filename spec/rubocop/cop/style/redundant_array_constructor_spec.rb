@@ -45,6 +45,48 @@ RSpec.describe RuboCop::Cop::Style::RedundantArrayConstructor, :config do
     RUBY
   end
 
+  it 'does not leave the arguments after an empty array for an explicit `[]` call' do
+    expect_offense(<<~RUBY)
+      Array.[](first, last)
+      ^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not turn a splat into multiplication for an explicit `[]` call' do
+    expect_offense(<<~RUBY)
+      ::Array::[] *values
+      ^^^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not leave a block attached to an array literal' do
+    expect_offense(<<~RUBY)
+      Array[1] { true }
+      ^^^^^ Remove the redundant `Array` constructor.
+      Array.new([1]) { true }
+      ^^^^^^^^^ Remove the redundant `Array` constructor.
+      Array([1]) { true }
+      ^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'still removes the receiver when nothing follows the explicit `[]`' do
+    expect_offense(<<~RUBY)
+      Array.[]
+      ^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      []
+    RUBY
+  end
+
   it 'registers an offense when using an empty array literal argument for `Array([])`' do
     expect_offense(<<~RUBY)
       Array([])
