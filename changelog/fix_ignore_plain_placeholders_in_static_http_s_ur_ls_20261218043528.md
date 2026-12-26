@@ -1,0 +1,1 @@
+* [#11225](https://github.com/rubocop/rubocop/issues/11225): Fix false positives in `Style/FormatStringToken` for plain placeholders in static HTTP and HTTPS URLs outside formatting calls. ([@shahdevansh][])
