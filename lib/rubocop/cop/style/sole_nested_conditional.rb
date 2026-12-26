@@ -229,7 +229,8 @@ module RuboCop
           # Merging conditions only affects the last clause of an `and` chain.
           return lower_precedence_than_and?(node.rhs) if node.and_type?
 
-          node.assignment? || node.or_type? || (node.if_type? && node.ternary?)
+          node.assignment? || node.or_type? || (node.if_type? && node.ternary?) ||
+            (node.defined_type? && !node.parenthesized?)
         end
 
         def parenthesized_method_arguments(node)
