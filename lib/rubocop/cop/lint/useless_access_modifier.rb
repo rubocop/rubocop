@@ -165,9 +165,7 @@ module RuboCop
         private
 
         def autocorrect(corrector, node)
-          range = range_by_whole_lines(node.source_range, include_final_newline: true)
-
-          corrector.remove(range)
+          corrector.remove(range_for_statement_removal(node.source_range))
         end
 
         # @!method static_method_definition?(node)
