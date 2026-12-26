@@ -87,10 +87,7 @@ module RuboCop
 
         def correct_parent(parent, corrector)
           if parent.block_type?
-            # Convert a brace block to `do`, so the class's own `end` closes it
-            # once the closing delimiter is removed; otherwise a dangling `{` is
-            # left behind, producing invalid Ruby.
-            corrector.replace(parent.loc.begin, 'do') if parent.braces?
+            replace_opening_brace_with_do(corrector, parent) if parent.braces?
             corrector.remove(range_with_surrounding_space(parent.loc.end, newlines: false))
           elsif (range = range_for_empty_class_body(parent))
             corrector.remove(range)
@@ -98,6 +95,16 @@ module RuboCop
           else
             parenthesize_arguments(corrector, parent)
             corrector.insert_after(parent, ' do')
+          end
+        end
+
+        def replace_opening_brace_with_do(corrector, block)
+          opening = block.loc.begin
+          if block.body && block.body.first_line == opening.line
+            range = range_with_surrounding_space(opening, side: :right, newlines: false)
+            corrector.replace(range, 'do ')
+          else
+            corrector.replace(opening, 'do')
           end
         end
 

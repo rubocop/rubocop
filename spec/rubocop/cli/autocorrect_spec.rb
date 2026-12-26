@@ -2562,6 +2562,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Style/DataInheritance` with `Layout/SpaceInsideBlockBraces` set to `no_space`' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.2
+      Layout/SpaceInsideBlockBraces:
+        EnforcedStyle: no_space
+    YAML
+    create_file('example.rb', <<~RUBY)
+      class Person < Data.define(:name) { def age = 42 }
+      end
+    RUBY
+
+    expect(cli.run(%w[-A --only Layout/SpaceInsideBlockBraces,Style/DataInheritance])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      Person = Data.define(:name) do def age = 42
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: omit_parentheses` of `Style/MethodCallWithArgsParentheses` with `Style/AndOr`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/MethodCallWithArgsParentheses:
