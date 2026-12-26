@@ -2327,6 +2327,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps parentheses around `return nil` when correcting `Style/ReturnNil` with `Style/RedundantParentheses`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/ReturnNil:
+        EnforcedStyle: return_nil
+    YAML
+    create_file('example.rb', <<~RUBY)
+      def foo
+        bar && (return)
+      end
+    RUBY
+
+    expect(cli.run(%w[-A --only Style/ReturnNil,Style/RedundantParentheses])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      def foo
+        bar && (return nil)
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: always` of `Style/AndOr` with `EnforcedStyle: return_nil` of `Style/ReturnNil`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/AndOr:
