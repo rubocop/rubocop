@@ -292,6 +292,14 @@ RSpec.describe RuboCop::Cop::Style::AccessorGrouping, :config do
       RUBY
     end
 
+    it 'does not register an offense when the result of an accessor is assigned' do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          names = attr_reader :bar
+        end
+      RUBY
+    end
+
     context 'when constant is used in accessor' do
       it 'registers and corrects an offense considering ordering of constant' do
         expect_offense(<<~RUBY)
@@ -499,6 +507,50 @@ RSpec.describe RuboCop::Cop::Style::AccessorGrouping, :config do
 
           attr_reader :foo
           attr_reader :bar
+        end
+      RUBY
+    end
+
+    it 'does not register an offense when the result of a grouped accessor is assigned' do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          names = attr_reader :bar, :baz
+        end
+      RUBY
+    end
+
+    it 'does not register an offense when the result of a grouped accessor is conditionally assigned' do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          names ||= attr_reader :bar, :baz
+        end
+      RUBY
+    end
+
+    it 'does not register an offense for a grouped accessor with a modifier conditional' do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          attr_reader :bar, :baz unless condition
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when a block is the only expression in the class' do
+      expect_offense(<<~RUBY)
+        class Foo
+          included do
+            attr_reader :bar, :baz
+            ^^^^^^^^^^^^^^^^^^^^^^ Use one attribute per `attr_reader`.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        class Foo
+          included do
+            attr_reader :bar
+            attr_reader :baz
+          end
         end
       RUBY
     end
