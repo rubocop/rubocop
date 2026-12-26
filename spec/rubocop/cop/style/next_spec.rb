@@ -485,6 +485,22 @@ RSpec.describe RuboCop::Cop::Style::Next, :config do
         RUBY
       end
 
+      it "corrects a ternary guarded by modifier #{condition}" do
+        expect_offense(<<~RUBY, condition: condition)
+          items.each do |item|
+            item.valid? ? save(item) : reject(item) %{condition} skip?
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^{condition}^^^^^^ Use `next` to skip iteration.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          items.each do |item|
+            next #{opposite} skip?
+            item.valid? ? save(item) : reject(item)
+          end
+        RUBY
+      end
+
       it "registers an offense for modifier #{condition} wrapping a block with another offense" do
         expect_offense(<<~RUBY, condition: condition)
           [].each do |o|
