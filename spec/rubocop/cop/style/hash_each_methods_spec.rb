@@ -97,6 +97,18 @@ RSpec.describe RuboCop::Cop::Style::HashEachMethods, :config do
         expect_no_offenses('foo.each { |(k, v)| do_something(e) }')
       end
 
+      it 'does not register an offense when the single block argument of `Enumerable#each` method is used with an unused block-local variable' do
+        expect_no_offenses('foo.each { |e; tmp| do_something(e) }')
+      end
+
+      it 'does not register an offense when the single block argument of `Enumerable#each` method is unused with a used block-local variable' do
+        expect_no_offenses('foo.each { |e; tmp| tmp = 1; do_something(tmp) }')
+      end
+
+      it 'does not register an offense when `Enumerable#each` has only block-local variables' do
+        expect_no_offenses('foo.each { |;k, v| k = 1; do_something(k) }')
+      end
+
       it 'does not register an offense when the rest value block argument of `Enumerable#each` method is used' do
         expect_no_offenses('foo.each { |k, *v| do_something(k, *v) }')
       end
