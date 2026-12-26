@@ -421,6 +421,176 @@ RSpec.describe RuboCop::Cop::Style::ClassMethodsDefinitions, :config do
         end
       RUBY
     end
+
+    context 'when CheckPrivateMethods is true' do
+      let(:cop_config) do
+        { 'EnforcedStyle' => 'def_self', 'CheckPrivateMethods' => true }
+      end
+
+      it 'registers an offense and corrects `class << self` with `private` block' do
+        expect_offense(<<~RUBY)
+          class A
+            class << self
+            ^^^^^^^^^^^^^ Do not define methods within class << self.
+              def one
+              end
+
+              private
+
+              # helper comment
+              def two
+              end
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A
+            def self.one
+            end
+
+            # helper comment
+            private_class_method def self.two
+            end
+          end
+        RUBY
+      end
+
+      it 'registers an offense and keeps non-method declarations in `class << self`' do
+        expect_offense(<<~RUBY)
+          class A
+            class << self
+            ^^^^^^^^^^^^^ Do not define methods within class << self.
+              attr_accessor :class_accessor
+
+              def one
+              end
+
+              private
+
+              def two
+              end
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A
+            class << self
+              attr_accessor :class_accessor
+
+
+
+            end
+
+            def self.one
+            end
+
+            private_class_method def self.two
+            end
+          end
+        RUBY
+      end
+
+      it 'preserves `private` inside `class << self` when non-method declarations follow it' do
+        expect_offense(<<~RUBY)
+          class A
+            class << self
+            ^^^^^^^^^^^^^ Do not define methods within class << self.
+              def one
+              end
+
+              private
+
+              attr_accessor :secret
+
+              def two
+              end
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A
+            class << self
+
+              private
+
+              attr_accessor :secret
+
+            end
+
+            def self.one
+            end
+
+            private_class_method def self.two
+            end
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects `private :method_name`' do
+        expect_offense(<<~RUBY)
+          class A
+            class << self
+            ^^^^^^^^^^^^^ Do not define methods within class << self.
+              def one
+              end
+
+              def two
+              end
+
+              private :two
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A
+            def self.one
+            end
+
+            private_class_method def self.two
+            end
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects inline `private def`' do
+        expect_offense(<<~RUBY)
+          class A
+            class << self
+            ^^^^^^^^^^^^^ Do not define methods within class << self.
+              private def two
+              end
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          class A
+            private_class_method def self.two
+            end
+          end
+        RUBY
+      end
+
+      it 'does not register an offense when `class << self` contains `protected` methods' do
+        expect_no_offenses(<<~RUBY)
+          class A
+            class << self
+              def one
+              end
+
+              protected
+
+              def two
+              end
+            end
+          end
+        RUBY
+      end
+    end
   end
 
   context 'when EnforcedStyle is self_class' do
