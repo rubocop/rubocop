@@ -7,6 +7,7 @@ module RuboCop
     module Lint
       extend LazyLoader
 
+      register_cop :AbstractMethodError, "#{__dir__}/lint/abstract_method_error"
       register_cop :AmbiguousAssignment, "#{__dir__}/lint/ambiguous_assignment"
       register_cop :AmbiguousBlockAssociation, "#{__dir__}/lint/ambiguous_block_association"
       register_cop :AmbiguousOperator, "#{__dir__}/lint/ambiguous_operator"
