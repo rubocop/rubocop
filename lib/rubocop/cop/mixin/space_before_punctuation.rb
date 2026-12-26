@@ -39,6 +39,7 @@ module RuboCop
       def space_required_after?(token)
         return space_required_after_lcurly? if token.left_curly_brace?
         return space_required_after_lparen? if token.left_parens?
+        return space_required_after_interpolation? if token.type == :tSTRING_DBEG
 
         false
       end
@@ -53,6 +54,10 @@ module RuboCop
         style = config.for_enabled_cop('Layout/SpaceInsideParens')['EnforcedStyle']
 
         SPACE_INSIDE_PARENS_STYLES.include?(style)
+      end
+
+      def space_required_after_interpolation?
+        config.for_enabled_cop('Layout/SpaceInsideStringInterpolation')['EnforcedStyle'] == 'space'
       end
     end
   end
