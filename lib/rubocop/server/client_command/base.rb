@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require 'socket'
+require_relative '../../core_ext/abstract_method_error'
 
 #
 # This code is based on https://github.com/fohte/rubocop-daemon.
@@ -19,7 +20,7 @@ module RuboCop
       # @api private
       class Base
         def run
-          raise NotImplementedError
+          raise AbstractMethodError
         end
 
         private

@@ -48,12 +48,12 @@ module RuboCop
 
       private
 
-      def semantically_subset_method?(node)
-        raise NotImplementedError
+      def semantically_subset_method?(_node)
+        raise AbstractMethodError
       end
 
       def preferred_method_name
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       def extract_offense(node)
