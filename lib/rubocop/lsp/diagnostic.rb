@@ -101,23 +101,25 @@ module RuboCop
         )
       end
 
-      # rubocop:disable-next Metrics/MethodLength
       def offense_replacements
         @offense.corrector.as_replacements.map do |range, replacement|
           LanguageServer::Protocol::Interface::TextEdit.new(
             range: LanguageServer::Protocol::Interface::Range.new(
-              start: LanguageServer::Protocol::Interface::Position.new(
-                line: range.line - 1,
-                character: to_position_character(range.column)
-              ),
-              end: LanguageServer::Protocol::Interface::Position.new(
-                line: range.last_line - 1,
-                character: to_position_character(range.last_column)
-              )
+              start: replacement_position(range.source_buffer, range.line, range.column),
+              end: replacement_position(range.source_buffer, range.last_line, range.last_column)
             ),
             new_text: replacement
           )
         end
+      end
+
+      # A correction can edit lines other than the one the offense is on, so the
+      # column has to be converted using the text of the line that is edited.
+      def replacement_position(buffer, line, column)
+        LanguageServer::Protocol::Interface::Position.new(
+          line: line - 1,
+          character: to_position_character(column, buffer.source_line(line))
+        )
       end
 
       # rubocop:disable-next Metrics/MethodLength
@@ -147,8 +149,8 @@ module RuboCop
         ).edits
       end
 
-      def to_position_character(utf8_index)
-        str = @offense.source_line[0, utf8_index]
+      def to_position_character(utf8_index, line_text = @offense.source_line)
+        str = line_text[0, utf8_index]
         if @document_encoding == Encoding::UTF_16LE || @document_encoding.nil?
           str.length + str.b.count("\xf0-\xff".b)
         else
