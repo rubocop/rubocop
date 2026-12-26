@@ -4310,6 +4310,28 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     expect(File.read('example.rb')).to eq(corrected)
   end
 
+  it 'keeps a comment before `each` when `Lint/RedundantDirGlobSort` removes `sort` with `Style/For`' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.0
+      Style/For:
+        EnforcedStyle: for
+    YAML
+    create_file('example.rb', <<~RUBY)
+      Dir.glob(pattern). # comment
+        sort.each do |file|
+      end
+    RUBY
+
+    cli.run(['-A', '--only', 'Lint/RedundantDirGlobSort,Style/For'])
+
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      Dir.glob(pattern) # comment
+        .each do |file|
+      end
+    RUBY
+  end
+
   it 'corrects `EnforcedStyle: for` of `Style/For` with `Style/RedundantBegin`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/For:

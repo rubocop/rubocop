@@ -974,6 +974,17 @@ RSpec.describe RuboCop::Cop::Style::For, :config do
       RUBY
     end
 
+    it 'registers an offense without removing a comment before `each`' do
+      expect_offense(<<~RUBY)
+        Dir.glob(pattern) # comment
+          .each do |file|
+          ^^^^^^^^^^^^^^^ Prefer `for` over `each`.
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'registers an offense and corrects a multiline `each` with braces' do
       expect_offense(<<~RUBY)
         c.each { |d|

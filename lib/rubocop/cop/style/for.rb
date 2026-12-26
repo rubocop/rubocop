@@ -86,6 +86,8 @@ module RuboCop
             return unless correctable_to_for?(node)
 
             add_offense(offense_range(node), message: PREFER_FOR) do |corrector|
+              next if comment_in_each_header?(node)
+
               EachToForCorrector.new(node).call(corrector)
               opposite_style_detected
             end
@@ -197,6 +199,11 @@ module RuboCop
           line = selector.source_buffer.line_range(selector.line)
 
           range.with(begin_pos: line.begin_pos + line.source.index(/\S/))
+        end
+
+        def comment_in_each_header?(node)
+          lines = node.receiver.last_line...node.loc.begin.line
+          processed_source.each_comment_in_lines(lines).any?
         end
       end
     end

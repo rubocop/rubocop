@@ -39,7 +39,7 @@ module RuboCop
         GLOB_METHODS = %i[glob []].freeze
 
         def self.autocorrect_incompatible_with
-          [Layout::DotPosition]
+          [Layout::DotPosition, Style::For]
         end
 
         def on_send(node)
