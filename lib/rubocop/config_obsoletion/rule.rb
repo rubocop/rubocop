@@ -20,7 +20,7 @@ module RuboCop
       end
 
       def violated?
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       private
