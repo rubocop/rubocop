@@ -3798,6 +3798,263 @@ RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
     end
   end
 
+  context 'when a variable is assigned before `break` in a loop and reassigned after it' do
+    context 'while loop' do
+      it 'does not register an offense' do
+        expect_no_offenses(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            break if first_ok?
+
+            value = second
+            break
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'for loop' do
+      it 'does not register an offense' do
+        expect_no_offenses(<<~RUBY)
+          result = nil
+          for item in items
+            result = item
+            break if item.odd?
+
+            result = nil
+          end
+          do_something(result)
+        RUBY
+      end
+    end
+
+    context 'until loop with `next` in a post-condition loop' do
+      it 'does not register an offense' do
+        expect_no_offenses(<<~RUBY)
+          value = nil
+          begin
+            value = first
+            next if first_ok?
+
+            value = second
+          end until done?
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the `break` comes after the reassignment' do
+      it 'registers an offense' do
+        expect_offense(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            ^^^^^ Useless assignment to variable - `value`.
+            value = second
+            break if ok?
+          end
+          do_something(value)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = nil
+          while cond
+            first
+            value = second
+            break if ok?
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the assignments and the `break` are inside a conditional in the loop' do
+      it 'does not register an offense' do
+        expect_no_offenses(<<~RUBY)
+          value = nil
+          while cond
+            if foo?
+              value = first
+              break if first_ok?
+
+              value = second
+            end
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the reassignment is interrupted by the `break`' do
+      it 'does not register an offense' do
+        expect_no_offenses(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            value = second || break
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the variable is also reassigned right before the `break`' do
+      it 'registers an offense' do
+        expect_offense(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            ^^^^^ Useless assignment to variable - `value`.
+            if foo?
+              value = second
+              break
+            end
+            value = third
+          end
+          do_something(value)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = nil
+          while cond
+            first
+            if foo?
+              value = second
+              break
+            end
+            value = third
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the variable is reassigned in the condition of the `break`' do
+      it 'registers an offense' do
+        expect_offense(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            ^^^^^ Useless assignment to variable - `value`.
+            break if (value = second)
+            value = third
+          end
+          do_something(value)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = nil
+          while cond
+            first
+            break if (value = second)
+            value = third
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the variable is always reassigned after the loop left by the `break`' do
+      it 'registers an offense' do
+        expect_offense(<<~RUBY)
+          value = nil
+          while cond
+            for item in items
+              value = first
+              ^^^^^ Useless assignment to variable - `value`.
+              break if item.odd?
+              value = second
+            end
+            value = third
+          end
+          do_something(value)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = nil
+          while cond
+            for item in items
+              first
+              break if item.odd?
+              value = second
+            end
+            value = third
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+
+    context 'when the `break` belongs to a block inside the loop' do
+      it 'registers an offense' do
+        expect_offense(<<~RUBY)
+          value = nil
+          while cond
+            value = first
+            ^^^^^ Useless assignment to variable - `value`.
+            items.each { break }
+            value = second
+          end
+          do_something(value)
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = nil
+          while cond
+            first
+            items.each { break }
+            value = second
+          end
+          do_something(value)
+        RUBY
+      end
+    end
+  end
+
+  context 'when a variable is assigned before `next` in a loop and reassigned after it' do
+    it 'does not register an offense when the variable is referenced after the loop' do
+      expect_no_offenses(<<~RUBY)
+        kind = nil
+        while cond
+          kind = :flagged
+          next if flagged?
+
+          kind = :plain
+        end
+        do_something(kind)
+      RUBY
+    end
+
+    it 'does not register an offense when the variable is referenced in the next iteration' do
+      expect_no_offenses(<<~RUBY)
+        state = :start
+        while cond
+          do_something(state)
+          state = :skipped
+          next if skip?
+
+          state = :kept
+        end
+      RUBY
+    end
+
+    it 'does not register an offense when the variable is only conditionally reassigned before `next`' do
+      expect_no_offenses(<<~RUBY)
+        state = :start
+        while cond
+          do_something(state)
+          state = :skipped
+          state = :retried if retry?
+          next if skip?
+
+          state = :kept
+        end
+      RUBY
+    end
+  end
+
   context 'when a variable is assigned in loop body and used in loop condition' do
     it 'does not register an offense when variable is used directly in condition' do
       expect_no_offenses(<<~RUBY)

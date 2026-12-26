@@ -101,6 +101,17 @@ module RuboCop
             false
           end
 
+          # `break` and `next` in this branch that belong to a loop around it.
+          # They are returned with the loop.
+          def loop_exits
+            @loop_exits ||= child_node.each_node(:break, :next).filter_map do |exit_node|
+              loop_node = exit_node.each_ancestor(*LOOP_TYPES, :any_block, :any_def).first
+              next unless loop_node && LOOP_TYPES.include?(loop_node.type)
+
+              [exit_node, loop_node] if loop_node.source_range.contains?(child_node.source_range)
+            end
+          end
+
           def exclusive_with?(other)
             return false unless other
             return false if may_jump_to_other_branch?
