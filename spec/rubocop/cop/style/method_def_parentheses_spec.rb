@@ -149,6 +149,63 @@ RSpec.describe RuboCop::Cop::Style::MethodDefParentheses, :config do
         end
       RUBY
     end
+
+    context 'when parameters have a trailing comma', :ruby41, if: Prism::VERSION.to_i >= 2 do
+      it 'accepts parens with a single-line trailing comma' do
+        expect_no_offenses(<<~RUBY)
+          def func(a, b,)
+            a + b
+          end
+        RUBY
+      end
+
+      it 'accepts parens with a single parameter and trailing comma' do
+        expect_no_offenses(<<~RUBY)
+          def func(a,)
+            a
+          end
+        RUBY
+      end
+
+      it 'accepts parens with a trailing comma followed by a comment' do
+        expect_no_offenses(<<~RUBY)
+          def func(a, b, # comment
+          )
+            a + b
+          end
+        RUBY
+      end
+    end
+
+    it 'removes the parens when a default value has a trailing comma' do
+      expect_offense(<<~RUBY)
+        def func(a, b = [1, 2,])
+                ^^^^^^^^^^^^^^^^ Use def without parentheses.
+          a + b
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def func a, b = [1, 2,]
+          a + b
+        end
+      RUBY
+    end
+
+    it 'removes the parens when a trailing comment after parens ends with a comma' do
+      expect_offense(<<~RUBY)
+        def func(a, b) # x,
+                ^^^^^^ Use def without parentheses.
+          a + b
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def func a, b # x,
+          a + b
+        end
+      RUBY
+    end
   end
 
   shared_examples 'endless methods' do
