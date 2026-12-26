@@ -1,0 +1,1 @@
+* [#16725](https://github.com/rubocop/rubocop/pull/16725): Fix conflicting autocorrections for `Lint/EmptyConditionalBody` and `Style/IfInsideElse` when a nested `if` has an empty branch. ([@Starlexxx][])

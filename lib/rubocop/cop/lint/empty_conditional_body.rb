@@ -68,6 +68,10 @@ module RuboCop
 
         MSG = 'Avoid `%<keyword>s` branches without a body.'
 
+        def self.autocorrect_incompatible_with
+          [Style::IfInsideElse]
+        end
+
         def on_if(node)
           return if node.body || same_line?(node.loc.begin, node.loc.end)
           return if allow_comments?(node)
