@@ -180,6 +180,8 @@ module RuboCop
         end
 
         def alignment_node_for_variable_style(node)
+          return node if unassigned_class_or_module?(node)
+
           if node.type?(:case, :case_match) && node.argument? &&
              same_line?(node, node.parent)
             return node.parent
@@ -195,6 +197,10 @@ module RuboCop
             # RHS.
             node
           end
+        end
+
+        def unassigned_class_or_module?(node)
+          node.type?(:class, :module, :sclass) && !node.parent&.assignment?
         end
 
         def assignment_or_method_call(node)
