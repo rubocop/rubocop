@@ -153,6 +153,14 @@ RSpec.describe RuboCop::Cop::Style::DefWithParentheses, :config do
     expect_no_offenses("def to_s() join '/' end")
   end
 
+  it 'accepts empty parentheses when a multiline body starts on the signature line' do
+    expect_no_offenses(<<~RUBY)
+      def @model.options() super.merge(
+        a: nil
+      ) end
+    RUBY
+  end
+
   it 'reports an offense for empty parens on a single line with a semicolon' do
     expect_offense(<<~RUBY)
       def foo(); end

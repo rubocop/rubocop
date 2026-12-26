@@ -72,9 +72,9 @@ module RuboCop
           # signature from the body, so the parentheses can be removed (`def foo; end`).
           return false if token_after_argument == ';'
 
-          return node.single_line? unless node.endless?
+          return !spaces_before_assignment?(node, end_pos) if node.endless?
 
-          !spaces_before_assignment?(node, end_pos)
+          arguments_range.last_line == (node.body&.first_line || node.last_line)
         end
 
         def spaces_before_assignment?(node, end_pos)
