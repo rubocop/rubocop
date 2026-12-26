@@ -368,16 +368,27 @@ module RuboCop
 
       def each_corrector(report)
         applied = []
-        report.cop_reports.each do |cop_report|
+        ordered_corrections(report.cop_reports).each do |cop_report|
           cop_class = cop_report.cop.class
-          corrector = cop_report.corrector
 
-          next if corrector.nil? || corrector.empty?
           next if applied.any? { |other| autocorrect_incompatible?(cop_class, other) }
 
-          yield corrector
+          yield cop_report.corrector
 
           applied << cop_class
+        end
+      end
+
+      def ordered_corrections(reports)
+        reports.each_with_object([]) do |report, ordered|
+          next if report.corrector.nil? || report.corrector.empty?
+
+          cop = report.cop.class
+          if cop.respond_to?(:autocorrect_before)
+            before = cop.autocorrect_before
+            index = ordered.index { |other| before.include?(other.cop.class) }
+          end
+          ordered.insert(index || ordered.size, report)
         end
       end
 

@@ -91,6 +91,10 @@ module RuboCop
           [Style::MethodCallWithArgsParentheses, Style::Next, Style::SoleNestedConditional]
         end
 
+        def self.autocorrect_before
+          [Layout::LineLength]
+        end
+
         # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         def on_if(node)
           return if endless_method?(node.body) || node.each_ancestor(:dstr).any?
