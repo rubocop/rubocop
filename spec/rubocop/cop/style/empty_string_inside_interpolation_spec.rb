@@ -198,6 +198,28 @@ RSpec.describe RuboCop::Cop::Style::EmptyStringInsideInterpolation, :config do
       RUBY
     end
 
+    it 'parenthesizes a nested conditional modifier in the ternary branch' do
+      expect_offense(<<~'RUBY')
+        "#{something if a if b}"
+         ^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{b ? (something if a) : ''}"
+      RUBY
+    end
+
+    it 'parenthesizes a nested loop modifier in the ternary branch' do
+      expect_offense(<<~'RUBY')
+        "#{something until a if b}"
+         ^^^^^^^^^^^^^^^^^^^^^^^^^ Do not use trailing conditionals in string interpolation.
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        "#{b ? (something until a) : ''}"
+      RUBY
+    end
+
     it 'registers an offense when a trailing if is used with a method call without parentheses' do
       expect_offense(<<~'RUBY')
         "#{do_something 'foo', bar if condition}"
