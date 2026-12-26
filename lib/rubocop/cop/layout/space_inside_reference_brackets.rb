@@ -68,15 +68,13 @@ module RuboCop
         RESTRICT_ON_SEND = %i[[] []=].freeze
 
         def on_send(node)
-          tokens = processed_source.tokens_within(node)
-          left_token = left_ref_bracket(node, tokens)
-          return unless left_token
+          tokens = processed_source.tokens_within(node.loc.selector)
+          left_token = tokens.first
+          return unless left_token.left_ref_bracket?
 
-          right_token = closing_bracket(tokens, left_token)
+          right_token = tokens.last
 
-          if empty_brackets?(left_token, right_token, tokens: tokens)
-            return empty_offenses(node, left_token, right_token, EMPTY_MSG)
-          end
+          return empty_offenses(node, left_token, right_token, EMPTY_MSG) if tokens.size == 2
 
           return if node.multiline?
 
@@ -90,37 +88,16 @@ module RuboCop
         private
 
         def autocorrect(corrector, node)
-          tokens, left, right = reference_brackets(node)
+          tokens = processed_source.tokens_within(node.loc.selector)
+          left = tokens.first
+          right = tokens.last
 
-          if empty_brackets?(left, right, tokens: tokens)
+          if tokens.size == 2
             SpaceCorrector.empty_corrections(processed_source, corrector, empty_config, left, right)
           elsif style == :no_space
             SpaceCorrector.remove_space(processed_source, corrector, left, right)
           else
             SpaceCorrector.add_space(processed_source, corrector, left, right)
-          end
-        end
-
-        def reference_brackets(node)
-          tokens = processed_source.tokens_within(node)
-          left = left_ref_bracket(node, tokens)
-          [tokens, left, closing_bracket(tokens, left)]
-        end
-
-        def left_ref_bracket(node, tokens)
-          bracket_pos = node.loc.selector.begin_pos
-
-          tokens.find { |token| token.left_ref_bracket? && token.begin_pos == bracket_pos }
-        end
-
-        def closing_bracket(tokens, opening_bracket)
-          i = tokens.index(opening_bracket)
-          inner_left_brackets_needing_closure = 0
-
-          tokens[i..].each do |token|
-            inner_left_brackets_needing_closure += 1 if token.left_bracket?
-            inner_left_brackets_needing_closure -= 1 if token.right_bracket?
-            return token if inner_left_brackets_needing_closure.zero? && token.right_bracket?
           end
         end
 
