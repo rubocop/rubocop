@@ -6,6 +6,9 @@ module RuboCop
       # Makes sure that rescued exception variables are named as
       # expected.
       #
+      # Only local variables are checked. An exception assigned to anything else, such as
+      # an instance variable, may be read by other code.
+      #
       # The `PreferredName` config option takes a `String`. It represents
       # the required name of the variable. Its default is `e`.
       #
@@ -163,7 +166,7 @@ module RuboCop
         end
 
         def variable_name(node)
-          node.exception_variable.name if node.exception_variable.respond_to?(:name)
+          node.exception_variable.name if node.exception_variable&.lvasgn_type?
         end
 
         def message(node)

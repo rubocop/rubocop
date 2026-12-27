@@ -622,6 +622,48 @@ RSpec.describe RuboCop::Cop::Naming::RescuedExceptionsVariableName, :config do
         RUBY
       end
     end
+
+    context 'when the exception is not assigned to a local variable' do
+      it 'does not register an offense for an instance variable' do
+        expect_no_offenses(<<~RUBY)
+          def run
+            something
+          rescue StandardError => @error
+            log(@error)
+          end
+        RUBY
+      end
+
+      it 'does not register an offense for a class variable' do
+        expect_no_offenses(<<~RUBY)
+          begin
+            something
+          rescue StandardError => @@error
+            # do something
+          end
+        RUBY
+      end
+
+      it 'does not register an offense for a global variable' do
+        expect_no_offenses(<<~RUBY)
+          begin
+            something
+          rescue StandardError => $error
+            # do something
+          end
+        RUBY
+      end
+
+      it 'does not register an offense for a constant' do
+        expect_no_offenses(<<~RUBY)
+          begin
+            something
+          rescue StandardError => ERROR
+            # do something
+          end
+        RUBY
+      end
+    end
   end
 
   context 'with the `PreferredName` setup' do
