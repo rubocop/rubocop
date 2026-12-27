@@ -83,7 +83,8 @@ module RuboCop
           first = args.first.source_range
           last = args.last.source_range
 
-          check_no_space(opening_pipe.end_pos, first.begin_pos, 'Space before first')
+          check_no_space(opening_pipe.end_pos, first_begin_pos_inside_pipes(opening_pipe, first),
+                         'Space before first')
           check_no_space(last_end_pos_inside_pipes(arguments, last),
                          closing_pipe.begin_pos, 'Space after last')
         end
@@ -96,9 +97,11 @@ module RuboCop
         end
 
         def check_opening_pipe_space(arguments, opening_pipe)
-          args = arguments.children
+          first_arg = arguments.children.first
+          # Spaces around a leading `;` are checked by `Layout/SpaceBeforeSemicolon` and
+          # `Layout/SpaceAfterSemicolon`.
+          return if first_arg.shadowarg_type?
 
-          first_arg = args.first
           range = first_arg.source_range
 
           check_space(opening_pipe.end_pos, range.begin_pos, range,
@@ -114,6 +117,13 @@ module RuboCop
 
           check_space(last_end_pos, closing_pipe.begin_pos, last, 'after last block parameter')
           check_no_space(last_end_pos + 1, closing_pipe.begin_pos, 'Extra space after last')
+        end
+
+        def first_begin_pos_inside_pipes(opening_pipe, range)
+          pos = opening_pipe.end_pos
+          space_before_semicolon = range_between(pos, range.begin_pos).source[/\A\s*(?=;)/]
+
+          space_before_semicolon ? pos + space_before_semicolon.length : range.begin_pos
         end
 
         def last_end_pos_inside_pipes(arguments, range)
