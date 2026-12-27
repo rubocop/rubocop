@@ -210,5 +210,41 @@ RSpec.describe RuboCop::Cop::Style::RedundantFreeze, :config do
         it_behaves_like 'mutable objects', '(1...5)'
       end
     end
+
+    describe 'Regexp constructors' do
+      # Ruby 4.1's Regexp instances are frozen.
+      #
+      # https://bugs.ruby-lang.org/issues/8948
+      context 'Ruby 4.1 or higher', :ruby41 do
+        it_behaves_like 'immutable objects', 'Regexp.new("x")'
+        it_behaves_like 'immutable objects', 'Regexp.new("x", Regexp::IGNORECASE)'
+        it_behaves_like 'immutable objects', 'Regexp.new("x", Regexp::IGNORECASE, "n")'
+        it_behaves_like 'immutable objects', 'Regexp.new("x", timeout: 1)'
+        it_behaves_like 'immutable objects', 'Regexp.new(/x/)'
+        it_behaves_like 'immutable objects', 'Regexp.compile("x")'
+        it_behaves_like 'immutable objects', 'Regexp.compile("x", Regexp::IGNORECASE, timeout: 1)'
+        it_behaves_like 'immutable objects', '::Regexp.new("x")'
+        it_behaves_like 'immutable objects', '(Regexp.new("x"))'
+      end
+
+      context 'Ruby 4.0 or lower', :ruby40 do
+        it_behaves_like 'mutable objects', 'Regexp.new("x")'
+        it_behaves_like 'mutable objects', 'Regexp.new("x", Regexp::IGNORECASE)'
+        it_behaves_like 'mutable objects', 'Regexp.compile("x")'
+      end
+
+      context 'Ruby 3.4 or lower', :ruby34 do
+        it_behaves_like 'mutable objects', 'Regexp.new("x")'
+        it_behaves_like 'mutable objects', '::Regexp.compile("x")'
+      end
+
+      it 'allows a Regexp constructor without freeze' do
+        expect_no_offenses('CONST = Regexp.new("x")')
+      end
+
+      it 'allows .freeze on a variable holding a regexp' do
+        expect_no_offenses('CONST = some_var.freeze')
+      end
+    end
   end
 end
