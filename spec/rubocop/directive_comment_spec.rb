@@ -287,9 +287,7 @@ RSpec.describe RuboCop::DirectiveComment do
     # Needs real source ranges, so build an actual comment rather than a double.
     subject(:covered) { described_class.new(real_comment).range_with_reason.source }
 
-    let(:real_comment) do
-      RuboCop::ProcessedSource.new(source, RUBY_VERSION.to_f).comments.first
-    end
+    let(:real_comment) { parse_source(source).comments.first }
 
     context 'when the directive carries a `--` reason' do
       let(:source) { "x = 1 # rubocop:disable Style/StringLiterals -- a good reason\n" }
