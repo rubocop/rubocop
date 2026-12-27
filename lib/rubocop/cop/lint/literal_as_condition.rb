@@ -102,7 +102,7 @@ module RuboCop
 
           if node.condition.truthy_literal?
             add_offense(node.condition) do |corrector|
-              replace_node(corrector, node, node.source.sub(node.condition.source, 'true'))
+              replace_node(corrector, node.condition, 'true')
             end
           elsif node.condition.falsey_literal?
             add_offense(node.condition) do |corrector|
@@ -133,7 +133,7 @@ module RuboCop
 
           if node.condition.falsey_literal?
             add_offense(node.condition) do |corrector|
-              replace_node(corrector, node, node.source.sub(node.condition.source, 'false'))
+              replace_node(corrector, node.condition, 'false')
             end
           elsif node.condition.truthy_literal?
             add_offense(node.condition) do |corrector|

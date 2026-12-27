@@ -219,6 +219,21 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
       RUBY
     end
 
+    it "registers an offense for truthy literal #{lit} in post-loop while when the body contains the same literal" do
+      expect_offense(<<~RUBY, lit: lit)
+        begin
+          top(%{lit})
+        end while %{lit}
+                  ^{lit} Literal `#{lit}` appeared as a condition.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        begin
+          top(#{lit})
+        end while true
+      RUBY
+    end
+
     it "registers an offense for truthy literal #{lit} in until" do
       expect_offense(<<~RUBY, lit: lit)
         until %{lit}
@@ -779,6 +794,39 @@ RSpec.describe RuboCop::Cop::Lint::LiteralAsCondition, :config do
       begin
         top
       end until false
+    RUBY
+  end
+
+  it 'registers an offense for `nil` literal in post-loop `until` when the body contains `nil`' do
+    expect_offense(<<~RUBY)
+      begin
+        top(nil)
+      end until nil
+                ^^^ Literal `nil` appeared as a condition.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      begin
+        top(nil)
+      end until false
+    RUBY
+  end
+
+  it 'registers offenses for nested literal conditions inside a post-loop `while` with a truthy literal' do
+    expect_offense(<<~RUBY)
+      begin
+        if 1
+           ^ Literal `1` appeared as a condition.
+          top
+        end
+      end while 1
+                ^ Literal `1` appeared as a condition.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      begin
+        top
+      end while true
     RUBY
   end
 
