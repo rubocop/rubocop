@@ -53,6 +53,28 @@ RSpec.describe RuboCop::Cop::Layout::SpaceAroundBlockParameters, :config do
       expect_no_offenses('->(x, y) { puts x }')
     end
 
+    it 'accepts a block with only block-local variables' do
+      # The space after the semicolon is checked by Layout/SpaceAfterSemicolon.
+      expect_no_offenses(<<~RUBY)
+        {}.each { |; x| puts x }
+        {}.each { |;x, y| puts x }
+        ->(; x) { puts x }
+      RUBY
+    end
+
+    it 'registers an offense and corrects space before the semicolon of block-local variables' do
+      expect_offense(<<~RUBY)
+        {}.each { | ;  x | puts x }
+                   ^ Space before first block parameter detected.
+                     ^ Extra space before block parameter detected.
+                        ^ Space after last block parameter detected.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        {}.each { |; x| puts x }
+      RUBY
+    end
+
     it 'registers an offense and corrects space before first parameter' do
       expect_offense(<<~RUBY)
         {}.each { | x| puts x }
@@ -214,6 +236,16 @@ RSpec.describe RuboCop::Cop::Layout::SpaceAroundBlockParameters, :config do
 
     it 'accepts a lambda with spaces in the right places' do
       expect_no_offenses('->( x, y ) { puts x }')
+    end
+
+    it 'accepts a block with only block-local variables' do
+      # The spaces around the semicolon are checked by Layout/SpaceBeforeSemicolon
+      # and Layout/SpaceAfterSemicolon.
+      expect_no_offenses(<<~RUBY)
+        {}.each { |; x | puts x }
+        {}.each { | ; x | puts x }
+        ->(; x ) { puts x }
+      RUBY
     end
 
     it 'registers an offense for no space before first parameter' do
