@@ -26,7 +26,7 @@ RSpec.describe RuboCop::Cop::ProjectIndexHelp, :project_index do
       helper = helper_class.new
       helper.project_index = build_index('file:///nested.rb' => source)
 
-      processed = RuboCop::ProcessedSource.new(source, RUBY_VERSION.to_f)
+      processed = parse_source(source)
       ref = processed.ast.each_node(:const).find { |node| node.const_name == 'B::C' }
 
       expect(helper.resolve_constant_in_index(ref).name).to eq('A::B::C')
