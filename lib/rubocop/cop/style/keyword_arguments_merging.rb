@@ -37,6 +37,7 @@ module RuboCop
           return unless (ancestor = node.parent&.parent)
 
           merge_kwargs?(ancestor) do |merge_node, hash_node, other_hash_node|
+            next unless merge_node.parent.equal?(node)
             next if other_hash_node.any? { |arg| arg.type?(:block_pass, :splat, :forwarded_args) }
 
             add_offense(merge_node) do |corrector|
