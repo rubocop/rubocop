@@ -26,6 +26,19 @@ RSpec.describe RuboCop::Cop::Style::FormatString, :config do
       RUBY
     end
 
+    %w[%w %W %i %I].each do |percent|
+      it "registers an offense for something followed by a `#{percent}` array" do
+        expect_offense(<<~RUBY, percent: percent)
+          puts "%s and %s" % %{percent}[a b]
+                           ^ Favor `sprintf` over `String#%`.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          puts sprintf("%s and %s", *#{percent}[a b])
+        RUBY
+      end
+    end
+
     it 'registers an offense for String#% with a hash argument' do
       expect_offense(<<~RUBY)
         puts x % { a: 10, b: 11 }

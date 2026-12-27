@@ -136,7 +136,11 @@ module RuboCop
           percent_rhs = node.first_argument
           args = case percent_rhs.type
                  when :array, :hash
-                   percent_rhs.children.map(&:source).join(', ')
+                   if percent_rhs.array_type? && percent_rhs.percent_literal?
+                     "*#{percent_rhs.source}"
+                   else
+                     percent_rhs.children.map(&:source).join(', ')
+                   end
                  else
                    percent_rhs.source
                  end
