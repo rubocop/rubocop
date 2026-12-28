@@ -1778,6 +1778,17 @@ RSpec.describe RuboCop::Cop::Layout::IndentationWidth, :config do
       context 'when consistency style is indented_internal_methods' do
         let(:consistency_config) { { 'EnforcedStyle' => 'indented_internal_methods' } }
 
+        it 'does not indent `public` immediately after `private`' do
+          expect_no_offenses(<<~RUBY)
+            class Test
+              private
+              public
+
+              CONST = 42
+            end
+          RUBY
+        end
+
         it 'registers an offense for normal non-indented internal methods indentation' do
           expect_offense(<<~RUBY)
             class Test
