@@ -113,6 +113,12 @@ RSpec.describe RuboCop::Cop::Style::IfUnlessModifier, :config do
         end
       end
 
+      it 'accepts multiple modifiers inside an interpolated symbol' do
+        expect_no_offenses(<<~'RUBY')
+          :"collect_tokens_with_machine_#{'conditional_' if conditions}#{'shortest_' if shortest}tokens"
+        RUBY
+      end
+
       context 'and the long line is allowed because AllowURI is true' do
         it 'accepts' do
           expect_no_offenses(<<~RUBY)

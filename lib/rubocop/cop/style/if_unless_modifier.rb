@@ -93,7 +93,7 @@ module RuboCop
 
         # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         def on_if(node)
-          return if endless_method?(node.body) || node.each_ancestor(:dstr).any?
+          return if endless_method?(node.body) || node.each_ancestor(:dstr, :dsym).any?
 
           condition = node.condition
           return if defined_nodes(condition).any? { |n| defined_argument_is_undefined?(node, n) } ||
