@@ -2424,6 +2424,25 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'avoids moving the closing parenthesis of an operator call while rewriting it as an argument' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineMethodCallBraceLayout:
+        EnforcedStyle: same_line
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo bar, foo.+(
+        bar,
+      )
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Layout/MultilineMethodCallBraceLayout,Style/OperatorMethodCall'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo bar, (foo + bar)
+    RUBY
+  end
+
   it 'corrects `Style/OperatorMethodCall` with `Style/TrailingCommaInArguments`' do
     create_file('.rubocop.yml', <<~YAML)
       Style/TrailingCommaInArguments:
