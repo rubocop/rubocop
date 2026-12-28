@@ -28,23 +28,25 @@ module RuboCop
         MSG = 'Avoid multi-line chains of blocks.'
 
         def on_block(node)
-          node.send_node.each_node(:call) do |send_node|
-            receiver = send_node.receiver
+          receiver = chain_receiver(node.send_node)
+          return unless receiver&.any_block_type? && receiver.multiline?
 
-            next unless receiver&.any_block_type? && receiver.multiline?
-
-            range = range_between(receiver.loc.end.begin_pos, node.send_node.source_range.end_pos)
-
-            add_offense(range)
-
-            # Done. If there are more blocks in the chain, they will be
-            # found by subsequent calls to on_block.
-            break
-          end
+          range = range_between(receiver.loc.end.begin_pos, node.send_node.source_range.end_pos)
+          add_offense(range)
         end
 
         alias on_numblock on_block
         alias on_itblock on_block
+
+        private
+
+        def chain_receiver(node)
+          while node&.call_type?
+            node = node.receiver
+            node = node.children.first while node&.begin_type? && node.children.one?
+          end
+          node
+        end
       end
     end
   end
