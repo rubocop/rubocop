@@ -88,7 +88,8 @@ module RuboCop
         # (`x = 1, y = 2`), or where rewriting `x ||= 1`/`x &&= 1` to `x = 1` would raise
         # `NameError` because the variable is not declared before the operator assignment.
         def uncorrectable_assignment?(assignment_node)
-          sequential_assignment?(assignment_node) ||
+          declares_local_read_in_condition?(assignment_node, processed_source) ||
+            sequential_assignment?(assignment_node) ||
             assignment_node.parent&.or_asgn_type? ||
             assignment_node.parent&.and_asgn_type?
         end

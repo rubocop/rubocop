@@ -1,6 +1,19 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::Cop::Style::IdenticalConditionalBranches, :config do
+  it 'does not move the declaration of the local read by the case condition', :ruby30 do
+    expect_offense(<<~RUBY)
+      x = case x
+      in foo then do_foo
+                  ^^^^^^ Move `do_foo` out of the conditional.
+      else do_foo
+           ^^^^^^ Move `do_foo` out of the conditional.
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
   context 'on if..else with identical bodies' do
     it 'registers and corrects an offense' do
       expect_offense(<<~RUBY)

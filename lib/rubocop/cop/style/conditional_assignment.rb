@@ -285,6 +285,7 @@ module RuboCop
 
           assignment = assignment_node(node)
           return unless candidate_condition?(assignment)
+          return if declares_local_read_in_condition?(node, processed_source)
 
           _condition, *branches, else_branch = *assignment
 

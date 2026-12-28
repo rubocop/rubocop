@@ -870,6 +870,15 @@ RSpec.describe RuboCop::Cop::Style::ConditionalAssignment, :config do
                           })
     end
 
+    it 'does not move the declaration of the local read by the case condition', :ruby30 do
+      expect_no_offenses(<<~RUBY)
+        x = case x
+        in foo then do_foo
+        else do_foo
+        end
+      RUBY
+    end
+
     it_behaves_like('all variable types', 'bar')
     it_behaves_like('all variable types', 'BAR')
     it_behaves_like('all variable types', 'FOO::BAR')

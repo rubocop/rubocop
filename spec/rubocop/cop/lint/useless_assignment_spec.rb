@@ -1,6 +1,18 @@
 # frozen_string_literal: true
 
 RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
+  it 'does not remove the declaration of the local read by the case condition', :ruby30 do
+    expect_offense(<<~RUBY)
+      x = case x
+      ^ Useless assignment to variable - `x`.
+      in foo then do_foo
+      else do_foo
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
   context 'when a variable is assigned and assigned again in a modifier condition' do
     it 'accepts with parentheses' do
       expect_no_offenses(<<~RUBY)
