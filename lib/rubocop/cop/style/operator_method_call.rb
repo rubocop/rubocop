@@ -82,6 +82,9 @@ module RuboCop
         end
 
         def invalid_syntax_argument?(argument)
+          # `foo.+(bar: 1)` can't be written as `foo + (bar: 1)` or `foo + bar: 1`.
+          return true if argument.hash_type? && !argument.braces?
+
           type = argument.hash_type? ? argument.children.first&.type : argument.type
 
           INVALID_SYNTAX_ARG_TYPES.include?(type)
