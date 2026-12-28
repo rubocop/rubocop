@@ -705,6 +705,30 @@ RSpec.describe RuboCop::Cop::Style::RedundantBegin, :config do
     RUBY
   end
 
+  it 'keeps grouped hash values containing a modifier `until`' do
+    expect_no_offenses(<<~RUBY)
+      { key: begin
+        i += 1 until i > 2
+      end }
+    RUBY
+  end
+
+  it 'keeps grouped array elements containing `and`' do
+    expect_no_offenses(<<~RUBY)
+      [begin
+        a and b
+      end]
+    RUBY
+  end
+
+  it 'keeps grouped hash values containing `and`' do
+    expect_no_offenses(<<~RUBY)
+      { key: begin
+        a and b
+      end }
+    RUBY
+  end
+
   it 'registers and corrects an offense when a multiline `begin` block is inside `case`/`when`' do
     expect_offense(<<~RUBY)
       case condition
