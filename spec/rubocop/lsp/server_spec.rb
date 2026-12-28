@@ -396,6 +396,56 @@ RSpec.describe RuboCop::LSP::Server, :isolated_environment do
     end
   end
 
+  describe 'did open with an offense whose correction edits other lines' do
+    let(:requests) do
+      [
+        {
+          jsonrpc: '2.0',
+          method: 'textDocument/didOpen',
+          params: {
+            textDocument: {
+              languageId: 'ruby',
+              text: <<~RUBY,
+                begin
+                  import(path)
+                rescue ImportError => err
+                  warn "Could not import \#{path}: \#{err.message}"
+                  warn "😀 \#{err.message}"
+                end
+              RUBY
+              uri: 'file:///path/to/file.rb',
+              version: 0
+            }
+          }
+        }
+      ]
+    end
+
+    it 'locates each edit using the line it is on' do
+      expect(stderr).to eq('')
+      diagnostic = messages.last[:params][:diagnostics].find do |diagnostic|
+        diagnostic[:code] == 'Naming/RescuedExceptionsVariableName'
+      end
+      autocorrect_action = diagnostic[:data][:code_actions].first
+      expect(autocorrect_action[:edit][:documentChanges].first[:edits]).to eq(
+        [
+          {
+            newText: 'e',
+            range: { start: { line: 2, character: 22 }, end: { line: 2, character: 25 } }
+          },
+          {
+            newText: 'e',
+            range: { start: { line: 3, character: 36 }, end: { line: 3, character: 39 } }
+          },
+          {
+            newText: 'e',
+            range: { start: { line: 4, character: 13 }, end: { line: 4, character: 16 } }
+          }
+        ]
+      )
+    end
+  end
+
   describe 'format by default (safe autocorrect)' do
     let(:requests) do
       [
