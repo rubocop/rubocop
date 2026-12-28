@@ -35,7 +35,7 @@ module RuboCop
         MSG = 'Put a method call with a HEREDOC receiver on the same line as the HEREDOC opening.'
 
         def self.autocorrect_incompatible_with
-          [Style::MethodCallWithArgsParentheses]
+          [Style::MethodCallWithArgsParentheses, Style::TrailingCommaInArguments]
         end
 
         def on_send(node)
