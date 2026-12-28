@@ -796,4 +796,59 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
       end
     end
   end
+
+  it 'corrects nested calls one at a time' do
+    expect_offense(<<~RUBY)
+      1.times do
+      ^^^^^^^^^^ Useless call to `1.times` detected.
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY, loop: false)
+      1.times do
+        do_something
+      end
+    RUBY
+  end
+
+  it 'removes a `0.times` call that contains another useless call' do
+    expect_offense(<<~RUBY)
+      0.times do
+      ^^^^^^^^^^ Useless call to `0.times` detected.
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something
+        end
+      end
+      foo
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo
+    RUBY
+  end
+
+  it 'corrects a nested call when the outer call cannot be corrected' do
+    expect_offense(<<~RUBY)
+      1.times do |i|
+      ^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+        i += 1
+        1.times do
+        ^^^^^^^^^^ Useless call to `1.times` detected.
+          do_something(i)
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      1.times do |i|
+        i += 1
+        do_something(i)
+      end
+    RUBY
+  end
 end
