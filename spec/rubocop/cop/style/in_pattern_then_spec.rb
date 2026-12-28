@@ -77,6 +77,21 @@ RSpec.describe RuboCop::Cop::Style::InPatternThen, :config do
       RUBY
     end
 
+    it 'registers an offense when there is no space after the semicolon' do
+      expect_offense(<<~RUBY)
+        case a
+        in b;c
+            ^ Do not use `in b;`. Use `in b then` instead.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        case a
+        in b then c
+        end
+      RUBY
+    end
+
     it 'accepts `;` separating statements in the body of `in`' do
       expect_no_offenses(<<~RUBY)
         case a

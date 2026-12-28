@@ -35,9 +35,10 @@ module RuboCop
                            else
                              pattern.source
                            end
+          semicolon = node.loc.begin
 
-          add_offense(node.loc.begin, message: format(MSG, pattern: pattern_source)) do |corrector|
-            corrector.replace(node.loc.begin, ' then')
+          add_offense(semicolon, message: format(MSG, pattern: pattern_source)) do |corrector|
+            corrector.replace(semicolon, replacement(semicolon))
           end
         end
 
@@ -53,6 +54,10 @@ module RuboCop
           pattern_sources = collect_alternative_patterns(pattern.children.first)
 
           pattern_sources << pattern.children[1].source
+        end
+
+        def replacement(semicolon)
+          semicolon.end.resize(1).source.match?(/\s/) ? ' then' : ' then '
         end
       end
     end
