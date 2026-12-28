@@ -73,6 +73,21 @@ RSpec.describe RuboCop::Cop::Layout::MultilineHashBraceLayout, :config do
   context 'when EnforcedStyle is same_line' do
     let(:cop_config) { { 'EnforcedStyle' => 'same_line' } }
 
+    it 'keeps the argument separator after a hash with an indented blank line' do
+      expect_offense(<<~RUBY)
+        foo({
+          key: 1,
+        \t
+        }, bar)
+        ^ Closing hash brace must be on the same line as the last hash element.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo({
+          key: 1,}, bar)
+      RUBY
+    end
+
     it 'registers an offense and corrects a nested hash whose last element has a comment' do
       expect_offense(<<~RUBY)
         foo = {

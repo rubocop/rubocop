@@ -85,7 +85,10 @@ module RuboCop
 
       def space_before_closing_brace(end_range)
         range = range_with_surrounding_space(node.loc.end, side: :left, continuations: true)
-        return range if range.begin_pos >= end_range.end_pos
+        if range.begin_pos > end_range.end_pos
+          gap = range_between(end_range.end_pos, range.begin_pos)
+          return range unless gap.source.include?("\n") && gap.source.strip.empty?
+        end
 
         range.with(begin_pos: end_range.end_pos)
       end
