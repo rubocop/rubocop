@@ -1550,6 +1550,33 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'avoids assigning inside identical pattern matching branches while extracting their bodies' do
+    create_file('.rubocop.yml', <<~YAML)
+      AllCops:
+        TargetRubyVersion: 3.4
+      Style/ConditionalAssignment:
+        EnforcedStyle: assign_inside_condition
+        SingleLineConditionsOnly: false
+    YAML
+    create_file('example.rb', <<~RUBY)
+      result = case value
+      in 1 then work
+      else work
+      end
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Style/ConditionalAssignment,Style/IdenticalConditionalBranches'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      case value
+      in 1 then\s
+      else\s
+      end
+      result = work
+    RUBY
+  end
+
   it 'keeps parentheses when `Style/ConditionalAssignment` moves the operator into the branches ' \
      'in the same pass' do
     create_file('.rubocop.yml', <<~YAML)
