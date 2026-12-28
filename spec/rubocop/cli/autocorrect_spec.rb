@@ -6438,6 +6438,21 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  %w[Lint/ParenthesesAsGroupedExpression Style/MethodCallWithArgsParentheses].each do |cop|
+    it "keeps a grouped loop argument valid when correcting `Style/WhileUntilModifier` with `#{cop}`" do
+      create_file('example.rb', <<~RUBY)
+        obj.do_something (until bar
+          baz
+        end)
+      RUBY
+
+      expect(cli.run(['-A', '--only', "#{cop},Style/WhileUntilModifier"])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        obj.do_something((baz until bar))
+      RUBY
+    end
+  end
+
   it 'corrects `Style/TernaryParentheses` offenses and accepts `Lint/ParenthesesAsGroupedExpression`' do
     create_file('example.rb', <<~RUBY)
       json.asdf (foo || bar) ? 1 : 2
