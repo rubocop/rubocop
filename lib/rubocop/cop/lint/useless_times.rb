@@ -58,13 +58,18 @@ module RuboCop
           node = node.block_node if node.block_literal?
 
           add_offense(node, message: format(MSG, count: count)) do |corrector|
-            next if !own_line?(node) || !statement?(node)
+            next if !standalone_statement?(node) || part_of_ignored_node?(node)
 
-            autocorrect(corrector, count, node, proc_name)
+            # A nested call is corrected in the next pass.
+            ignore_node(node) if autocorrect(corrector, count, node, proc_name)
           end
         end
 
         private
+
+        def standalone_statement?(node)
+          own_line?(node) && statement?(node)
+        end
 
         def statement?(node)
           parent = node.parent
