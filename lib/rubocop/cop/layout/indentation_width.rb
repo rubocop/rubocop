@@ -259,8 +259,8 @@ module RuboCop
         def each_member(members)
           previous_modifier = nil
           members.first.children.each do |member|
-            if member.send_type? && member.special_modifier?
-              previous_modifier = member
+            if access_modifier?(member)
+              previous_modifier = member.special_modifier? ? member : nil
             elsif previous_modifier
               yield member, previous_modifier.source_range
               previous_modifier = nil
