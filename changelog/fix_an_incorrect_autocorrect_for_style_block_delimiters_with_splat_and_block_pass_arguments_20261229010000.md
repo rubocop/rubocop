@@ -1,0 +1,1 @@
+* [#16798](https://github.com/rubocop/rubocop/pull/16798): Fix an incorrect autocorrect for `Style/BlockDelimiters` with a block in a splat, double splat or block-pass argument to a call without parentheses. ([@victor-studios][])
