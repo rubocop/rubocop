@@ -26,10 +26,17 @@ module RuboCop
           return if node.multiline? || node.then? || !node.body
 
           message = format(MSG, expression: node.conditions.map(&:source).join(', '))
+          semicolon = node.loc.begin
 
-          add_offense(node.loc.begin, message: message) do |corrector|
-            corrector.replace(node.loc.begin, ' then')
+          add_offense(semicolon, message: message) do |corrector|
+            corrector.replace(semicolon, replacement(semicolon))
           end
+        end
+
+        private
+
+        def replacement(semicolon)
+          semicolon.end.resize(1).source.match?(/\s/) ? ' then' : ' then '
         end
       end
     end
