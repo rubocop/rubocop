@@ -376,7 +376,7 @@ module RuboCop
             return if node.braces?
 
             node.each_child_node { |child| get_blocks(child, &block) }
-          when :pair, *AST::Node::ASSIGNMENTS
+          when :pair, :splat, :kwsplat, :block_pass, *AST::Node::ASSIGNMENTS
             node.each_child_node { |child| get_blocks(child, &block) }
           end
         end
