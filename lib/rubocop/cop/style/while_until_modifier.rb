@@ -47,6 +47,10 @@ module RuboCop
 
         MSG = 'Favor modifier `%<keyword>s` usage when having a single-line body.'
 
+        def self.autocorrect_incompatible_with
+          [Lint::ParenthesesAsGroupedExpression, Style::MethodCallWithArgsParentheses]
+        end
+
         def on_while(node)
           return unless single_line_as_modifier?(node)
 
