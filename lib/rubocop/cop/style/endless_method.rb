@@ -159,6 +159,7 @@ module RuboCop
         def self.autocorrect_incompatible_with
           [
             Lint::LiteralAsCondition,
+            Lint::UselessAssignment,
             Lint::UselessTimes,
             Style::GuardClause,
             Style::IdenticalConditionalBranches,
@@ -166,6 +167,7 @@ module RuboCop
             Style::MethodCallWithArgsParentheses,
             Style::MethodDefParentheses,
             Style::RaiseArgs,
+            Style::RedundantSelfAssignmentBranch,
             Style::WhileUntilModifier
           ]
         end
