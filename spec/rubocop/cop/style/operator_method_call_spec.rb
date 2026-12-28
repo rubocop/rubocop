@@ -329,6 +329,25 @@ RSpec.describe RuboCop::Cop::Style::OperatorMethodCall, :config do
     RUBY
   end
 
+  it 'does not register an offense when using keyword arguments' do
+    expect_no_offenses(<<~RUBY)
+      foo.<<(bar: 1)
+      foo.<< bar: 1
+      foo.<<(:bar => 1, **baz)
+    RUBY
+  end
+
+  it 'registers an offense when using a hash literal with braces' do
+    expect_offense(<<~RUBY)
+      foo.<<({ bar: 1 })
+         ^ Redundant dot detected.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      foo << ({ bar: 1 })
+    RUBY
+  end
+
   it 'does not register an offense when named anonymous keyword rest arguments forwarding' do
     expect_no_offenses(<<~RUBY)
       def foo(**kwargs)
