@@ -110,9 +110,13 @@ module RuboCop
         private
 
         def autocorrect(corrector, node)
+          # A nested splat is corrected in the next pass.
+          return if part_of_ignored_node?(node)
+
           range, content = replacement_range_and_content(node)
 
           corrector.replace(range, content)
+          ignore_node(node)
         end
 
         def redundant_splat_expansion(node)

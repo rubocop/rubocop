@@ -296,6 +296,32 @@ RSpec.describe RuboCop::Cop::Lint::RedundantSplatExpansion, :config do
     RUBY
   end
 
+  context 'nested splat expansions' do
+    it 'registers offenses and corrects the outer one first in method arguments' do
+      expect_offense(<<~RUBY)
+        foo(*[*[1, 2]])
+              ^^^^^^^ Pass array contents as separate arguments.
+            ^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY, loop: false)
+        foo(*[1, 2])
+      RUBY
+    end
+
+    it 'registers offenses and corrects the outer one first in an index' do
+      expect_offense(<<~RUBY)
+        foo[*[*[:bar]]] ||= 1
+              ^^^^^^^ Pass array contents as separate arguments.
+            ^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY, loop: false)
+        foo[*[:bar]] ||= 1
+      RUBY
+    end
+  end
+
   context 'expanding an empty literal' do
     it 'does not register an offense for an empty array in a `when` condition' do
       expect_no_offenses(<<~RUBY)
