@@ -88,6 +88,136 @@ RSpec.describe RuboCop::Cop::Layout::FirstHashElementIndentation, :config do
     it_behaves_like 'right brace'
   end
 
+  context 'when the HashAlignment style is a list holding only separator for :' do
+    let(:align_hash_config) do
+      {
+        'Enabled' => true,
+        'EnforcedColonStyle' => ['separator'],
+        'EnforcedHashRocketStyle' => 'key'
+      }
+    end
+
+    it 'accepts correctly indented first pair' do
+      expect_no_offenses(<<~RUBY)
+        a << {
+            a: 1,
+          aaa: 222
+        }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a first pair indented without regard for the longest key' do
+      expect_offense(<<~RUBY)
+        a << {
+          a: 1,
+          ^^^^ Use 2 spaces for indentation in a hash, relative to the start of the line where the left curly brace is.
+        aaa: 222
+        }
+      RUBY
+
+      expect_correction(<<~RUBY)
+        a << {
+            a: 1,
+        aaa: 222
+        }
+      RUBY
+    end
+
+    it 'accepts a plainly indented first pair with =>' do
+      expect_no_offenses(<<~RUBY)
+        a << {
+          'a' => 1,
+          'aaa' => 222
+        }
+      RUBY
+    end
+
+    it_behaves_like 'right brace'
+  end
+
+  context 'when the HashAlignment style is a list of separator and key for :' do
+    let(:align_hash_config) do
+      {
+        'Enabled' => true,
+        'EnforcedColonStyle' => %w[key separator],
+        'EnforcedHashRocketStyle' => 'key'
+      }
+    end
+
+    it 'accepts a plainly indented first pair' do
+      expect_no_offenses(<<~RUBY)
+        a << {
+          a: 1,
+          aaa: 222
+        }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a first pair indented by the longest key' do
+      expect_offense(<<~RUBY)
+        a << {
+            a: 1,
+            ^^^^ Use 2 spaces for indentation in a hash, relative to the start of the line where the left curly brace is.
+          aaa: 222
+        }
+      RUBY
+
+      expect_correction(<<~RUBY)
+        a << {
+          a: 1,
+          aaa: 222
+        }
+      RUBY
+    end
+  end
+
+  context 'when the HashAlignment style is a list holding only separator for =>' do
+    let(:align_hash_config) do
+      {
+        'Enabled' => true,
+        'EnforcedColonStyle' => 'key',
+        'EnforcedHashRocketStyle' => ['separator']
+      }
+    end
+
+    it 'accepts correctly indented first pair' do
+      expect_no_offenses(<<~RUBY)
+        a << {
+            'a' => 1,
+          'aaa' => 222
+        }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a first pair indented without regard for the longest key' do
+      expect_offense(<<~RUBY)
+        a << {
+          'a' => 1,
+          ^^^^^^^^ Use 2 spaces for indentation in a hash, relative to the start of the line where the left curly brace is.
+        'aaa' => 222
+        }
+      RUBY
+
+      expect_correction(<<~RUBY)
+        a << {
+            'a' => 1,
+        'aaa' => 222
+        }
+      RUBY
+    end
+
+    it 'accepts a plainly indented first pair with :' do
+      expect_no_offenses(<<~RUBY)
+        a << {
+          a: 1,
+          aaa: 222
+        }
+      RUBY
+    end
+
+    it_behaves_like 'right brace'
+  end
+
   context 'when the HashAlignment style is separator for =>' do
     let(:align_hash_config) do
       {

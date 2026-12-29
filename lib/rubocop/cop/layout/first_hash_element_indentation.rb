@@ -192,10 +192,12 @@ module RuboCop
           HashAlignmentStyles::SeparatorAlignment.new.checkable_layout?(hash_node)
         end
 
+        # `Layout/HashAlignment` accepts a single style or a list of them. With several
+        # styles a hash is free to follow any of them, so the longest key is not considered.
         def separator_style?(first_pair)
           separator = first_pair.loc.operator
           key = "Enforced#{separator.is?(':') ? 'Colon' : 'HashRocket'}Style"
-          config.for_cop('Layout/HashAlignment')[key] == 'separator'
+          Array(config.for_cop('Layout/HashAlignment')[key]).uniq == ['separator']
         end
 
         def check_based_on_longest_key(hash_node, left_brace, left_parenthesis)
