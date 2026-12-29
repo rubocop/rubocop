@@ -118,4 +118,62 @@ RSpec.describe RuboCop::Cop::Layout::AssignmentIndentation, :config do
           baz = 42
     RUBY
   end
+
+  it 'does not insert whitespace into multiline regexp and symbol literals' do
+    expect_offense(<<~RUBY)
+      items =
+      [
+      ^ Indent the first line of the right-hand-side of a multi-line assignment.
+        /foo
+        bar/,
+        /[foo
+        bar]/x,
+        :'foo
+        bar',
+        { 'foo
+        bar': 1 }
+      ]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      items =
+        [
+          /foo
+        bar/,
+          /[foo
+        bar]/x,
+          :'foo
+        bar',
+          { 'foo
+        bar': 1 }
+        ]
+    RUBY
+  end
+
+  it 'does not remove whitespace from multiline regexp and symbol literals' do
+    expect_offense(<<~RUBY)
+      items =
+          [
+          ^ Indent the first line of the right-hand-side of a multi-line assignment.
+            /foo
+          bar/,
+            :'foo
+          bar',
+            { 'foo
+          bar': 1 }
+          ]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      items =
+        [
+          /foo
+          bar/,
+          :'foo
+          bar',
+          { 'foo
+          bar': 1 }
+        ]
+    RUBY
+  end
 end
