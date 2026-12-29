@@ -254,6 +254,23 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLinesAfterModuleInclusion, :config do
     RUBY
   end
 
+  it 'does not register an offense for an inline inclusion before a chained method call' do
+    expect_no_offenses(<<~RUBY)
+      Class.new { include Foo; attr_accessor :name }
+           .new
+    RUBY
+  end
+
+  it 'does not register an offense for a multiline statement starting on the same line' do
+    expect_no_offenses(<<~RUBY)
+      class Foo
+        include Bar; def baz
+          do_something
+        end
+      end
+    RUBY
+  end
+
   it 'does not register an offense for RSpec matcher `include`' do
     expect_no_offenses(<<~RUBY)
       it 'something' do
