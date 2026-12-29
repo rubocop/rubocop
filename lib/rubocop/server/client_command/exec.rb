@@ -20,7 +20,7 @@ module RuboCop
           read_stdin = ARGV.include?('-s') || ARGV.include?('--stdin')
           send_request(
             command: 'exec',
-            args: ARGV.dup,
+            args: arguments,
             body: read_stdin ? $stdin.read : ''
           )
           warn stderr unless stderr.empty?
@@ -28,6 +28,12 @@ module RuboCop
         end
 
         private
+
+        def arguments
+          return ARGV.dup unless AgentEnvironment.compact_output?(stderr: ARGV.include?('--stderr'))
+
+          [AgentEnvironment::SERVER_ARGUMENT, *ARGV]
+        end
 
         def ensure_server!
           if incompatible_version?

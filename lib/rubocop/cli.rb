@@ -227,9 +227,16 @@ module RuboCop
         else
           cfg = @config_store.for_pwd.for_all_cops
           formatter = cfg['DefaultFormatter'] || 'progress'
+          formatter = 'agent' if %w[p progress].include?(formatter) && agent_reads_output?
         end
         [[formatter, @options[:output_path]]]
       end
+    end
+
+    # The progress formatter is written for a person watching a terminal. An
+    # agent gets the same offenses in a fraction of the output.
+    def agent_reads_output?
+      !@options[:output_path] && AgentEnvironment.compact_output?(stderr: @options[:stderr])
     end
 
     def report_pending_cops

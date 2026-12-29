@@ -10,6 +10,7 @@ module RuboCop
     autoload :SimpleTextFormatter, 'rubocop/formatter/simple_text_formatter'
 
     # relies on simple text
+    autoload :AgentFormatter, 'rubocop/formatter/agent_formatter'
     autoload :ClangStyleFormatter, 'rubocop/formatter/clang_style_formatter'
     autoload :DisabledConfigFormatter, 'rubocop/formatter/disabled_config_formatter'
     autoload :EmacsStyleFormatter, 'rubocop/formatter/emacs_style_formatter'
