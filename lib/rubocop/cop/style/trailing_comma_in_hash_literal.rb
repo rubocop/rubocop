@@ -130,6 +130,10 @@ module RuboCop
         include TrailingComma
         extend AutoCorrector
 
+        def self.autocorrect_incompatible_with
+          [Layout::MultilineMethodCallBraceLayout]
+        end
+
         def on_hash(node)
           check_literal(node, 'item of %<article>s hash')
         end

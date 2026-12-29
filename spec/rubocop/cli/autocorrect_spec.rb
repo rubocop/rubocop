@@ -3105,6 +3105,34 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the trailing hash comma after a closing parenthesis moved across an empty comment' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineMethodCallBraceLayout:
+        EnforcedStyle: same_line
+      Style/TrailingCommaInHashLiteral:
+        EnforcedStyleForMultiline: comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      {
+        key: foo(
+          1
+          #
+        )
+      }
+    RUBY
+
+    cops = 'Layout/EmptyComment,Layout/MultilineMethodCallBraceLayout,' \
+           'Style/TrailingCommaInHashLiteral'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      {
+        key: foo(
+          1),
+
+      }
+    RUBY
+  end
+
   it 'corrects `Layout/MultilineHashBraceLayout` with `Layout/MultilineMethodCallBraceLayout` with `EnforcedStyle: same_line`' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/MultilineHashBraceLayout:
