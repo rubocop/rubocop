@@ -651,6 +651,38 @@ RSpec.describe RuboCop::Cop::Style::Next, :config do
     RUBY
   end
 
+  it "doesn't reindent the inner lines of multiline regexp and symbol literals when autocorrecting" do
+    expect_offense(<<~RUBY)
+      loop do
+        if test
+        ^^^^^^^ Use `next` to skip iteration.
+          pattern = /foo
+          bar/
+          extended = /(?-x)foo
+          bar/x
+          symbol = :'foo
+          bar'
+          hash = { 'foo
+          bar': 1 }
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      loop do
+        next unless test
+        pattern = /foo
+          bar/
+        extended = /(?-x)foo
+          bar/x
+        symbol = :'foo
+          bar'
+        hash = { 'foo
+          bar': 1 }
+      end
+    RUBY
+  end
+
   it 'handles nested autocorrections' do
     expect_offense(<<~RUBY)
       loop do
