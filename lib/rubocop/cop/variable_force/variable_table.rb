@@ -61,7 +61,7 @@ module RuboCop
                   "at #{node.source_range}, #{node.inspect}"
           end
 
-          mark_variable_as_captured_by_block_if_so(variable)
+          variable.capture_with_block! if captured_by_current_block?(variable)
           variable.assign(node)
         end
 
@@ -87,7 +87,10 @@ module RuboCop
           # So just skip.
           return unless variable
 
-          mark_variable_as_captured_by_block_if_so(variable)
+          if captured_by_current_block?(variable)
+            variable.capture_with_block!
+            variable.reference_in_block!
+          end
           variable.reference!(node)
         end
 
@@ -119,11 +122,8 @@ module RuboCop
 
         private
 
-        def mark_variable_as_captured_by_block_if_so(variable)
-          return unless current_scope.node.any_block_type?
-          return if variable.scope == current_scope
-
-          variable.capture_with_block!
+        def captured_by_current_block?(variable)
+          current_scope.node.any_block_type? && variable.scope != current_scope
         end
       end
     end
