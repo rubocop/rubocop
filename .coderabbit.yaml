@@ -1,0 +1,429 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# How CodeRabbit reviews RuboCop's pull requests. The rules it holds a
+# change to are the ones in AGENTS.md and CONTRIBUTING.md, and the
+# instructions below say where each part of the code tends to go wrong.
+language: en-US
+tone_instructions: >-
+  Terse and concrete. State the defect, the Ruby code that triggers it
+  and what happens. No praise, no summaries of the change, no emojis, no
+  hedging. If you are not sure something is a bug, say what would tell.
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  # The description is written by hand and stays that way.
+  high_level_summary: false
+  collapse_walkthrough: true
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  review_status: false
+  auto_review:
+    enabled: true
+    drafts: false
+  # Only looks at PRs from outside the project. The label says who made
+  # the call, since it can be wrong.
+  slop_detection:
+    enabled: true
+    label: flagged-by-coderabbit
+  # Nothing gets pushed to a branch on the reviewer's initiative.
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  path_filters:
+    # Generated from the cops at release time.
+    - "!docs/modules/ROOT/pages/cops*.adoc"
+    - "!relnotes/**"
+    - "!CHANGELOG.md"
+    - "!Gemfile.lock"
+    - "!assets/**"
+    - "!logo/**"
+    - "!spec/fixtures/**"
+  tools:
+    # CI lints the code with the RuboCop of the branch itself, and a
+    # released one doesn't know the branch's cops or configuration.
+    rubocop:
+      enabled: false
+    # CI runs yamllint and codespell.
+    yamllint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    shellcheck:
+      enabled: true
+    gitleaks:
+      enabled: true
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Imperative mood, under 70 characters, no trailing period, no
+        "feat:" or "fix:" prefix. A leading "[Fix #123]" is fine.
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: Changelog entry
+        mode: warning
+        instructions: >-
+          Pass if the PR changes nothing a user of RuboCop could notice:
+          only specs, CI, .coderabbit.yaml, comments, the manual, or a
+          refactoring with no change in behaviour. Pass as well if it
+          fixes a bug in something added since the last release, as that
+          never shipped. Otherwise each user-visible change must add one
+          file under changelog/, named new_*.md for a feature, fix_*.md
+          for a bug fix or change_*.md for changed behaviour, in the
+          commit that makes the change. The file is a single line of the
+          form "* [#123](https://github.com/rubocop/rubocop/issues/123):
+          Description. ([@username][])", where the link is to the issue
+          being fixed or to this PR, the description is one sentence that
+          ends with a period, and cop names are in backticks. Fail if an
+          entry is missing, breaks that format, is added to CHANGELOG.md
+          directly, or sits in a commit of its own. A PR with several
+          unrelated fixes needs an entry and a commit for each.
+      - name: Specs
+        mode: warning
+        instructions: >-
+          Pass if the PR changes no behaviour of the code under lib/ or
+          config/. A change in behaviour needs an example in the matching
+          spec file (spec/rubocop/cop/<department>/<cop_name>_spec.rb for
+          a cop) that fails without it. A fix for a false positive needs
+          an expect_no_offenses example, a new or changed correction
+          needs expect_correction, and an offense that is deliberately
+          not corrected needs expect_no_corrections. A cop that handles
+          `&.` calls, numbered-parameter blocks or `it` blocks needs an
+          example of each. Fail when an example is missing, naming the
+          behaviour that's untested.
+      - name: Cop configuration and docs
+        mode: warning
+        instructions: >-
+          Pass if the PR adds no cop and no configuration parameter, and
+          renames or removes none. A new cop needs an entry in
+          config/default.yml in alphabetical order within its department,
+          with a Description, "Enabled: pending" (or "Enabled: preview")
+          and "VersionAdded: '<<next>>'", plus a register_cop line in
+          lib/rubocop/cop/<department>.rb. A new parameter of an existing
+          cop, or a changed default, needs "VersionChanged: '<<next>>'"
+          and a mention in the cop's own doc comment, with an @example
+          section for each value of a new style. A renamed, moved or
+          removed cop or parameter needs an entry in
+          config/obsoletion.yml. A new command-line option needs a row in
+          docs/modules/ROOT/pages/usage/cli_reference.adoc. Fail naming
+          what is missing. Fail as well if the PR edits
+          docs/modules/ROOT/pages/cops_*.adoc, which are generated at
+          release time.
+      - name: No new dependency
+        mode: error
+        instructions: >-
+          Fail if the PR adds a runtime dependency to rubocop.gemspec,
+          narrows the version range of one there, raises
+          required_ruby_version, or has a file under lib/ require a
+          library that is neither in the gemspec nor a default gem of
+          Ruby 2.7. Raising the lower bound of rubocop-ast, parser or
+          regexp_parser passes when the PR uses something that version
+          added. An optional integration loaded behind a rescue of
+          LoadError passes, and so do development dependencies in the
+          Gemfile. Pass otherwise.
+  path_instructions:
+    - path: "**"
+      instructions: |
+        RuboCop is a Ruby linter and formatter: cops that inspect an AST
+        (from the parser gem or from Prism, through rubocop-ast) and
+        correct the source, and the machinery that finds files, loads
+        configuration, runs the cops and reports. It runs on Ruby 2.7
+        and newer, on JRuby and on Windows, and analyzes code written
+        for any Ruby from 2.0 up.
+
+        Report, most severe first:
+        1. Bugs: Ruby code that gets a wrong offense, a missed one the
+           change claims to catch, a correction that breaks the code or
+           changes what it does, an error, or a correction loop. Give
+           the code.
+        2. Broken project rules (below, and AGENTS.md).
+        3. A behaviour change with no spec, or with a spec that passes
+           without the change.
+
+        Don't report: style, naming, formatting or method length (CI
+        runs RuboCop on RuboCop), missing comments, "consider
+        extracting" refactorings, defensive nil checks for values that
+        can't be nil, or anything a general Ruby style guide would say.
+        Don't suggest adding a gem. Don't restate what the code does.
+
+        Rules that hold everywhere:
+        - Code under lib/ and spec/ runs on Ruby 2.7. These are
+          findings there: endless methods, hash and argument shorthand
+          (`f(x:)`), anonymous `*`, `**` and `&` forwarding, `it` as a
+          block parameter, `Data`, `expr in pattern` as a condition,
+          and methods added to core classes after 2.7, such as
+          `Hash#except`, `Array#intersect?`, `Enumerable#compact` and
+          `MatchData#match`. Code inside a heredoc that a spec feeds to
+          a cop is source under test and can use any syntax.
+        - Paths are compared and matched on Windows too: no assumption
+          that a path starts with "/", that the separator is "/", or
+          that the filesystem is case sensitive. A rescue of
+          `Errno::EACCES` also names `Errno::EPERM`.
+        - A removed or renamed public method, constant or mixin of
+          `RuboCop::Cop` is a breaking change for the extension gems
+          (rubocop-rails, rubocop-rspec, rubocop-performance and
+          others). Say when a change breaks a name they may use.
+        - Behaviour that isn't ready to be the default goes behind
+          `AllCops: Preview`, read with `preview?`, and both paths have
+          specs. A plain bug fix doesn't.
+        - Prose anywhere doesn't use "--" as a dash.
+    - path: "lib/rubocop/cop/{bundler,gemspec,layout,lint,metrics,migration,naming,security,style}/**/*.rb"
+      instructions: |
+        Cops. For every change, try the code shapes cops usually
+        forget and name the one that breaks:
+        - Calls: `&.` (the pattern must say `call`, not `send`, even
+          with `alias on_csend on_send`), no receiver, `super` and
+          `yield` (no selector), index, setter and operator calls
+          (`a[x]`, `a.b = x`, `a == b`), calls without parentheses,
+          with a block, a block pass, a trailing comma, or a heredoc
+          argument.
+        - Blocks: `do`/`end` and braces, numbered parameters and `it`
+          (`any_block` in patterns, `on_numblock` and `on_itblock`
+          aliased), lambdas and procs.
+        - Definitions: `def self.x` (`any_def`), endless methods,
+          `private def`, methods defined in `class << self`.
+        - Constants: `::Foo` and `Bar::Foo` (`(const {nil? cbase}
+          :Foo)` for a top-level one).
+        - Literals: interpolation, heredocs (the body is not where the
+          node's expression ends), percent literals, a string with
+          escapes (offsets into `value` aren't offsets into the
+          source), multiline forms, frozen-string magic comments.
+        - Context: the node inside a string interpolation, as the
+          condition or the only statement of a modifier form, as an
+          argument of a call without parentheses, in a `rescue` or
+          `ensure`, with a comment on its line or inside its range,
+          sharing its line with other code (`a; b`), under pattern
+          matching, and with CRLF line endings or tabs.
+
+        A correction has to produce code that parses and means the
+        same. Look for: a removed range that holds a comment, a
+        directive or a heredoc body; an inserted expression that needs
+        parentheses where it lands (a hash literal as the first
+        argument of a call without parentheses is read as a block,
+        lower-precedence operators such as `and`, `or`, `not`,
+        ternaries, ranges and assignments); two corrections of one pass
+        that touch overlapping ranges; a correction of a nested node
+        that the correction of its parent also rewrites; whole-line
+        moves when the node shares a line; and a correction this cop or
+        another one undoes on the next pass (an infinite loop). If the
+        meaning can change (the receiver may not be the type the cop
+        assumes, evaluation order, a return value that was used), the
+        cop needs `SafeAutoCorrect: false` and a `@safety` section
+        saying why. A cop that reports code that may be right is
+        `Safe: false`.
+
+        Conventions: `RESTRICT_ON_SEND` with every `on_send`,
+        `extend AutoCorrector` when there's a corrector block, a
+        `@!method` tag above each `def_node_matcher` and
+        `def_node_search`, a search used as a condition named with `?`,
+        node pattern matchers rather than hand-written type checks, and
+        methods defined in the order they're called. The doc comment
+        opens with a sentence that starts with a verb and ends with a
+        period, and every `@example` is valid Ruby with `# bad` and
+        `# good` cases that match what the cop does, for each style.
+        Syntax of a newer Ruby is guarded with
+        `minimum_target_ruby_version` or `target_ruby_version`, and a
+        cop that suggests a method checks that the target Ruby has it.
+        A node whose offense is disabled by a directive keeps its
+        source: a correction that merges neighbours stops there.
+    - path: "lib/rubocop/cop/{mixin,correctors,utils,variable_force,legacy}/**/*.rb"
+      instructions: |
+        Code shared by many cops. A change here changes every cop that
+        includes the mixin or calls the helper: say which cops are
+        affected and whether their specs cover the new behaviour. The
+        code-shape and correction checks for cops apply. Extension gems
+        include these mixins as well, so a changed method signature or
+        return value is a breaking change unless the old one keeps
+        working. `VariableForce` tracks scopes, assignments and
+        references: check branches, loops, blocks that may run zero
+        times or several, `rescue` and `ensure`, `retry`, pattern
+        matching captures, and `binding` calls.
+    - path: "lib/rubocop/cop/{base,cop,team,commissioner,corrector,registry,offense,severity,force,badge,autocorrect_logic,ignored_node,lazy_loader,message_annotator,exclude_limit}.rb"
+      instructions: |
+        The engine that runs cops and applies corrections. Hot code: the
+        commissioner walks every node of every file, so an allocation,
+        a config lookup or a regexp per node is a finding unless it's
+        cached. Cops are instantiated per file and callbacks are found
+        by method name, lazy loading registers cops before their files
+        are required, and extension gems subclass `Base` and call the
+        registry: a change to load order, to callback dispatch or to a
+        public method's contract needs a note on what it breaks.
+        Corrections from several cops are merged per pass and the file
+        is inspected again: check conflicting ranges, cops marked
+        `autocorrect_incompatible_with`, directives that disable an
+        offense (it must not be corrected), `--disable-uncorrectable`,
+        and that the loop ends. An offense location may come from an
+        embedded source (ERB and Markdown extractors), where positions
+        are mapped back to the original file.
+    - path: "lib/rubocop/cop/internal_affairs/**/*.rb"
+      instructions: |
+        Cops that lint RuboCop's own cops. A new or stricter one flags
+        existing code: the PR has to fix what it flags, in lib/ and in
+        the extension gems' usual patterns, or say why not.
+    - path: "{config/default.yml,config/obsoletion.yml,config/internal_affairs.yml}"
+      instructions: |
+        default.yml is the reference for every cop. Entries are in
+        alphabetical order within a department. A new cop is
+        `Enabled: pending` with `VersionAdded: '<<next>>'`; a changed
+        default or a new parameter gets `VersionChanged: '<<next>>'`.
+        A changed default for an existing cop is a breaking change
+        outside a major release: it goes in a `Preview` section
+        instead. No `Severity` that restates the department's default.
+        `SupportedStyles` lists every value the cop accepts and the
+        cop's code handles each one. `Safe: false` and
+        `SafeAutoCorrect: false` match the `@safety` section of the
+        cop. `Include` and `Exclude` patterns are matched against paths
+        relative to the project. A removed or renamed cop or parameter
+        has an entry in obsoletion.yml, with a message that says what
+        to use instead.
+    - path: "lib/rubocop/{config,config_*,cache_config,comment_config,directive_comment,magic_comment,remote_config,feature_loader,lockfile,target_ruby,plugin,file_patterns,path_util,yaml_duplication_checker}{.rb,/**/*.rb}"
+      instructions: |
+        Configuration. A .rubocop.yml can inherit through
+        `inherit_from` (local files, globs, URLs), `inherit_gem`,
+        `inherit_mode`, a parent directory, the user's home and
+        plugins, and a directory can have its own. For a change here,
+        say which of these it gets wrong: relative paths are relative
+        to the file that names them, `Exclude` and `Include` merge or
+        override depending on `inherit_mode`, a department setting
+        applies to its cops unless they say otherwise,
+        `DisabledByDefault`, `EnabledByDefault` and `NewCops` change
+        what an unset `Enabled` means, and an unknown cop or parameter
+        is a warning or an error with the file named. YAML is loaded
+        safely: no new permitted class without a reason, and ERB in a
+        config file runs before parsing. A remote config is cached and
+        the network may be down. Directive comments
+        (`rubocop:disable`, `enable`, `todo`, `push`, `pop`) are parsed
+        from comments only, never from strings or heredocs, and a
+        change to how their ranges are computed needs the
+        `Lint/RedundantCopDisableDirective` and
+        `Lint/MissingCopEnableDirective` specs checked. Config objects
+        are shared between threads and files: no mutation after
+        loading.
+    - path: "lib/rubocop/{cli,options,runner,result_cache,cached_data,target_finder,file_finder,changed_files,offense_limit,arguments_env,arguments_file,project_index_loader,todo_audit}{.rb,/**/*.rb}"
+      instructions: |
+        The command line and the run. Check a new or changed option
+        against: `--stdin`, `--parallel` (an option that isn't listed
+        in the parallel defaults turns parallel runs off, and state
+        doesn't cross process boundaries), the result cache (anything
+        that changes the offenses has to be part of the cache key, or
+        the run has to skip the cache), `--auto-gen-config` and
+        `--regenerate-todo`, `-a` and `-A`, server mode (the server
+        process keeps state between runs and has the environment of
+        whoever started it), and the exit code. Options that can't work
+        together are rejected with a message that names both. Target
+        finding follows `Include`, `Exclude`, `--force-exclusion`,
+        hidden files, symlinks and files named on the command line,
+        and it's the slow part of a run on a big repository: no extra
+        directory walk or `File.stat` per file. Output that scripts
+        parse (exit codes, the JSON formatter, `--show-cops`) is a
+        public interface.
+    - path: "lib/rubocop/formatter/**/*.rb"
+      instructions: |
+        Formatters. Their output is parsed by editors, CI services and
+        scripts, so a changed format is a breaking change unless the
+        formatter is new. Check paths (relative to the working
+        directory, absolute outside it), offenses that were corrected,
+        that can be corrected, or that are disabled, multiline
+        messages, non-ASCII source, an empty run, an interrupted run,
+        output to a file, and several formatters at once. Color only
+        when the output is a terminal.
+    - path: "lib/rubocop/{lsp,server,mcp}/**/*.rb"
+      instructions: |
+        Long-running processes: the language server, the server mode
+        behind `--server` and the MCP server. State outlives a request,
+        so look for configuration or caches that go stale when files
+        change, an exception that takes the process down instead of
+        failing the request, output written to stdout that corrupts
+        the protocol stream, and resources that are never released.
+        LSP positions count UTF-16 code units, RuboCop's columns count
+        characters. The server mode passes arguments, the working
+        directory and the environment from the client: a setting read
+        from the environment at startup is the server's, not the
+        client's. Sockets and pid files live in a cache directory that
+        may be shared or read-only, and there's no fork on Windows and
+        JRuby. A path from a client is checked before a file is read or
+        written.
+    - path: "spec/**"
+      instructions: |
+        RSpec, run on Ruby 2.7 to head, JRuby, Windows, and once more
+        with Prism as the parser. In `expect_offense` the carets sit
+        exactly under the offending code and the message follows them;
+        `expect_correction` follows it in the same example, and an
+        offense with no correction says `expect_no_corrections`. Check
+        that a new example would fail without the change it comes
+        with, and that the examples cover the shapes the cop
+        instructions list rather than several variations of one. Syntax
+        of a newer Ruby needs the version tag (`:ruby33` and so on),
+        and an example that only holds for one parser says so. Stub
+        cops are built with `stub_cop_class` on `Base`, never by
+        inheriting from the deprecated `RuboCop::Cop::Cop` (CI turns
+        its warning into a failure). Specs that write files use
+        `:isolated_environment`, and nothing depends on the order of
+        examples, on the machine's environment variables or on a
+        terminal.
+    - path: "docs/**"
+      instructions: |
+        The manual, in AsciiDoc for Antora. Check it against the code
+        in the same PR: an option, cop, parameter or default the page
+        names has to exist and do what the page says, and YAML and Ruby
+        listings have to be valid. A cross-page xref anchor is the
+        heading lowercased with everything but letters removed, unless
+        the heading has an explicit one. The cops_*.adoc pages are
+        generated and aren't edited by hand. Don't comment on prose
+        style.
+    - path: "changelog/**"
+      instructions: |
+        One file per change, a single line: "* [#123](link): One
+        sentence that says what changed for the user. ([@username][])".
+        The file name starts with new_, fix_ or change_ and matches
+        what the entry is. The link is to the issue fixed or to the
+        PR. Cop names and code are in backticks.
+    - path: ".github/workflows/**"
+      instructions: |
+        Third-party actions pinned to a version, no secrets in pull
+        request jobs, least permissions. The spec matrix keeps Ruby
+        2.7, the oldest supported version, as well as JRuby, Windows
+        and the Prism job. Jobs that can hang have a timeout.
+
+chat:
+  art: false
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - CONTRIBUTING.md
+      - docs/modules/ROOT/pages/development.adoc
+      - docs/modules/ROOT/pages/versioning.adoc
+  learnings:
+    scope: local
+  web_search:
+    enabled: true
