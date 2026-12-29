@@ -134,8 +134,9 @@ module RuboCop
 
         def autocorrect_from_percent(corrector, node)
           percent_rhs = node.first_argument
-          args = case percent_rhs.type
-                 when :array, :hash
+          args = if percent_rhs.array_type? && percent_rhs.percent_literal?
+                   "*#{percent_rhs.source}"
+                 elsif percent_rhs.type?(:array, :hash)
                    percent_rhs.children.map(&:source).join(', ')
                  else
                    percent_rhs.source
