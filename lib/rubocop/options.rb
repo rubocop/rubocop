@@ -124,6 +124,9 @@ module RuboCop
           end
           @options[:changed] = revision || ChangedFiles::DEFAULT_REVISION
         end
+        option(opts, '--changed-lines') do
+          @options[:changed] ||= ChangedFiles::DEFAULT_REVISION
+        end
         option(opts, '-s', '--stdin FILE')
         option(opts, '--editor-mode')
         option(opts, '-P', '--[no-]parallel')
@@ -436,6 +439,7 @@ module RuboCop
       validate_lsp_and_editor_mode
       validate_diff
       validate_changed_and_stdin
+      validate_changed_lines
       validate_enable_all_cops_and_disable_all_cops
       disable_parallel_when_invalid_option_combo
 
@@ -494,7 +498,16 @@ module RuboCop
     def validate_changed_and_stdin
       return unless @options.key?(:changed) && @options.key?(:stdin)
 
-      raise OptionArgumentError, '--changed cannot be used with --stdin.'
+      option = @options.key?(:changed_lines) ? '--changed-lines' : '--changed'
+
+      raise OptionArgumentError, "#{option} cannot be used with --stdin."
+    end
+
+    # The todo file would cover only part of each file's offenses.
+    def validate_changed_lines
+      return unless @options.key?(:changed_lines) && @options.key?(:auto_gen_config)
+
+      raise OptionArgumentError, '--changed-lines cannot be used with --auto-gen-config.'
     end
 
     def validate_lsp_and_editor_mode
@@ -668,6 +681,9 @@ module RuboCop
                                          'revision, defaulting to HEAD. Untracked files',
                                          'count as changed. Pass a revision with',
                                          '`--changed=REVISION`.'],
+      changed_lines:                    ['Like `--changed`, and report only the offenses',
+                                         'on the lines that differ. Autocorrection is',
+                                         'limited to those offenses.'],
       force_default_config:             ['Use default configuration even if configuration',
                                          'files are present in the directory tree.'],
       format:                           ['Choose an output formatter. This option',

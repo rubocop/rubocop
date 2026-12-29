@@ -434,7 +434,9 @@ module RuboCop
         (@options[:cache] == 'true' ||
          (@options[:cache] != 'false' && @config_store.for_pwd.for_all_cops['UseCache'])) &&
         # We can't cache results from code which is piped in to stdin
-        !@options[:stdin]
+        !@options[:stdin] &&
+        # Which lines changed depends on the state of the repository.
+        !@options[:changed_lines]
     end
 
     def save_in_cache(cache, offenses)
@@ -766,9 +768,21 @@ module RuboCop
                              raise RuboCop::Error, "No such file or directory: #{file}"
                            end
                          end
+      equip(processed_source, file, config)
+    end
+
+    # Hands a source what the cops will want to know about it.
+    def equip(processed_source, file, config)
       processed_source.config = config
       processed_source.registry = mobilized_cop_classes(config)
+      processed_source.changed_lines = changed_lines&.in(file, processed_source.raw_source)
       processed_source
+    end
+
+    def changed_lines
+      return unless @options[:changed_lines]
+
+      @changed_lines ||= ChangedLines.new(@options[:changed])
     end
 
     # A Cop::Team instance is stateful and may change when inspecting.

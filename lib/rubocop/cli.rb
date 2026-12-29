@@ -11,7 +11,7 @@ module RuboCop
     STATUS_ERROR       = 2
     STATUS_INTERRUPTED = Signal.list['INT'] + 128
     DEFAULT_PARALLEL_OPTIONS = %i[
-      color config debug display_cop_names display_style_guide display_time
+      changed changed_lines color config debug display_cop_names display_style_guide display_time
       display_only_fail_level_offenses display_only_failed editor_mode except extra_details
       fail_level fix_layout force_exclusion format formatters ignore_disable_comments lint
       max_offenses_per_cop only only_guide_cops out preview report_unused_todo_entries

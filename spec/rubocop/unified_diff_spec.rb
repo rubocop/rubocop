@@ -151,4 +151,46 @@ RSpec.describe RuboCop::UnifiedDiff do
        line 4003
     DIFF
   end
+
+  describe '#follow' do
+    def follow(old_source, new_source, lines)
+      described_class.new('example.rb', old_source, new_source).follow(lines.to_set)
+    end
+
+    it 'keeps the lines of identical sources' do
+      expect(follow("a\nb\n", "a\nb\n", [2])).to eq(Set[2])
+    end
+
+    it 'shifts a line that lines were inserted before' do
+      expect(follow("a\nb\n", "x\ny\na\nb\n", [2])).to eq(Set[4])
+    end
+
+    it 'shifts a line that lines were deleted before' do
+      expect(follow("a\nb\nc\n", "c\n", [3])).to eq(Set[1])
+    end
+
+    it 'leads to the line that replaced a line' do
+      expect(follow("a\nb\nc\n", "a\nB\nc\n", [2])).to eq(Set[2])
+    end
+
+    it 'pairs the lines of a replacement of the same length' do
+      expect(follow("a\nb\nc\nd\n", "a\nB\nC\nd\n", [3])).to eq(Set[3])
+    end
+
+    it 'leads to every line of a replacement of another length' do
+      expect(follow("a\nb\nc\n", "a\nB1\nB2\nc\n", [2])).to eq(Set[2, 3])
+    end
+
+    it 'does not lead to a replacement of other lines' do
+      expect(follow("a\nb\nc\n", "a\nB\nc\n", [1, 3])).to eq(Set[1, 3])
+    end
+
+    it 'does not lead to inserted lines' do
+      expect(follow("a\nb\n", "a\nx\nb\n", [1, 2])).to eq(Set[1, 3])
+    end
+
+    it 'loses a line that was deleted' do
+      expect(follow("a\nb\nc\n", "a\nc\n", [2])).to be_empty
+    end
+  end
 end

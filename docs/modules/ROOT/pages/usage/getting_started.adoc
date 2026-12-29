@@ -146,12 +146,47 @@ Finding the merge base takes history from both branches, so a shallow clone
 (the default for many CI checkouts) has to be deepened first, or git fails with
 `no merge base`.
 
-NOTE: The whole file is inspected, not just the lines that changed, so a file you
-touched can still report an offense from a part you did not write. Tools like
-https://github.com/prontolabs/pronto[Pronto] exist for line-level filtering.
-
 In a repository without any commits every file counts as changed, and outside a
 git repository `--changed` reports the error rather than guessing.
+
+[#changed-lines]
+=== Only the Changed Lines
+
+`--changed` inspects the whole of each file, so a file you touched still reports
+the offenses in the parts you didn't write. `--changed-lines` leaves those out
+and reports an offense only when it's on a line that differs from the revision:
+
+[source,sh]
+----
+# Offenses on the lines you have modified since the last commit
+$ rubocop --changed-lines
+
+# Offenses on the lines that differ from the tip of main
+$ rubocop --changed=main --changed-lines
+----
+
+It implies `--changed`, and the lines are the ones `git diff` reports for the
+revision `--changed` is given. In a new file every line counts as changed, and
+that includes a file that was renamed. An offense that spans several lines,
+like a method that is too long, is reported when any of its lines changed, so
+growing a long method is caught although the line with its `def` stayed the
+same. An offense about the file as a whole, like a badly named file, is only
+reported for a new file.
+
+Autocorrection leaves the other offenses alone too, which keeps the diff of a
+small change small. A correction sometimes rewrites more than the line its
+offense is on, and the other lines it rewrites don't count as changed
+afterwards. The price is that a correction can leave its surroundings
+inconsistent: fixing the indentation of one changed line doesn't fix the lines
+below it that were indented the same way.
+
+What it can't see is an offense that a change causes somewhere else. Removing
+the last use of a variable makes its assignment useless, and that assignment is
+on a line that didn't change. Syntax errors are the exception and are reported
+wherever they are. A full `rubocop --changed` before merging catches the rest.
+
+`--changed-lines` skips the result cache, and can't be combined with `--stdin`
+or `--auto-gen-config`.
 
 == Editor Integration
 

@@ -89,6 +89,9 @@ RSpec.describe RuboCop::Options, :isolated_environment do
                                                revision, defaulting to HEAD. Untracked files
                                                count as changed. Pass a revision with
                                                `--changed=REVISION`.
+                  --changed-lines              Like `--changed`, and report only the offenses
+                                               on the lines that differ. Autocorrection is
+                                               limited to those offenses.
               -s, --stdin FILE                 Pipe source from STDIN, using FILE in offense
                                                reports. This is useful for editor integration.
                   --editor-mode                Optimize real-time feedback in editors,
