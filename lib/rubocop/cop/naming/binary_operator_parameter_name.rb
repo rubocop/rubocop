@@ -35,7 +35,7 @@ module RuboCop
                 next unless lvar_location.source == arg.source
                 next if shadowed?(lvar, arg.source, node)
 
-                corrector.replace(lvar_location, 'other')
+                rename(corrector, lvar)
               end
             end
           end
@@ -61,6 +61,14 @@ module RuboCop
         def redeclares?(block, name)
           block.arguments.any? do |argument|
             argument.respond_to?(:name) && argument.name.to_s == name
+          end
+        end
+
+        def rename(corrector, lvar)
+          if lvar.parent.pair_type? && lvar.parent.value_omission?
+            corrector.insert_after(lvar.parent, ' other')
+          else
+            corrector.replace(lvar.loc.name, 'other')
           end
         end
       end
