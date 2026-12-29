@@ -300,6 +300,22 @@ RSpec.describe RuboCop::Cop::Style::AccessorGrouping, :config do
       RUBY
     end
 
+    it 'does not register an offense for an accessor in a numbered parameter block', :ruby27 do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          NAMES.each { attr_reader _1 }
+        end
+      RUBY
+    end
+
+    it 'does not register an offense for an accessor in an `it` block', :ruby34 do
+      expect_no_offenses(<<~RUBY)
+        class Foo
+          NAMES.each { attr_reader it }
+        end
+      RUBY
+    end
+
     context 'when constant is used in accessor' do
       it 'registers and corrects an offense considering ordering of constant' do
         expect_offense(<<~RUBY)
@@ -558,6 +574,46 @@ RSpec.describe RuboCop::Cop::Style::AccessorGrouping, :config do
           included do
             attr_reader :bar
             attr_reader :baz
+          end
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects a grouped accessor in a numbered parameter block', :ruby27 do
+      expect_offense(<<~RUBY)
+        class Foo
+          NAMES.each do
+            attr_reader _1, :bar
+            ^^^^^^^^^^^^^^^^^^^^ Use one attribute per `attr_reader`.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        class Foo
+          NAMES.each do
+            attr_reader _1
+            attr_reader :bar
+          end
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects a grouped accessor in an `it` block', :ruby34 do
+      expect_offense(<<~RUBY)
+        class Foo
+          NAMES.each do
+            attr_reader it, :bar
+            ^^^^^^^^^^^^^^^^^^^^ Use one attribute per `attr_reader`.
+          end
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        class Foo
+          NAMES.each do
+            attr_reader it
+            attr_reader :bar
           end
         end
       RUBY
