@@ -168,6 +168,10 @@ RSpec.describe RuboCop::Config do
             CountAsOne: array
           Layout/ExtraSpacing:
             AllowForAlignment: 3
+          Layout/IndentationStyle:
+            IndentationWidth: wide
+          Naming/FileName:
+            Regex: [foo]
         YAML
       end
 
@@ -178,6 +182,8 @@ RSpec.describe RuboCop::Config do
           Warning: Metrics/MethodLength/Max in .rubocop.yml is supposed to be a number and "ten" is not.
           Warning: Metrics/MethodLength/CountAsOne in .rubocop.yml is supposed to be an array and "array" is not.
           Warning: Layout/ExtraSpacing/AllowForAlignment in .rubocop.yml is supposed to be a boolean and 3 is not.
+          Warning: Layout/IndentationStyle/IndentationWidth in .rubocop.yml is supposed to be a number and "wide" is not.
+          Warning: Naming/FileName/Regex in .rubocop.yml is supposed to be a regexp and ["foo"] is not.
         OUTPUT
       end
     end
@@ -251,6 +257,8 @@ RSpec.describe RuboCop::Config do
           AllCops:
             SuggestExtensions: false
             TargetRubyVersion: 3.3
+            CacheRootDirectory: tmp/cache
+            StringLiteralsFrozenByDefault: true
           Metrics/MethodLength:
             Max: 20
             CountAsOne: [array]
@@ -266,6 +274,10 @@ RSpec.describe RuboCop::Config do
             DebuggerMethods: [my_debugger]
           Naming/FileName:
             Regex: !ruby/regexp /foo/
+          Style/MagicCommentFormat:
+            ValueCapitalization: lowercase
+          Layout/CaseIndentation:
+            IndentationWidth: ~
           Style/WordArray:
             MinSize: ~
             WordRegex: '\A\w+\z'

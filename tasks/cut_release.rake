@@ -96,6 +96,7 @@ namespace :cut_release do
 
     update_cop_versions(old_version, new_version)
     Rake::Task['update_cops_documentation'].invoke
+    Rake::Task['update_config_schema'].invoke
     update_readme(new_version)
     update_docs(old_version, new_version)
     update_issue_template(old_version, new_version)

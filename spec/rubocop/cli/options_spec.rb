@@ -1738,6 +1738,17 @@ RSpec.describe 'RuboCop::CLI options', :isolated_environment do # rubocop:disabl
     end
   end
 
+  describe '--show-config-schema' do
+    let(:schema) { JSON.parse($stdout.string) }
+
+    it 'prints a JSON schema for the configuration' do
+      expect(cli.run(['--show-config-schema'])).to eq(0)
+      expect(schema['$schema']).to eq('http://json-schema.org/draft-07/schema#')
+      expect(schema['properties']['Style/StringLiterals']['properties']['EnforcedStyle'])
+        .to include('default' => 'single_quotes')
+    end
+  end
+
   describe '--show-docs-url' do
     let(:stdout) { $stdout.string }
     let(:stderr) { $stderr.string }

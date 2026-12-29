@@ -28,6 +28,7 @@ module RuboCop
     CONFIG_CHECK_AUTOCORRECTS = %w[always contextual disabled].freeze
     BOOLEANS = [true, false].freeze
     # The values a parameter takes, and how to describe them in an error message.
+    # @api private
     CONFIG_CHECK_VALUES = {
       'Enabled' => [[*BOOLEANS, *CONFIG_CHECK_DEPARTMENTS], 'a boolean'],
       'Safe' => [BOOLEANS, 'a boolean'],
@@ -36,14 +37,22 @@ module RuboCop
                         '`always`, `contextual`, `disabled`, or a boolean']
     }.freeze
     PATH_PARAMS = %w[Include Exclude].freeze
-    # Parameters that take more kinds of values than their default shows.
+    # Parameters that take more kinds of values than their default shows, and
+    # the ones that have no default to show any.
     PARAMETER_TYPES = {
-      'AllCops' => { 'SuggestExtensions' => %i[hash boolean] },
+      'AllCops' => { 'SuggestExtensions' => %i[hash boolean],
+                     'CacheRootDirectory' => %i[string],
+                     'TargetRubyVersion' => %i[number string],
+                     'StringLiteralsFrozenByDefault' => %i[boolean] },
       'Layout/EmptyLineBetweenDefs' => { 'NumberOfEmptyLines' => %i[number array] },
       'Layout/LineLength' => { 'AllowHeredoc' => %i[boolean array] },
       'Lint/Debugger' => { 'DebuggerMethods' => %i[hash array],
-                           'DebuggerRequires' => %i[hash array] }
+                           'DebuggerRequires' => %i[hash array] },
+      'Naming/FileName' => { 'Regex' => %i[regexp] },
+      'Style/MagicCommentFormat' => { 'ValueCapitalization' => %i[string] }
     }.freeze
+    # Parameters that many cops have, with no default in any of them.
+    SHARED_PARAMETER_TYPES = { 'IndentationWidth' => %i[number] }.freeze
     TYPE_DESCRIPTIONS = {
       boolean: 'a boolean', number: 'a number', string: 'a string', regexp: 'a regexp',
       array: 'an array', hash: 'a hash'
@@ -51,8 +60,30 @@ module RuboCop
     PRISM_PARSER_ENGINES = %i[parser_prism prism].freeze
     PARSER_GEM_ENGINES = %i[parser_whitequark parser_prism].freeze
     private_constant :CONFIG_CHECK_KEYS, :CONFIG_CHECK_DEPARTMENTS, :PATH_PARAMS, :BOOLEANS,
-                     :CONFIG_CHECK_VALUES, :PARAMETER_TYPES, :TYPE_DESCRIPTIONS,
+                     :PARAMETER_TYPES, :SHARED_PARAMETER_TYPES, :TYPE_DESCRIPTIONS,
                      :PRISM_PARSER_ENGINES, :PARSER_GEM_ENGINES
+
+    class << self
+      # The kinds of values a parameter takes: the ones listed for it, or else
+      # the kind its default value is. Empty when nothing says.
+      # @api private
+      def parameter_types(section, param, default)
+        PARAMETER_TYPES.dig(section, param) || SHARED_PARAMETER_TYPES[param] ||
+          [type_of(default)].compact
+      end
+
+      # @api private
+      def type_of(value)
+        case value
+        when true, false then :boolean
+        when Numeric then :number
+        when String, Symbol then :string
+        when Regexp then :regexp
+        when Array then :array
+        when Hash then :hash
+        end
+      end
+    end
 
     def_delegators :@config, :smart_loaded_path, :for_all_cops
 
@@ -431,7 +462,7 @@ module RuboCop
       own_section(name).each do |param, value|
         next if value.nil? || untyped_parameter?(param)
 
-        types = PARAMETER_TYPES.dig(name, param) || [type_of(defaults[param])].compact
+        types = self.class.parameter_types(name, param, defaults[param])
         yield param, value, types unless types.empty? || accepted_by?(types, value)
       end
     end
@@ -452,20 +483,9 @@ module RuboCop
     end
 
     def accepted_by?(types, value)
-      type = type_of(value)
+      type = self.class.type_of(value)
 
       types.include?(type) || (type == :string && types.include?(:regexp))
-    end
-
-    def type_of(value)
-      case value
-      when true, false then :boolean
-      when Numeric then :number
-      when String, Symbol then :string
-      when Regexp then :regexp
-      when Array then :array
-      when Hash then :hash
-      end
     end
 
     def validate_enforced_styles(valid_cop_names) # rubocop:todo Metrics/AbcSize
