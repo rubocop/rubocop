@@ -216,6 +216,37 @@ RSpec.describe RuboCop::Cop::Style::MultilineIfModifier, :config do
         end
       RUBY
     end
+
+    it 'does not insert whitespace into multiline regexp and symbol literals' do
+      expect_offense(<<~RUBY)
+        items = [
+        ^^^^^^^^^ Favor a normal if-statement over a modifier clause in a multiline statement.
+          /foo
+          bar/,
+          /[foo
+          bar]/x,
+          :'foo
+          bar',
+          { 'foo
+          bar': 1 }
+        ] if cond
+      RUBY
+
+      expect_correction(<<~RUBY)
+        if cond
+          items = [
+            /foo
+          bar/,
+            /[foo
+          bar]/x,
+            :'foo
+          bar',
+            { 'foo
+          bar': 1 }
+          ]
+        end
+      RUBY
+    end
   end
 
   context 'unless guard clause' do
@@ -279,6 +310,37 @@ RSpec.describe RuboCop::Cop::Style::MultilineIfModifier, :config do
             [
             ]
           end
+        end
+      RUBY
+    end
+
+    it 'does not insert whitespace into multiline regexp and symbol literals' do
+      expect_offense(<<~RUBY)
+        items = [
+        ^^^^^^^^^ Favor a normal unless-statement over a modifier clause in a multiline statement.
+          /foo
+          bar/,
+          /[foo
+          bar]/x,
+          :'foo
+          bar',
+          { 'foo
+          bar': 1 }
+        ] unless cond
+      RUBY
+
+      expect_correction(<<~RUBY)
+        unless cond
+          items = [
+            /foo
+          bar/,
+            /[foo
+          bar]/x,
+            :'foo
+          bar',
+            { 'foo
+          bar': 1 }
+          ]
         end
       RUBY
     end
