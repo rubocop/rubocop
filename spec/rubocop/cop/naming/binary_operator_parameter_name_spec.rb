@@ -89,6 +89,29 @@ RSpec.describe RuboCop::Cop::Naming::BinaryOperatorParameterName, :config do
     RUBY
   end
 
+  it 'registers an offense but does not correct when a block parameter is named `other`' do
+    expect_offense(<<~RUBY)
+      def -(list)
+            ^^^^ When defining the `-` operator, name its argument `other`.
+        @tags.reject { |other| list.include?(other) }
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a local variable is named `other`' do
+    expect_offense(<<~RUBY)
+      def -(o)
+            ^ When defining the `-` operator, name its argument `other`.
+        other = o.dup
+        o.equal?(other)
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
   it 'registers an offense and corrects when assigned to argument in method body' do
     expect_offense(<<~RUBY)
       def +(arg)
