@@ -79,14 +79,15 @@ module RuboCop
         end
 
         def verbatim_lines_in(body)
-          body.each_node(:any_str).filter_map { |str| verbatim_line_range(str) }.flat_map(&:to_a)
+          body.each_node(:any_str, :any_sym, :regexp)
+              .filter_map { |str| verbatim_line_range(str) }.flat_map(&:to_a)
         end
 
-        # The indentation of a line that starts inside a string is part of the
-        # string. Only squiggly heredocs strip it from their bodies, and a `<<`
-        # terminator has to stay at the start of its line.
+        # The indentation of a line that starts inside a string, symbol or regexp
+        # is part of it. Only squiggly heredocs strip it from their bodies, and
+        # a `<<` terminator has to stay at the start of its line.
         def verbatim_line_range(str)
-          if str.heredoc?
+          if str.any_str_type? && str.heredoc?
             str.loc.heredoc_body.line..str.loc.heredoc_end.line unless str.source.start_with?('<<~')
           elsif str.loc?(:begin) && str.loc?(:end)
             (str.first_line + 1)..str.last_line
