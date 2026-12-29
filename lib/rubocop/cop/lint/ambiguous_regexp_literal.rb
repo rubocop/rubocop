@@ -56,7 +56,14 @@ module RuboCop
           node = processed_source.ast.each_node(:regexp).find do |regexp_node|
             regexp_node.source_range.begin_pos == diagnostic.location.begin_pos
           end
-          find_offense_node(node.parent, node)
+          find_keyword_node(node) || find_offense_node(node.parent, node)
+        end
+
+        # Finds the `defined?`, `super` or `yield` whose operand or arguments start with the regexp.
+        def find_keyword_node(regexp_node)
+          regexp_node.each_ancestor(:defined?, :super, :yield).find do |node|
+            node.first_argument.source_range.begin_pos == regexp_node.source_range.begin_pos
+          end
         end
 
         def find_offense_node(node, regexp_receiver)
