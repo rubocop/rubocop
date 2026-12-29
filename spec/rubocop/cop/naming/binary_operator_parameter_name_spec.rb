@@ -89,6 +89,103 @@ RSpec.describe RuboCop::Cop::Naming::BinaryOperatorParameterName, :config do
     RUBY
   end
 
+  it 'registers an offense but does not correct when a block parameter is named `other`' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        bar { |other| foo.baz(other) }
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a local variable is named `other`' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        other = foo.bar
+        foo.baz(other)
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a pattern variable is named `other`', :ruby27 do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        case bar
+        in [other] then foo
+        end
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a named capture is named `other`' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        /(?<other>bar)/ =~ baz
+        foo
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense but does not correct when a method named `other` is called' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        other - foo
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'registers an offense and corrects when a method named `other` is called with a receiver or arguments' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        self.other - other(foo)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def -(other)
+        self.other - other(other)
+      end
+    RUBY
+  end
+
+  it 'registers an offense and corrects when `other` is used in another method' do
+    expect_offense(<<~RUBY)
+      def -(foo)
+            ^^^ When defining the `-` operator, name its argument `other`.
+        foo
+      end
+
+      def bar(other)
+        other
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def -(other)
+        other
+      end
+
+      def bar(other)
+        other
+      end
+    RUBY
+  end
+
   it 'registers an offense and corrects when assigned to argument in method body' do
     expect_offense(<<~RUBY)
       def +(arg)

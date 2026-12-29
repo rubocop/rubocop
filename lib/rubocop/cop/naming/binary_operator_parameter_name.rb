@@ -26,9 +26,14 @@ module RuboCop
           (def [#op_method? $_] (args $(arg [!:other !:_other])) _)
         PATTERN
 
+        # @!method calls_other?(node)
+        def_node_search :calls_other?, '(send nil? :other)'
+
         def on_def(node)
           op_method_candidate?(node) do |name, arg|
             add_offense(arg, message: format(MSG, opr: name)) do |corrector|
+              next if calls_other?(node) || other_variable?(node)
+
               corrector.replace(arg, 'other')
               node.each_descendant(:lvar, :lvasgn) do |lvar|
                 lvar_location = lvar.loc.name
@@ -47,6 +52,14 @@ module RuboCop
           return false if EXCLUDED.include?(name)
 
           !/\A[[:word:]]/.match?(name) || OP_LIKE_METHODS.include?(name)
+        end
+
+        def other_variable?(def_node)
+          processed_source.variable_analysis.variables.any? do |variable|
+            next false if variable.name != :other
+
+            def_node.source_range.contains?(variable.declaration_node.source_range)
+          end
         end
 
         # A reference is shadowed when an enclosing block within the method redeclares the
