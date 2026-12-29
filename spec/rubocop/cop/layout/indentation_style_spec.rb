@@ -103,6 +103,19 @@ RSpec.describe RuboCop::Cop::Layout::IndentationStyle, :config do
       RUBY
     end
 
+    it 'accepts leading whitespace inside multiline regexp and symbol literals' do
+      expect_no_offenses(<<~RUBY)
+        pattern = /foo
+        \tbar/
+        extended = /[foo
+        \tbar]/x
+        symbol = :'foo
+        \tbar'
+        hash = { 'foo
+        \tbar': 1 }
+      RUBY
+    end
+
     context 'custom indentation width' do
       let(:cop_config) { { 'IndentationWidth' => 3, 'EnforcedStyle' => 'spaces' } }
 
@@ -239,6 +252,19 @@ RSpec.describe RuboCop::Cop::Layout::IndentationStyle, :config do
 
       expect_correction(<<~RUBY)
         \t(x = "\t")
+      RUBY
+    end
+
+    it 'accepts leading whitespace inside multiline regexp and symbol literals' do
+      expect_no_offenses(<<~RUBY)
+        pattern = /foo
+          bar/
+        extended = /[foo
+          bar]/x
+        symbol = :'foo
+          bar'
+        hash = { 'foo
+          bar': 1 }
       RUBY
     end
 

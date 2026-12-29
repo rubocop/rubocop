@@ -43,14 +43,14 @@ module RuboCop
         MSG = '%<type>s detected in indentation.'
 
         def on_new_investigation
-          str_ranges = nil
+          literal_ranges = nil
 
           processed_source.lines.each.with_index(1) do |line, lineno|
             next unless (range = find_offense(line, lineno))
 
             # Perform costly calculation only when needed.
-            str_ranges ||= string_literal_ranges(processed_source.ast)
-            next if in_string_literal?(str_ranges, range)
+            literal_ranges ||= literal_ranges_for(processed_source.ast)
+            next if in_literal?(literal_ranges, range)
 
             add_offense(range) { |corrector| autocorrect(corrector, range) }
           end
@@ -88,21 +88,20 @@ module RuboCop
           end)
         end
 
-        def in_string_literal?(ranges, tabs_range)
-          ranges.any? { |range| range.contains?(tabs_range) }
+        def in_literal?(ranges, indentation_range)
+          ranges.any? { |range| range.contains?(indentation_range) }
         end
 
-        def string_literal_ranges(ast)
-          # which lines start inside a string literal?
+        def literal_ranges_for(ast)
           return [] if ast.nil?
 
           ranges = Set.new
-          ast.each_node(:any_str) do |str|
-            loc = str.location
+          ast.each_node(:any_str, :any_sym, :regexp) do |node|
+            loc = node.location
 
-            if str.heredoc?
+            if node.any_str_type? && node.heredoc?
               ranges << loc.heredoc_body.join(loc.heredoc_end.begin)
-            elsif str.loc?(:begin)
+            elsif node.loc?(:begin)
               ranges << loc.expression
             end
           end
