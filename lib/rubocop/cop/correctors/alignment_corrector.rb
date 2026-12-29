@@ -123,13 +123,13 @@ module RuboCop
         end
 
         def string_ranges(node)
-          node.each_node(:any_str).filter_map { |n| inside_string_range(n) }
+          node.each_node(:any_str, :any_sym, :regexp).filter_map { |n| inside_string_range(n) }
         end
 
         def inside_string_range(node)
           loc = node.location
 
-          if node.heredoc?
+          if node.any_str_type? && node.heredoc?
             loc.heredoc_body.join(loc.heredoc_end)
           elsif delimited_string_literal?(node)
             loc.begin.end.join(loc.end.begin)
