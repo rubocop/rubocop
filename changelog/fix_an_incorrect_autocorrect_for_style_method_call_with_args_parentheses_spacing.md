@@ -1,0 +1,1 @@
+* [#16817](https://github.com/rubocop/rubocop/pull/16817): Fix an incorrect autocorrect for `Style/MethodCallWithArgsParentheses` when the arguments are not separated from the method name by exactly one space. ([@iamzayn19][])

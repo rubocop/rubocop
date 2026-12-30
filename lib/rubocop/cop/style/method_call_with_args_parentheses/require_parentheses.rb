@@ -20,9 +20,22 @@ module RuboCop
             return unless node.arguments? && !node.parenthesized?
 
             add_offense(node, message: REQUIRE_MSG) do |corrector|
-              corrector.replace(args_begin(node), '(')
+              corrector.replace(opening_parenthesis_range(node), '(')
 
               corrector.insert_after(args_end(node), ')') unless args_parenthesized?(node)
+            end
+          end
+
+          def opening_parenthesis_range(node)
+            gap = args_begin(node)
+            first_argument = node.first_argument
+
+            if args_parenthesized?(node)
+              gap.begin.join(first_argument.loc.begin)
+            elsif gap.begin_pos == first_argument.source_range.begin_pos
+              gap.begin
+            else
+              gap
             end
           end
 

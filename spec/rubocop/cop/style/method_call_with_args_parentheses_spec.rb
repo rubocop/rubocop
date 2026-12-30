@@ -99,6 +99,66 @@ RSpec.describe RuboCop::Cop::Style::MethodCallWithArgsParentheses, :config do
       RUBY
     end
 
+    it 'registers an offense when there is no space before a string argument' do
+      expect_offense(<<~RUBY)
+        obj.require"json"
+        ^^^^^^^^^^^^^^^^^ Use parentheses for method calls with arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        obj.require("json")
+      RUBY
+    end
+
+    it 'registers an offense when there is no space before a symbol argument' do
+      expect_offense(<<~RUBY)
+        top.test:foo, bar
+        ^^^^^^^^^^^^^^^^^ Use parentheses for method calls with arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        top.test(:foo, bar)
+      RUBY
+    end
+
+    it 'registers an offense for `yield` when there is no space before the argument' do
+      expect_offense(<<~RUBY)
+        def foo
+          yield"bar"
+          ^^^^^^^^^^ Use parentheses for method calls with arguments.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          yield("bar")
+        end
+      RUBY
+    end
+
+    it 'registers an offense when there are multiple spaces before a parenthesized argument' do
+      expect_offense(<<~RUBY)
+        top.test  (1..9)
+        ^^^^^^^^^^^^^^^^ Use parentheses for method calls with arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        top.test(1..9)
+      RUBY
+    end
+
+    it 'registers an offense when a parenthesized argument follows a line continuation' do
+      expect_offense(<<~'RUBY')
+        top.test \
+        ^^^^^^^^^^ Use parentheses for method calls with arguments.
+          (1..9)
+      RUBY
+
+      expect_correction(<<~RUBY)
+        top.test(1..9)
+      RUBY
+    end
+
     context 'when using safe navigation operator' do
       it 'registers an offense for method call without parens' do
         expect_offense(<<~RUBY)
