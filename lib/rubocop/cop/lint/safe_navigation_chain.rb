@@ -112,12 +112,21 @@ module RuboCop
         # @param [Parser::Source::Range] offense_range
         # @param [RuboCop::AST::SendNode] send_node
         def autocorrect(corrector, offense_range:, send_node:)
+          return if assignment_target?(send_node)
+
           corrector.replace(
             offense_range,
             add_safe_navigation_operator(offense_range: offense_range, send_node: send_node)
           )
 
           corrector.wrap(send_node, '(', ')') if require_parentheses?(send_node)
+        end
+
+        def assignment_target?(node)
+          return false unless (parent = node.parent)
+          return true if parent.mlhs_type?
+
+          brackets?(node) && parent.shorthand_asgn? && node.equal?(parent.lhs)
         end
 
         def brackets?(send_node)
