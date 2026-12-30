@@ -201,6 +201,36 @@ RSpec.describe RuboCop::Cop::Naming::BinaryOperatorParameterName, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects while keeping the key when a hash value is omitted', :ruby31 do
+    expect_offense(<<~RUBY)
+      def +(foo)
+            ^^^ When defining the `+` operator, name its argument `other`.
+        { foo:, bar: foo }
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def +(other)
+        { foo: other, bar: other }
+      end
+    RUBY
+  end
+
+  it 'registers an offense and corrects while keeping the keyword when a keyword argument value is omitted', :ruby31 do
+    expect_offense(<<~RUBY)
+      def +(foo)
+            ^^^ When defining the `+` operator, name its argument `other`.
+        bar(foo:)
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      def +(other)
+        bar(foo: other)
+      end
+    RUBY
+  end
+
   it 'does not register an offense for arg named other' do
     expect_no_offenses(<<~RUBY)
       def +(other)
