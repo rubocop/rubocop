@@ -21,16 +21,27 @@ module RuboCop
       private
 
       def inline_disable_comment
-        eol = position(@offense.line - 1, @offense.source_line.length, @offense.source_line)
-        [text_edit(eol, inline_comment_text)]
+        if (directive = disable_directive)
+          return [inline_edit(directive.range.last_column, ",#{@offense.cop_name}")]
+        end
+
+        [inline_edit(@offense.source_line.length, " # rubocop:disable #{@offense.cop_name}")]
       end
 
-      def inline_comment_text
-        if @offense.source_line.include?(' # rubocop:disable ')
-          ",#{@offense.cop_name}"
-        else
-          " # rubocop:disable #{@offense.cop_name}"
-        end
+      def inline_edit(column, new_text)
+        text_edit(position(@offense.line - 1, column, @offense.source_line), new_text)
+      end
+
+      # The directive on the line of the offense that the cop name can be added to.
+      def disable_directive
+        comment = @processed_source&.comment_at_line(@offense.line)
+        return unless comment
+
+        directive = DirectiveComment.new(comment)
+        return unless directive.cops && directive.disabled? && !directive.disable_next?
+
+        # The directive can be on a later line of a `=begin` comment.
+        directive if directive.range.last_line == @offense.line
       end
 
       def block_disable_comments(range)
