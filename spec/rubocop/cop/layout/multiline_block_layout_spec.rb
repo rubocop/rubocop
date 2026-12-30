@@ -346,6 +346,51 @@ RSpec.describe RuboCop::Cop::Layout::MultilineBlockLayout, :config do
     RUBY
   end
 
+  it 'registers an offense and corrects a line-break before arguments with block-local variables' do
+    expect_offense(<<~RUBY)
+      test do
+        |x; tmp| play_with(x)
+        ^^^^^^^^ Block argument expression is not on the same line as the block start.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      test do |x; tmp|
+        play_with(x)
+      end
+    RUBY
+  end
+
+  it 'registers an offense and corrects a line-break before only block-local variables' do
+    expect_offense(<<~RUBY)
+      test do
+        |; tmp| play_with
+        ^^^^^^^ Block argument expression is not on the same line as the block start.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      test do |; tmp|
+        play_with
+      end
+    RUBY
+  end
+
+  it 'registers an offense and corrects a line-break before a trailing comma and block-local variables' do
+    expect_offense(<<~RUBY)
+      test do
+        |x,; tmp| play_with(x)
+        ^^^^^^^^^ Block argument expression is not on the same line as the block start.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      test do |x,; tmp|
+        play_with(x)
+      end
+    RUBY
+  end
+
   it 'autocorrects nested parens correctly' do
     expect_offense(<<~RUBY)
       def f

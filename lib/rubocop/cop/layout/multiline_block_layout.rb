@@ -150,20 +150,23 @@ module RuboCop
         end
 
         def block_arg_string(node, args)
-          arg_string = args.children.map do |arg|
-            if arg.mlhs_type?
-              "(#{block_arg_string(node, arg)})"
-            else
-              arg.source
-            end
-          end.join(', ')
+          shadow_args, regular_args = args.children.partition(&:shadowarg_type?)
+          arg_string = regular_args.map { |arg| block_arg_source(node, arg) }.join(', ')
           arg_string += ',' if include_trailing_comma?(node.arguments)
-          arg_string
+          return arg_string if shadow_args.empty?
+
+          "#{arg_string}; #{shadow_args.map(&:source).join(', ')}"
+        end
+
+        def block_arg_source(node, arg)
+          arg.mlhs_type? ? "(#{block_arg_string(node, arg)})" : arg.source
         end
 
         def include_trailing_comma?(args)
-          arg_count = args.each_descendant.count(&:argument_type?)
-          arg_count == 1 && args.source.include?(',')
+          arg_count = args.each_descendant.count do |arg|
+            arg.argument_type? && !arg.shadowarg_type?
+          end
+          arg_count == 1 && args.source[/\A[^;]*/].include?(',')
         end
       end
     end
