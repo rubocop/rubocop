@@ -176,6 +176,7 @@ module RuboCop
       #     bar: 2})
       #
       class HashAlignment < Base
+        include Alignment
         include HashAlignmentStyles
         include RangeHelp
         extend AutoCorrector
@@ -327,31 +328,28 @@ module RuboCop
         end
 
         def correct_node(corrector, node, delta)
-          # We can't use the instance variable inside the lambda. That would
-          # just give each lambda the same reference and they would all get the
-          # last value of each. A local variable fixes the problem.
+          correct_key(corrector, node, delta[:key] || 0)
+          return unless node.value && node.respond_to?(:value_omission?) && !node.value_omission?
 
-          if node.value && node.respond_to?(:value_omission?) && !node.value_omission?
-            correct_key_value(corrector, delta, node.key.source_range,
-                              node.value.source_range,
-                              node.loc.operator)
+          adjust(corrector, delta[:separator] || 0, node.loc.operator)
+          adjust(corrector, delta[:value] || 0, node.value.source_range)
+        end
+
+        def correct_key(corrector, node, delta)
+          return if delta.zero?
+
+          range = node.source_range
+          if using_tabs? && begins_its_line?(range) && (indent = first_pair_indentation(node)) &&
+             range.column + delta == indent.length
+            corrector.replace(range.begin.adjust(begin_pos: -range.column), indent)
           else
-            delta_value = delta[:key] || 0
-            adjust(corrector, delta_value, node.source_range)
+            adjust(corrector, delta, range)
           end
         end
 
-        def correct_key_value(corrector, delta, key, value, separator)
-          # We can't use the instance variable inside the lambda. That would
-          # just give each lambda the same reference and they would all get the
-          # last value of each. Some local variables fix the problem.
-          separator_delta = delta[:separator] || 0
-          value_delta     = delta[:value]     || 0
-          key_delta       = delta[:key]       || 0
-
-          adjust(corrector, key_delta, key)
-          adjust(corrector, separator_delta, separator)
-          adjust(corrector, value_delta, value)
+        def first_pair_indentation(node)
+          pair = node.parent.pairs.first.source_range
+          pair.source_line[0...pair.column] if begins_its_line?(pair)
         end
 
         def new_alignment(key)

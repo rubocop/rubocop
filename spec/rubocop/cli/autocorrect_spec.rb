@@ -10093,6 +10093,36 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  context 'with a tab-indented hash' do
+    def expect_hash_alignment(source, expected)
+      create_file('.rubocop.yml', <<~YAML)
+        Layout/IndentationStyle:
+          EnforcedStyle: tabs
+      YAML
+
+      source_file = Pathname('example.rb')
+      create_file(source_file, source)
+
+      status = cli.run(%w[--autocorrect-all --only Layout/HashAlignment,Layout/IndentationStyle])
+
+      expect(status).to eq(0)
+      expect($stderr.string).to eq('')
+      expect(source_file.read).to eq(expected)
+    end
+
+    it 'aligns a leading keyword splat without looping' do
+      expect_hash_alignment("{\n **y,\n\ta: 1\n}\n", "{\n\t**y,\n\ta: 1\n}\n")
+    end
+
+    it 'aligns a trailing keyword splat without looping' do
+      expect_hash_alignment("x = {\n\ta: 1,\n **y\n}\n", "x = {\n\ta: 1,\n\t**y\n}\n")
+    end
+
+    it 'aligns a regular pair without looping' do
+      expect_hash_alignment("x = {\n\ta: 1,\n b: 2\n}\n", "x = {\n\ta: 1,\n\tb: 2\n}\n")
+    end
+  end
+
   it 'does not cause an infinite loop between `Layout/BlockAlignment` and `Layout/IndentationStyle` with tabs' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/IndentationStyle:
