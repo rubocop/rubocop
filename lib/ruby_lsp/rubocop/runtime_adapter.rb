@@ -32,6 +32,7 @@ module RubyLsp
             uri_to_path(uri),
             document.source,
             document.encoding,
+            uri: uri.to_s,
             prism_result: prism_result(document)
           )
         end

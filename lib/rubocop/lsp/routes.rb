@@ -293,7 +293,7 @@ module RuboCop
           method: 'textDocument/publishDiagnostics',
           params: {
             uri: file_uri,
-            diagnostics: @server.offenses(convert_file_uri_to_path(file_uri), text)
+            diagnostics: @server.offenses(convert_file_uri_to_path(file_uri), text, uri: file_uri)
           }
         }
       end
@@ -323,7 +323,8 @@ module RuboCop
       end
 
       def convert_file_uri_to_path(uri)
-        URI.decode_www_form_component(uri.delete_prefix('file://'))
+        # `+` stands for itself in a path, but `decode_www_form_component` turns it into a space.
+        URI.decode_www_form_component(uri.delete_prefix('file://').gsub('+', '%2B'))
       end
     end
   end
