@@ -57,4 +57,53 @@ RSpec.describe RuboCop::LSP::Diagnostic do
       ]
     )
   end
+
+  context 'when the line has a comment' do
+    let(:location) { processed_source.buffer.line_range(1) }
+
+    # Positions are counted in UTF-16 code units, which is what clients use by default.
+    def edited_source
+      edit = diagnostic.send(:line_disable_comment).first
+      line = utf16_bytes(source.chomp)
+      line.insert(edit.range.start.character * 2, utf16_bytes(edit.new_text))
+      line.force_encoding(Encoding::UTF_16LE).encode(Encoding::UTF_8)
+    end
+
+    def utf16_bytes(string)
+      string.encode(Encoding::UTF_16LE).b
+    end
+
+    {
+      'foo # bar' =>
+        'foo # bar # rubocop:disable Layout/LineLength',
+      'foo # rubocop:disable Style/Foo' =>
+        'foo # rubocop:disable Style/Foo,Layout/LineLength',
+      'foo # rubocop:disable Style/Foo, Style/Bar -- reason' =>
+        'foo # rubocop:disable Style/Foo, Style/Bar,Layout/LineLength -- reason',
+      'foo("😀") # rubocop:disable Style/Foo -- 😀' =>
+        'foo("😀") # rubocop:disable Style/Foo,Layout/LineLength -- 😀',
+      'foo # rubocop:todo Style/Foo' =>
+        'foo # rubocop:todo Style/Foo,Layout/LineLength',
+      'foo #rubocop:disable Style/Foo' =>
+        'foo #rubocop:disable Style/Foo,Layout/LineLength',
+      'foo # rubocop:disable-next Style/Foo' =>
+        'foo # rubocop:disable-next Style/Foo # rubocop:disable Layout/LineLength',
+      'foo # rubocop:enable Style/Foo' =>
+        'foo # rubocop:enable Style/Foo # rubocop:disable Layout/LineLength',
+      'foo # rubocop:disable' =>
+        'foo # rubocop:disable # rubocop:disable Layout/LineLength',
+      "=begin\nfoo # rubocop:disable Style/Foo\n=end" =>
+        "=begin # rubocop:disable Layout/LineLength\nfoo # rubocop:disable Style/Foo\n=end",
+      'foo(" # rubocop:disable Style/Foo")' =>
+        'foo(" # rubocop:disable Style/Foo") # rubocop:disable Layout/LineLength'
+    }.each do |line, expected|
+      context "with #{line.inspect}" do
+        let(:source) { "#{line}\n" }
+
+        it 'returns the expected edit' do
+          expect(edited_source).to eq(expected)
+        end
+      end
+    end
+  end
 end

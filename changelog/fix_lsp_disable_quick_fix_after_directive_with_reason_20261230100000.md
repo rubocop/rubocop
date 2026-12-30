@@ -1,0 +1,1 @@
+* [#16820](https://github.com/rubocop/rubocop/pull/16820): Fix the LSP "Disable for this line" quick fix having no effect on a line whose directive has a reason or is a `rubocop:todo`. ([@iskhakovzak][])
