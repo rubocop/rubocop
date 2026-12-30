@@ -50,6 +50,10 @@ module RuboCop
 
           string = escape_single_quotes(parsed_regexp[1].text)
           subject = node.method?(:===) ? node.first_argument : receiver
+          # A symbol matches the regexp through its string form, but it is
+          # never `==` to a string, so the correction would change the result.
+          return if subject.type?(:sym, :dsym)
+
           prefer = "#{subject.source} #{new_method(node)} '#{string}'"
 
           add_offense(node, message: format(MSG, prefer: prefer)) do |corrector|
@@ -99,7 +103,9 @@ module RuboCop
 
         def exact_match_pattern?(parsed_regexp)
           tokens = parsed_regexp.map(&:token)
-          return false unless tokens[0] == :bos && tokens[1] == :literal && tokens[2] == :eos
+          # Anything after `\z` (e.g. `/\Astring\z\n/`) can never match, so it
+          # is not an exact match for the literal.
+          return false unless tokens == %i[bos literal eos]
 
           !parsed_regexp[1].quantifier
         end
