@@ -508,6 +508,66 @@ RSpec.describe RuboCop::Cop::Style::RedundantFormat, :config do
         end
       end
 
+      context 'when the formatted string cannot be written as is inside the existing quotes' do
+        shared_examples 'corrects to an equivalent string' do |description, arguments, result|
+          it "corrects #{description}" do
+            expect_offense(<<~RUBY, method: method, arguments: arguments)
+              %{method}(%{arguments})
+              ^{method}^^{arguments}^ Use `#{result}` directly instead of `%{method}`.
+            RUBY
+
+            expect_correction(<<~RUBY)
+              #{result}
+            RUBY
+          end
+        end
+
+        it_behaves_like 'corrects to an equivalent string',
+                        'a single quote inside single quotes',
+                        %q('%s', "it's"), %q("it's")
+        it_behaves_like 'corrects to an equivalent string',
+                        'double quotes inside double quotes',
+                        %q("%s", 'say "hi"'), %q('say "hi"')
+        it_behaves_like 'corrects to an equivalent string',
+                        'a closing delimiter inside a percent literal',
+                        '%q{%s}, "a}b"', "'a}b'"
+        it_behaves_like 'corrects to an equivalent string',
+                        'balanced delimiters inside a percent literal',
+                        '%q{%s}, "a{b}c"', '%q{a{b}c}'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a control character inside single quotes',
+                        %q('%s', "a\nb"), '"a\nb"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a backslash inside double quotes',
+                        %q("%s", 'a\d'), "'a\\\\d'"
+        it_behaves_like 'corrects to an equivalent string',
+                        'a literal `#{` inside double quotes',
+                        %q("%s", '#{foo}'), '"\#{foo}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'double quotes next to an interpolation',
+                        %q('"%s" %s', 'foo', "#{bar}"), '"\"foo\" #{bar}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a backslash next to an interpolation',
+                        %q('%s\d', "#{foo}"), '"#{foo}\\\\d"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a literal `#{` next to an interpolation',
+                        %q('#{foo} %s', "#{bar}"), '"\#{foo} #{bar}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'double quotes next to an interpolation that contains double quotes',
+                        %q('"%s"', "#{foo("bar")}"), '"\"#{foo("bar")}\""'
+
+        it 'corrects a trailing backslash inside single quotes' do
+          expect_offense(<<~'RUBY', method: method)
+            %{method}('%s', 'foo\\')
+            ^{method}^^^^^^^^^^^^^^^ Use `'foo\\'` directly instead of `%{method}`.
+          RUBY
+
+          expect_correction(<<~'RUBY')
+            'foo\\'
+          RUBY
+        end
+      end
+
       context 'with heredocs' do
         it 'registers an offense when the only argument is a heredoc' do
           expect_offense(<<~RUBY, method: method)

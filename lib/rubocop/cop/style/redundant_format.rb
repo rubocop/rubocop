@@ -244,9 +244,21 @@ module RuboCop
         # Add correct quotes to the formatted string, preferring retaining the existing
         # quotes if possible.
         def quote(string, node)
+          interpolations = interpolation_sources(node)
+          literal = with_existing_quotes(string, node)
+          return literal if evaluates_to?(literal, string, interpolations)
+          return to_string_literal(string) if interpolations.empty?
+
+          "\"#{escape_around_interpolations(string, interpolations)}\""
+        end
+
+        def interpolation_sources(node)
+          node.each_node(:dstr, :dsym).flat_map { |str| str.each_child_node(:begin).map(&:source) }
+        end
+
+        def with_existing_quotes(string, node)
           str_node = node.first_argument
-          start_delimiter = str_node.loc.begin.source
-          end_delimiter = str_node.loc.end.source
+          start_delimiter, end_delimiter = [str_node.loc.begin, str_node.loc.end].map(&:source)
 
           # If there is any interpolation, the delimiters need to be changed potentially
           if node.each_descendant(:dstr, :dsym).any?
@@ -259,6 +271,19 @@ module RuboCop
           end
 
           "#{start_delimiter}#{escape_control_chars(string)}#{end_delimiter}"
+        end
+
+        # The literal may not be equivalent to the string if that contains characters with a
+        # special meaning inside the quotes, like the quotes themselves, a backslash or `#{`.
+        def evaluates_to?(literal, string, interpolations)
+          ast = parse(literal).ast
+          ast&.type?(:str, :dstr) && ast.value == string &&
+            (interpolation_sources(ast) - interpolations).empty?
+        end
+
+        def escape_around_interpolations(string, interpolations)
+          parts = string.split(/(#{Regexp.union(interpolations)})/)
+          parts.map { |part| interpolations.include?(part) ? part : part.inspect[1..-2] }.join
         end
 
         # Escape any control characters in the string (eg. `\t` or `\n` become `\\t` or `\\n`)
