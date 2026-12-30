@@ -87,6 +87,20 @@ describe 'RubyLSP::RuboCop::Addon', :isolated_environment, :lsp do
       MESSAGE
     end
 
+    context 'when the path includes spaces' do
+      let(:path) { 'with%20spaces/example.rb' }
+
+      it 'has code actions for the same document' do
+        code_action_uris = result.response.items.flat_map do |item|
+          item.data[:code_actions].flat_map do |action|
+            action.edit.document_changes.map { |change| change.text_document.uri }
+          end
+        end
+
+        expect(code_action_uris.uniq).to eq([uri.to_s])
+      end
+    end
+
     context 'when `.rubocop` points to a different config file' do
       before do
         create_file('.rubocop', '-c custom.yml')

@@ -51,12 +51,12 @@ module RuboCop
         @runner.reset_project_index
       end
 
-      def offenses(path, text, document_encoding = nil, prism_result: nil)
+      def offenses(path, text, document_encoding = nil, uri:, prism_result: nil)
         found = raw_offenses(path, text, prism_result: prism_result)
         processed_source = @runner.processed_source
         config = @runner.config_for_working_directory
         found.map do |offense|
-          build_diagnostic(offense, path, document_encoding, processed_source, config)
+          build_diagnostic(offense, uri, document_encoding, processed_source, config)
         end
       end
 
@@ -87,11 +87,11 @@ module RuboCop
 
       private
 
-      def build_diagnostic(offense, path, document_encoding, processed_source, config)
+      def build_diagnostic(offense, uri, document_encoding, processed_source, config)
         Diagnostic.new(
           document_encoding,
           offense,
-          path,
+          uri,
           RuboCop::Cop::Registry.global.find_by_cop_name(offense.cop_name),
           processed_source
         ).to_lsp_diagnostic(config)

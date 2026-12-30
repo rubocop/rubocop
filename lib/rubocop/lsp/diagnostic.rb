@@ -90,7 +90,7 @@ module RuboCop
             document_changes: [
               LanguageServer::Protocol::Interface::TextDocumentEdit.new(
                 text_document: LanguageServer::Protocol::Interface::OptionalVersionedTextDocumentIdentifier.new(
-                  uri: ensure_uri_scheme(@uri.to_s).to_s,
+                  uri: @uri,
                   version: nil
                 ),
                 edits: correctable? ? offense_replacements : []
@@ -131,7 +131,7 @@ module RuboCop
             document_changes: [
               LanguageServer::Protocol::Interface::TextDocumentEdit.new(
                 text_document: LanguageServer::Protocol::Interface::OptionalVersionedTextDocumentIdentifier.new(
-                  uri: ensure_uri_scheme(@uri.to_s).to_s,
+                  uri: @uri,
                   version: nil
                 ),
                 edits: line_disable_comment
@@ -160,12 +160,6 @@ module RuboCop
 
       def correctable?
         !@offense.corrector.nil?
-      end
-
-      def ensure_uri_scheme(uri)
-        uri = URI.parse(uri)
-        uri.scheme = 'file' if uri.scheme.nil?
-        uri
       end
     end
   end

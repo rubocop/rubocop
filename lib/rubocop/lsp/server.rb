@@ -51,8 +51,8 @@ module RuboCop
         @runtime.format(path, text, command: command)
       end
 
-      def offenses(path, text)
-        @runtime.offenses(path, text)
+      def offenses(path, text, uri:)
+        @runtime.offenses(path, text, uri: uri)
       end
 
       def configure(options)

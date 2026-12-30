@@ -1839,6 +1839,66 @@ RSpec.describe RuboCop::LSP::Server, :isolated_environment do
     end
   end
 
+  describe 'when URI includes special characters' do
+    let(:requests) do
+      [
+        {
+          jsonrpc: '2.0',
+          method: 'textDocument/didOpen',
+          params: {
+            textDocument: {
+              languageId: 'ruby',
+              text: "puts 'hi'",
+              uri: uri,
+              version: 0
+            }
+          }
+        }
+      ]
+    end
+
+    let(:code_action_uris) do
+      messages.first.dig(:params, :diagnostics).flat_map do |diagnostic|
+        diagnostic.dig(:data, :code_actions).flat_map do |action|
+          action.dig(:edit, :documentChanges).map { |change| change.dig(:textDocument, :uri) }
+        end
+      end
+    end
+
+    {
+      'spaces' => 'file:///path/with%20spaces/file.rb',
+      'non-ASCII characters' => 'file:///path/%E3%83%91%E3%82%B9/file.rb',
+      'URI delimiters' => 'file:///path/%5Bid%5D%23%25/file.rb',
+      'plus signs' => 'file:///path/c++/file.rb',
+      'an escaped drive letter colon' => 'file:///c%3A/path/file.rb',
+      'a scheme other than `file`' => 'untitled:Untitled%201'
+    }.each do |description, uri|
+      context "with #{description}" do
+        let(:uri) { uri }
+
+        it 'publishes diagnostics with code actions for the same document' do
+          expect(stderr).to eq('')
+          expect(messages.count).to eq(1)
+          expect(messages.first.dig(:params, :uri)).to eq(uri)
+          expect(code_action_uris.uniq).to eq([uri])
+        end
+      end
+    end
+
+    context 'with plus signs' do
+      let(:uri) { 'file:///path/c++/file.rb' }
+
+      it 'keeps the plus signs in paths for file system operations' do
+        # rubocop:disable-next RSpec/AnyInstance
+        expect_any_instance_of(RuboCop::Runner).to receive(:run).with(
+          ['/path/c++/file.rb']
+        ).and_call_original
+
+        result
+      end
+    end
+  end
+
   describe 'when a document is saved' do
     let(:requests) do
       [{
