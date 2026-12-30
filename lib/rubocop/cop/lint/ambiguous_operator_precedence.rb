@@ -13,35 +13,60 @@ module RuboCop
       #
       # NOTE: Ranges are handled by `Lint/AmbiguousRange`.
       #
+      # The precedence of the arithmetic operators (`+`, `-`, `*`, `/`, `%` and
+      # `**`) matches what everybody learned in school, so with
+      # `AllowArithmeticPrecedence: true` the cop accepts expressions that mix
+      # only those. Mixing them with any other operator is still an offense,
+      # and so is an expression with a string or array literal as an operand
+      # (`'%d items' % a + b`), since that isn't arithmetic.
+      #
       # @example
       #   # bad
-      #   a + b * c
       #   a || b && c
-      #   a ** b + c
+      #   a << b + c
       #
       #   # good (different precedence)
-      #   a + (b * c)
       #   a || (b && c)
-      #   (a ** b) + c
+      #   a << (b + c)
       #
       #   # good (same precedence)
       #   a + b + c
       #   a * b / c % d
+      #
+      # @example AllowArithmeticPrecedence: false (default)
+      #   # bad
+      #   a + b * c
+      #   2 * n + 1
+      #   a ** b - c
+      #
+      #   # good
+      #   a + (b * c)
+      #   (2 * n) + 1
+      #   (a ** b) - c
+      #
+      # @example AllowArithmeticPrecedence: true
+      #   # bad
+      #   a & b * c
+      #   a + b || c
+      #   '%d items' % a + b
+      #
+      #   # good
+      #   a & (b * c)
+      #   (a + b) || c
+      #   ('%d items' % a) + b
+      #
+      #   # good
+      #   a + b * c
+      #   2 * n + 1
+      #   a ** b - c
       class AmbiguousOperatorPrecedence < Base
         extend AutoCorrector
 
         # See https://ruby-doc.org/core-3.0.2/doc/syntax/precedence_rdoc.html
-        PRECEDENCE = [
-          %i[**],
-          %i[* / %],
-          %i[+ -],
-          %i[<< >>],
-          %i[&],
-          %i[| ^],
-          %i[&&],
-          %i[||]
-        ].freeze
+        ARITHMETIC_PRECEDENCE = [%i[**], %i[* / %], %i[+ -]].freeze
+        PRECEDENCE = [*ARITHMETIC_PRECEDENCE, %i[<< >>], %i[&], %i[| ^], %i[&&], %i[||]].freeze
         RESTRICT_ON_SEND = PRECEDENCE.flatten.freeze
+        ARITHMETIC_OPERATORS = ARITHMETIC_PRECEDENCE.flatten.to_set.freeze
         MSG = 'Wrap expressions with varying precedence with parentheses to avoid ambiguity.'
 
         def self.autocorrect_incompatible_with
@@ -66,6 +91,7 @@ module RuboCop
           return unless (parent = node.parent)
           return unless operator?(parent)
           return unless greater_precedence?(node, parent)
+          return if allowed_arithmetic?(node, parent)
 
           add_offense(node) do |corrector|
             autocorrect(corrector, node)
@@ -90,6 +116,23 @@ module RuboCop
           return false unless node1_precedence && node2_precedence
 
           node2_precedence > node1_precedence
+        end
+
+        def allowed_arithmetic?(node, parent)
+          return false unless cop_config['AllowArithmeticPrecedence']
+
+          arithmetic?(node) && arithmetic?(parent)
+        end
+
+        def arithmetic?(node)
+          node.send_type? && ARITHMETIC_OPERATORS.include?(node.method_name) &&
+            [node.receiver, node.first_argument].none? { |operand| string_or_array?(operand) }
+        end
+
+        # `%`, `+` and `*` on a string or an array are formatting, concatenation
+        # and repetition, where the school rules are of no help.
+        def string_or_array?(node)
+          node.type?(:str, :dstr, :array)
         end
 
         def operator_name(node)
