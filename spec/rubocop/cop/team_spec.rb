@@ -476,6 +476,12 @@ RSpec.describe RuboCop::Cop::Team do
       source
     end
 
+    it 'does not warn about an uninitialized file path on the first investigation' do
+      expect(Warning).not_to receive(:warn).with(/@excluded_file_path not initialized/)
+
+      offenses_for('included.html.erb')
+    end
+
     it 'decides for each file whether the cop is on duty' do
       expect(offenses_for('included.html.erb').map(&:line)).to eq([1, 2, 3])
       expect(offenses_for('excluded.html.erb')).to be_empty
