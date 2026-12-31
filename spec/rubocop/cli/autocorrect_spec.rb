@@ -8909,6 +8909,20 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'corrects `Lint/ImplicitStringConcatenation` with `Style/RedundantParentheses`' do
+    create_file('example.rb', <<~RUBY)
+      ("abc" "def").upcase
+    RUBY
+
+    status = cli.run(
+      %w[--autocorrect --only Lint/ImplicitStringConcatenation,Style/RedundantParentheses]
+    )
+    expect(status).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      ("abc" + "def").upcase
+    RUBY
+  end
+
   it 'corrects `Lint/ImplicitStringConcatenation` with `Lint/TripleQuotes` offenses for an empty string' do
     create_file('example.rb', <<~RUBY)
       foo("""""", bar)

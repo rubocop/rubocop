@@ -1,0 +1,1 @@
+* [#16838](https://github.com/rubocop/rubocop/pull/16838): Fix an incorrect autocorrect for `Lint/ImplicitStringConcatenation` when the strings are the receiver of a method call or an operand of an operator such as `%`. ([@iskhakovzak][])
