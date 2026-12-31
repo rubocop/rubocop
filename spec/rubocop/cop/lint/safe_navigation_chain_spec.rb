@@ -354,6 +354,46 @@ RSpec.describe RuboCop::Cop::Lint::SafeNavigationChain, :config do
       RUBY
     end
 
+    it 'registers an offense but does not correct safe navigation with [] operator as the target of `||=`' do
+      expect_offense(<<~RUBY)
+        x&.foo[bar] ||= baz
+              ^^^^^ Do not chain ordinary method call after safe navigation operator.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not correct safe navigation with a method call as a multiple assignment target' do
+      expect_offense(<<~RUBY)
+        x&.foo.bar, y = baz
+              ^^^^ Do not chain ordinary method call after safe navigation operator.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense for safe navigation with a method call as the target of `||=`' do
+      expect_offense(<<~RUBY)
+        x&.foo.bar ||= baz
+              ^^^^ Do not chain ordinary method call after safe navigation operator.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x&.foo&.bar ||= baz
+      RUBY
+    end
+
+    it 'registers an offense for safe navigation with [] operator as the value of `||=`' do
+      expect_offense(<<~RUBY)
+        x ||= y&.foo[bar]
+                    ^^^^^ Do not chain ordinary method call after safe navigation operator.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        x ||= y&.foo&.[](bar)
+      RUBY
+    end
+
     it 'registers an offense for [] operator followed by a safe navigation and method chain' do
       expect_offense(<<~RUBY)
         foo[bar]&.x.y
