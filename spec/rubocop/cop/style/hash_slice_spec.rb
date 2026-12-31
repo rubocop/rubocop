@@ -53,6 +53,17 @@ RSpec.describe RuboCop::Cop::Style::HashSlice, :config do
         RUBY
       end
 
+      it 'registers and corrects an offense when using `select` and calling `include?` method with symbols that need quotes' do
+        expect_offense(<<~RUBY)
+          {'content-type': 1, accept: 2, '1': 3}.select { |k, v| %i[content-type accept 1].include?(k) }
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `slice(:"content-type", :accept, :"1")` instead.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          {'content-type': 1, accept: 2, '1': 3}.slice(:"content-type", :accept, :"1")
+        RUBY
+      end
+
       it 'registers and corrects an offense when a `%w` element contains a single quote' do
         expect_offense(<<~'RUBY')
           {'a' => 1}.select { |k, v| %w[a'b cd].include?(k) }

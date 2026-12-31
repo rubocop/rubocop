@@ -53,6 +53,17 @@ RSpec.describe RuboCop::Cop::Style::HashExcept, :config do
         RUBY
       end
 
+      it 'registers and corrects an offense when using `reject` and calling `include?` method with symbols that need quotes' do
+        expect_offense(<<~RUBY)
+          {'content-type': 1, accept: 2, '1': 3}.reject { |k, v| %i[content-type accept 1].include?(k) }
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Use `except(:"content-type", :accept, :"1")` instead.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          {'content-type': 1, accept: 2, '1': 3}.except(:"content-type", :accept, :"1")
+        RUBY
+      end
+
       it 'does not register an offense when using `reject` and calling `!include?` method with variable' do
         expect_no_offenses(<<~RUBY)
           array = %i[foo bar]

@@ -181,7 +181,7 @@ module RuboCop
       def decorate_source(value)
         return ":\"#{value.source}\"" if value.dsym_type?
         return "\"#{value.source}\"" if value.dstr_type?
-        return ":#{value.source}" if value.sym_type?
+        return value.value.inspect if value.sym_type?
         # The element of a `%w` array can contain characters that are special
         # inside a single-quoted string (e.g. a `'`), so escape them rather than
         # wrapping the raw source.
