@@ -333,11 +333,18 @@ module RuboCop
         end
 
         def requires_parentheses?(node)
-          if node.range_type? || node.operator_keyword? || unparenthesized_method_call?(node)
-            return true
-          end
+          compound_expression =
+            node.type?(:range, :rescue, :match_with_lvasgn) ||
+            node.operator_keyword? ||
+            unparenthesized_defined?(node) ||
+            unparenthesized_method_call?(node)
+          return true if compound_expression
 
           node.if_type? && node.ternary?
+        end
+
+        def unparenthesized_defined?(node)
+          node.defined_type? && !node.parenthesized?
         end
 
         def unparenthesized_method_call?(node)
