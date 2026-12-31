@@ -551,6 +551,56 @@ RSpec.describe RuboCop::Cop::Style::MutableConstant, :config do
       it_behaves_like 'operator methods', '||'
     end
 
+    context 'when assigning with a `rescue` modifier' do
+      it 'registers an offense and corrects with parentheses' do
+        expect_offense(<<~RUBY)
+          CONST = foo.bar rescue 'baz'
+                  ^^^^^^^^^^^^^^^^^^^^ Freeze mutable objects assigned to constants.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          CONST = (foo.bar rescue 'baz').freeze
+        RUBY
+      end
+    end
+
+    context 'when assigning with `defined?`' do
+      it 'registers an offense and corrects with parentheses when the argument is not parenthesized' do
+        expect_offense(<<~RUBY)
+          CONST = defined? foo
+                  ^^^^^^^^^^^^ Freeze mutable objects assigned to constants.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          CONST = (defined? foo).freeze
+        RUBY
+      end
+
+      it 'registers an offense and corrects without extra parentheses when the argument is parenthesized' do
+        expect_offense(<<~RUBY)
+          CONST = defined?(foo)
+                  ^^^^^^^^^^^^^ Freeze mutable objects assigned to constants.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          CONST = defined?(foo).freeze
+        RUBY
+      end
+    end
+
+    context 'when assigning with a regexp literal on the left of `=~`' do
+      it 'registers an offense and corrects with parentheses' do
+        expect_offense(<<~RUBY)
+          CONST = /foo/ =~ bar
+                  ^^^^^^^^^^^^ Freeze mutable objects assigned to constants.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          CONST = (/foo/ =~ bar).freeze
+        RUBY
+      end
+    end
+
     context 'when assigning with a ternary operator' do
       it 'registers an offense and corrects with parens and freeze' do
         expect_offense(<<~RUBY)
