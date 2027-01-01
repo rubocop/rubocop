@@ -265,15 +265,18 @@ module RuboCop
         end
 
         def autocorrect_void_op(corrector, node)
-          if node.arguments.empty?
-            corrector.replace(node, node.receiver.source)
-          else
-            corrector.remove(node.loc.dot) if node.loc.dot
-            corrector.replace(
-              range_with_surrounding_space(range: node.loc.selector, side: :both,
-                                           newlines: false),
-              "\n"
-            )
+          return corrector.replace(node, node.receiver.source) if node.arguments.empty?
+
+          selector = node.loc.selector
+          return if heredoc_before_operator?(selector)
+
+          corrector.remove(node.loc.dot) if node.loc.dot
+          corrector.replace(range_with_surrounding_space(selector, newlines: false), "\n")
+        end
+
+        def heredoc_before_operator?(range)
+          processed_source.ast.each_node(:any_str).any? do |str|
+            str.heredoc? && same_line?(str, range) && str.source_range.end_pos <= range.begin_pos
           end
         end
 
