@@ -1189,6 +1189,31 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps the trailing argument comma off the heredoc terminator when moving a method call' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArguments:
+        EnforcedStyleForMultiline: consistent_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+      <<~TEXT
+        text
+      TEXT
+      .strip
+      )
+    RUBY
+
+    cops = 'Lint/HeredocMethodCallPosition,Style/TrailingCommaInArguments'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      foo(
+      <<~TEXT.strip,
+        text
+      TEXT
+      )
+    RUBY
+  end
+
   it 'corrects `Layout/MultilineMethodCallBraceLayout` with `Lint/HeredocMethodCallPosition`' do
     create_file('.rubocop.yml', <<~YAML)
       Lint/HeredocMethodCallPosition:
