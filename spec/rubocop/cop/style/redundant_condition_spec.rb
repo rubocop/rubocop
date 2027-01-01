@@ -87,6 +87,51 @@ RSpec.describe RuboCop::Cop::Style::RedundantCondition, :config do
         expect_no_corrections
       end
 
+      it 'registers an offense and does not autocorrect when else branch has a heredoc' do
+        expect_offense(<<~RUBY)
+          message = if custom
+                    ^^^^^^^^^ Use double pipes `||` instead.
+                      custom
+                    else
+                      <<~TEXT
+                        default
+                      TEXT
+                    end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'registers an offense and does not autocorrect when both branches assign and else branch has a heredoc' do
+        expect_offense(<<~RUBY)
+          if custom
+          ^^^^^^^^^ Use double pipes `||` instead.
+            @message = custom
+          else
+            @message = render(<<~TEXT)
+              default
+            TEXT
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+
+      it 'registers an offense and corrects when the heredoc body is after the conditional' do
+        expect_offense(<<~RUBY)
+          message = custom ? custom : <<~TEXT
+                           ^^^^^^^^^^ Use double pipes `||` instead.
+            default
+          TEXT
+        RUBY
+
+        expect_correction(<<~RUBY)
+          message = custom || <<~TEXT
+            default
+          TEXT
+        RUBY
+      end
+
       it 'does not register an offense when using assignment by hash key access' do
         expect_no_offenses(<<~RUBY)
           if @cache[key]

@@ -18,6 +18,8 @@ module RuboCop
       # end
       # -----
       #
+      # Autocorrection is also not applied when it would remove the body of a heredoc.
+      #
       # @example
       #   # bad
       #   a = b ? b : c
@@ -109,12 +111,16 @@ module RuboCop
 
           if node.ternary? && !branches_have_method?(node)
             correct_ternary(corrector, node)
-          elsif redundant_condition?(node)
-            corrector.replace(node, node.if_branch.source)
-          else
-            corrected = make_ternary_form(node)
+          elsif !contains_heredoc_body?(node)
+            corrected = redundant_condition?(node) ? node.if_branch.source : make_ternary_form(node)
 
             corrector.replace(node, corrected)
+          end
+        end
+
+        def contains_heredoc_body?(node)
+          node.each_descendant(:any_str).any? do |str_node|
+            str_node.heredoc? && node.source_range.contains?(str_node.loc.heredoc_body)
           end
         end
 
