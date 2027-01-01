@@ -1,0 +1,1 @@
+* [#16569](https://github.com/rubocop/rubocop/pull/16569): Fix an incorrect autocorrect for `Style/RedundantDoubleSplatHashBraces` when a `merge` call is nested inside the hash or a `merge` argument. ([@Starlexxx][])
