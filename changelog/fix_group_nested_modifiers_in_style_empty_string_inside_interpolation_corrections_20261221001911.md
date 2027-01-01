@@ -1,0 +1,1 @@
+* [#16698](https://github.com/rubocop/rubocop/pull/16698): Preserve the grouping of nested modifiers and their conditions when correcting `Style/EmptyStringInsideInterpolation` with the ternary style. ([@Starlexxx][])
