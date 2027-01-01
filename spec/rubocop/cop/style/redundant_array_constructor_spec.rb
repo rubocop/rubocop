@@ -76,6 +76,28 @@ RSpec.describe RuboCop::Cop::Style::RedundantArrayConstructor, :config do
     expect_no_corrections
   end
 
+  it 'does not leave a block-pass argument inside an array literal' do
+    expect_offense(<<~RUBY)
+      Array[1, &block]
+      ^^^^^ Remove the redundant `Array` constructor.
+      Array[&block]
+      ^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'still corrects the array when the block belongs to another call' do
+    expect_offense(<<~RUBY)
+      Array[1].map { |x| x }
+      ^^^^^ Remove the redundant `Array` constructor.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      [1].map { |x| x }
+    RUBY
+  end
+
   it 'still removes the receiver when nothing follows the explicit `[]`' do
     expect_offense(<<~RUBY)
       Array.[]
