@@ -582,6 +582,149 @@ RSpec.describe RuboCop::Cop::Style::AccessModifierDeclarations, :config do
         end
       end
 
+      context 'when an endless method has a heredoc body', :ruby30 do
+        let(:cop_config) do
+          { 'AllowModifiersOnSymbols' => false }
+        end
+
+        it 'registers and autocorrects an offense with an inline modifier' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              #{access_modifier} def foo = <<~EOS
+              ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+                bar
+              EOS
+
+              def baz; end
+            end
+          RUBY
+
+          expect_correction(<<~RUBY)
+            class Test
+
+              def baz; end
+            #{access_modifier}
+
+            def foo = <<~EOS
+                bar
+              EOS
+            end
+          RUBY
+        end
+
+        it 'registers and autocorrects an offense with a disallowed symbol' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              def foo = [<<~ONE, <<~TWO]
+                one
+              ONE
+                two
+              TWO
+              #{access_modifier} :foo
+              ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+            end
+          RUBY
+
+          expect_correction(<<~RUBY)
+            class Test
+            #{access_modifier}
+
+            def foo = [<<~ONE, <<~TWO]
+                one
+              ONE
+                two
+              TWO
+            end
+          RUBY
+        end
+
+        it 'registers and autocorrects an offense on the top level' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            #{access_modifier} def foo = <<~EOS
+            ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+              bar
+            EOS
+          RUBY
+
+          expect_correction(<<~RUBY)
+            #{access_modifier}
+
+            def foo = <<~EOS
+              bar
+            EOS
+          RUBY
+        end
+
+        it 'registers and autocorrects an offense when a group modifier already exists' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              #{access_modifier} def foo = <<~EOS
+              ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+                bar
+              EOS
+
+              #{access_modifier}
+
+              def baz; end
+            end
+          RUBY
+
+          expect_correction(<<~RUBY)
+            class Test
+
+              #{access_modifier}
+
+            def foo = <<~EOS
+                bar
+              EOS
+
+              def baz; end
+            end
+          RUBY
+        end
+
+        it 'registers an offense but does not autocorrect when code follows the heredoc opener' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              #{access_modifier} def foo = <<~EOS; attr_reader :zzz
+              ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+                bar
+              EOS
+            end
+          RUBY
+
+          expect_no_corrections
+        end
+
+        it 'registers an offense but does not autocorrect when a disallowed symbol ' \
+           'follows the heredoc opener' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              def foo = <<~EOS; #{access_modifier} :foo
+                                ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+                bar
+              EOS
+            end
+          RUBY
+
+          expect_no_corrections
+        end
+
+        it 'registers an offense but does not autocorrect when a closing parenthesis ' \
+           'follows the heredoc opener' do
+          expect_offense(<<~RUBY, access_modifier: access_modifier)
+            class Test
+              #{access_modifier}(def foo = <<~EOS)
+              ^{access_modifier} `#{access_modifier}` should not be inlined in method definitions.
+                bar
+              EOS
+            end
+          RUBY
+
+          expect_no_corrections
+        end
+      end
+
       context 'when non-existent method is modified by inline modifier with disallowed symbol' do
         let(:cop_config) do
           { 'AllowModifiersOnSymbols' => false }

@@ -216,6 +216,7 @@ module RuboCop
         def autocorrect_group_style(corrector, node)
           def_nodes = find_corresponding_def_nodes(node)
           return unless def_nodes.any?
+          return if [node, *def_nodes].any? { |moved| code_after_heredoc_opener?(moved) }
 
           replace_defs(corrector, node, def_nodes)
         end
@@ -342,6 +343,17 @@ module RuboCop
           end
         end
 
+        # Code after a heredoc opener lies between the node and the heredoc body,
+        # so it would be moved along with the node.
+        def code_after_heredoc_opener?(node)
+          return false if range_with_heredocs(node) == node.source_range
+
+          end_pos = node.source_range.end_pos
+          next_token = processed_source.sorted_tokens.find { |token| token.begin_pos >= end_pos }
+
+          next_token.line == node.last_line && !next_token.comment? && !next_token.new_line?
+        end
+
         def find_argument_less_modifier_node(node)
           return unless (parent = node.parent)
 
@@ -364,7 +376,7 @@ module RuboCop
           elsif (ancestor = node.each_ancestor(:class, :module, :sclass).first)
             insert_before_end(corrector, ancestor, "#{node.method_name}\n\n#{source}\n")
           else
-            corrector.replace(node, "#{node.method_name}\n\n#{source}")
+            corrector.replace(range_with_heredocs(node), "#{node.method_name}\n\n#{source}")
             return
           end
 
@@ -384,14 +396,25 @@ module RuboCop
 
         def remove_nodes(corrector, *nodes)
           nodes.each do |node|
-            range = on_own_lines?(node) ? range_with_comments_and_lines(node) : node.source_range
+            range = range_with_heredocs(node)
+            if on_own_lines?(range)
+              range = range_by_whole_lines(
+                add_range(range, range_with_comments(node)), include_final_newline: true
+              )
+            end
 
             corrector.remove(range)
           end
         end
 
-        def on_own_lines?(node)
-          range_by_whole_lines(node.source_range).source.strip == node.source
+        def range_with_heredocs(node)
+          node.each_node(:any_str).select(&:heredoc?).reduce(node.source_range) do |range, heredoc|
+            range.join(heredoc.loc.heredoc_end)
+          end
+        end
+
+        def on_own_lines?(range)
+          range_by_whole_lines(range).source.strip == range.source
         end
 
         def remove_modifier_node_within_begin(corrector, modifier_node, begin_node)
@@ -416,7 +439,7 @@ module RuboCop
         def def_source(node, def_nodes)
           [
             *processed_source.ast_with_comments[node].map(&:text),
-            *def_nodes.map(&:source)
+            *def_nodes.map { |def_node| range_with_heredocs(def_node).source }
           ].join("\n")
         end
       end
