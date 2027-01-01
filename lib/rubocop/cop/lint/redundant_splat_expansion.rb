@@ -129,13 +129,11 @@ module RuboCop
           end
         end
 
-        # A trailing unbraced hash is left alone in `when` and `rescue`, where it would no longer
-        # be evaluated before the first match, and when it has only double splats (`*[**opts]`
-        # expands to nothing when `opts` is empty) unless it stays last in an array literal.
+        # Keep a trailing unbraced hash with only double splats when removing brackets, unless
+        # it stays last in an array literal. `*[**opts]` expands to nothing when `opts` is empty.
         def unbraced_hash_kept?(node, array)
           hash = array.children.last
           return false unless hash.hash_type? && !hash.braces?
-          return true if when_or_rescue_condition?(node)
 
           double_splats_only?(hash) && redundant_brackets?(node) && !last_array_element?(node)
         end
@@ -146,13 +144,6 @@ module RuboCop
 
         def last_array_element?(node)
           part_of_an_array?(node) && node.equal?(node.parent.children.last)
-        end
-
-        def when_or_rescue_condition?(node)
-          return true if node.parent.when_type?
-
-          resbody = node.parent.parent
-          resbody&.resbody_type? && node.parent.equal?(resbody.children.first)
         end
 
         # A splatted `Array.new` passed as a method argument provides the arguments,
@@ -231,19 +222,21 @@ module RuboCop
           elsif array_start.start_with?(PERCENT_CAPITAL_I)
             %(:"#{elements.join('", :"')}")
           else
-            elements.join(', ')
+            group_leading_brace(array.parent, elements).join(', ')
           end
         end
 
         def splatted_elements(array)
-          elements = array.children.map do |element|
+          array.children.map do |element|
             next element.source if !element.hash_type? || element.braces? ||
                                    double_splats_only?(element)
 
             "{#{element.source}}"
           end
-          return elements unless array.children.first.hash_type? &&
-                                 leading_command_argument?(array.parent)
+        end
+
+        def group_leading_brace(node, elements)
+          return elements unless elements.first.start_with?('{') && leading_command_argument?(node)
 
           # A leading brace in a command call would open a block.
           ["(#{elements.first})", *elements.drop(1)]

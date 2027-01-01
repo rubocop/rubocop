@@ -124,18 +124,48 @@ RSpec.describe RuboCop::Cop::Lint::RedundantSplatExpansion, :config do
       RUBY
     end
 
-    it 'does not register an offense in a `when` condition' do
-      expect_no_offenses(<<~RUBY)
+    it 'adds braces to a hash in a `when` condition' do
+      expect_offense(<<~RUBY)
         case value
         when *[1, limit: record]
+             ^^^^^^^^^^^^^^^^^^^ Replace splat expansion with comma separated values.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        case value
+        when 1, {limit: record}
         end
       RUBY
     end
 
-    it 'does not register an offense in a `rescue` clause' do
-      expect_no_offenses(<<~RUBY)
+    it 'adds braces to a hash in a `rescue` clause' do
+      expect_offense(<<~RUBY)
         begin
         rescue *[RuntimeError, limit: record]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Replace splat expansion with comma separated values.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        begin
+        rescue RuntimeError, {limit: record}
+        end
+      RUBY
+    end
+
+    it 'does not register an offense for a hash with only double splats in a `when` condition' do
+      expect_no_offenses(<<~RUBY)
+        case value
+        when *[1, **opts]
+        end
+      RUBY
+    end
+
+    it 'does not register an offense for a hash with only double splats in a `rescue` clause' do
+      expect_no_offenses(<<~RUBY)
+        begin
+        rescue *[RuntimeError, **opts]
         end
       RUBY
     end
@@ -211,6 +241,52 @@ RSpec.describe RuboCop::Cop::Lint::RedundantSplatExpansion, :config do
         receiver&.capture({start: 0}, {limit:}, enabled: true)
       RUBY
     end
+  end
+
+  context 'when a splatted array starts with a braced hash' do
+    it 'groups a leading braced hash in a call without parentheses' do
+      expect_offense(<<~RUBY)
+        capture *[{a: 1}, 2]
+                ^^^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        capture ({a: 1}), 2
+      RUBY
+    end
+
+    it 'groups a leading expression that starts with a braced hash' do
+      expect_offense(<<~RUBY)
+        capture *[{ a: 1 }.merge(x), 2]
+                ^^^^^^^^^^^^^^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        capture ({ a: 1 }.merge(x)), 2
+      RUBY
+    end
+
+    it 'leaves a leading braced hash ungrouped in an index call' do
+      expect_offense(<<~RUBY)
+        foo[*[{a: 1}, 2]]
+            ^^^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo[{a: 1}, 2]
+      RUBY
+    end
+  end
+
+  it 'leaves a leading lambda ungrouped in a call without parentheses' do
+    expect_offense(<<~RUBY)
+      capture *[-> { 1 }, 2]
+              ^^^^^^^^^^^^^^ Pass array contents as separate arguments.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      capture -> { 1 }, 2
+    RUBY
   end
 
   context 'assignment to splat expansion' do
@@ -629,6 +705,17 @@ RSpec.describe RuboCop::Cop::Lint::RedundantSplatExpansion, :config do
 
     it_behaves_like 'array splat expansion', '%w(one two three)', as_args: "'one', 'two', 'three'"
     it_behaves_like 'array splat expansion', '%W(one #{two} three)', as_args: '"one", "#{two}", "three"'
+
+    it 'preserves braces in a leading word in a call without parentheses' do
+      expect_offense(<<~RUBY)
+        capture *%w[{} two]
+                ^^^^^^^^^^^ Pass array contents as separate arguments.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        capture '{}', 'two'
+      RUBY
+    end
 
     it 'registers an offense when using percent literal array' do
       expect_offense(<<~RUBY)
