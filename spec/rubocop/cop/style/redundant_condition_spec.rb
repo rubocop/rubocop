@@ -418,6 +418,21 @@ RSpec.describe RuboCop::Cop::Style::RedundantCondition, :config do
         RUBY
       end
 
+      it 'parenthesizes the arguments of a fallback call assigned in the else branch' do
+        expect_offense(<<~RUBY)
+          if foo
+          ^^^^^^ Use double pipes `||` instead.
+            value = foo
+          else
+            value = fetch key, default: 1
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          value = foo || fetch(key, default: 1)
+        RUBY
+      end
+
       it 'registers an offense and corrects when the branches contains instance variable assignment' do
         expect_offense(<<~RUBY)
           if foo

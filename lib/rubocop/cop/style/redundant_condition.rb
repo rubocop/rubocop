@@ -293,6 +293,8 @@ module RuboCop
         def else_source_if_has_assignment(else_branch)
           if require_parentheses?(else_branch.expression)
             "(#{else_branch.expression.source})"
+          elsif without_argument_parentheses_method?(else_branch.expression)
+            wrap_arguments_with_parens(else_branch.expression)
           elsif require_braces?(else_branch.expression)
             "{ #{else_branch.expression.source} }"
           else
