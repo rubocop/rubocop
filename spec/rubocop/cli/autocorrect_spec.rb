@@ -714,6 +714,24 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'removes redundant parentheses when moving a closing parenthesis before a comment' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/MultilineMethodCallBraceLayout:
+        EnforcedStyle: same_line
+    YAML
+    create_file('example.rb', <<~RUBY)
+      (super(bar(ham # comment
+      ))).to_s
+    RUBY
+
+    expect(
+      cli.run(['-A', '--only', 'Layout/MultilineMethodCallBraceLayout,Style/RedundantParentheses'])
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      super(bar(ham)).to_s # comment
+    RUBY
+  end
+
   it 'corrects `Style/BlockDelimiters` and `Style/RedundantParentheses` with a multiline braces block in parentheses as a command call argument' do
     create_file('example.rb', <<~RUBY)
       foo (bar.baz { |x|
