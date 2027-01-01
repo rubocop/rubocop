@@ -126,6 +126,7 @@ module RuboCop
           @endless_methods_by_line = {}
           @heredocs = nil
           @heredoc_openers = nil
+          @if_unless_modifier_active = nil
 
           return unless processed_source.raw_source.include?(';')
 
@@ -239,6 +240,7 @@ module RuboCop
 
           existing = breakable_range_by_line_index[line_index]
           return if existing || after_heredoc_opener?(range)
+          return if deferred_to_if_unless_modifier?(node)
 
           breakable_range_by_line_index[line_index] = range
         end
@@ -290,6 +292,7 @@ module RuboCop
           pos = range.begin_pos + 1
           range = range_between(pos, pos + 1)
           return if after_heredoc_opener?(range)
+          return if deferred_to_if_unless_modifier?(block_node)
 
           breakable_range_by_line_index[line_index] = range
         end
@@ -302,6 +305,7 @@ module RuboCop
           return unless breakable_string?(node)
           return unless (delimiter = string_delimiter(node))
           return unless (pos = breakable_string_position(node))
+          return if deferred_to_if_unless_modifier?(node)
 
           breakable_range_by_line_index[line_index] = range_between(pos, pos + 1)
           breakable_string_delimiters[line_index] = delimiter
@@ -314,6 +318,7 @@ module RuboCop
 
           return unless breakable_dstr?(node)
           return unless (delimiter = string_delimiter(node))
+          return if deferred_to_if_unless_modifier?(node)
 
           node.each_child_node(:begin).detect do |begin_node|
             next unless (pos = breakable_dstr_begin_position(begin_node))
@@ -321,6 +326,105 @@ module RuboCop
             breakable_range_by_line_index[line_index] = range_between(pos, pos + 1)
             breakable_string_delimiters[line_index] = delimiter
           end
+        end
+
+        # Defer breaking expressions inside a single-line modifier `if`/`unless` body
+        # when `Style/IfUnlessModifier` will expand that modifier on this pass.
+        # Lines with comments and breakable expressions in the condition keep the
+        # existing path.
+        def deferred_to_if_unless_modifier?(node)
+          return false unless if_unless_modifier_active_for_file?
+
+          modifier = enclosing_expandable_modifier_if(node)
+          return false unless modifier
+          return false if processed_source.line_with_comment?(modifier.first_line)
+
+          if_unless_modifier_enabled_at_line?(modifier.first_line)
+        end
+
+        def enclosing_expandable_modifier_if(node)
+          modifier = node.each_ancestor(:if).to_a.reverse_each.find do |anc|
+            anc.modifier_form? && anc.single_line?
+          end
+          return unless modifier&.body && within_node?(node, modifier.body)
+          return if skipped_by_if_unless_modifier?(modifier)
+
+          modifier
+        end
+
+        def within_node?(node, container)
+          node.equal?(container) || container.source_range.contains?(node.source_range)
+        end
+
+        def skipped_by_if_unless_modifier?(modifier)
+          (modifier.body.any_def_type? && modifier.body.endless?) ||
+            modifier.each_ancestor(:dstr).any? ||
+            modifier.condition.each_node(:defined?, :any_match_pattern).any? ||
+            another_statement_on_same_line?(modifier) ||
+            another_modifier_if_on_same_line?(modifier)
+        end
+
+        def another_statement_on_same_line?(node)
+          line_no = node.source_range.last_line
+          while node && !node.begin_type?
+            index = node.sibling_index
+            node = node.parent
+          end
+
+          return false unless node
+
+          sibling_on_line?(node.children[index + 1], line_no) ||
+            (index.positive? && sibling_on_line?(node.children[index - 1], line_no))
+        end
+
+        def sibling_on_line?(sibling, line_no)
+          sibling && sibling.source_range.first_line == line_no
+        end
+
+        def another_modifier_if_on_same_line?(modifier)
+          line = modifier.first_line
+          processed_source.ast.each_node(:if).any? do |other|
+            !other.equal?(modifier) && other.modifier_form? && other.first_line == line &&
+              !modifier.source_range.contains?(other.source_range)
+          end
+        end
+
+        def if_unless_modifier_enabled_at_line?(line_number)
+          return true if @options[:ignore_disable_comments]
+
+          processed_source.comment_config.cop_enabled_at_line?(
+            'Style/IfUnlessModifier', line_number
+          )
+        end
+
+        def if_unless_modifier_active_for_file?
+          return @if_unless_modifier_active unless @if_unless_modifier_active.nil?
+
+          @if_unless_modifier_active = compute_if_unless_modifier_active_for_file?
+        end
+
+        def compute_if_unless_modifier_active_for_file?
+          return false unless autocorrect? && !disable_uncorrectable?
+          return false unless if_unless_modifier_enabled?
+
+          cop = Style::IfUnlessModifier.new(config, @options)
+          cop.autocorrect_enabled? &&
+            cop.relevant_file?(processed_source.file_path || AST::ProcessedSource::STRING_SOURCE_NAME)
+        end
+
+        def if_unless_modifier_enabled?
+          return false unless if_unless_modifier_selected_by_options?
+
+          config.cop_enabled?('Style/IfUnlessModifier') ||
+            @options[:only]&.include?('Style/IfUnlessModifier')
+        end
+
+        def if_unless_modifier_selected_by_options?
+          badge = Badge.parse('Style/IfUnlessModifier')
+          return false if @options[:except]&.any? && badge.match_name?(@options[:except])
+          return true unless @options[:only]&.any?
+
+          badge.match_name?(@options[:only])
         end
 
         def breakable_string?(node)

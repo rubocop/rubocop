@@ -1626,6 +1626,54 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
       RUBY
     end
 
+    it 'preserves a single-line `it` block when expanding the conditional' do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          NewCops: enable
+          TargetRubyVersion: 3.4
+        Layout/LineLength:
+          Max: 45
+      YAML
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        values.map { it - 1 } if ready_to_process_items?
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        if ready_to_process_items?
+          values.map { it - 1 }
+        end
+      RUBY
+    end
+
+    it 'preserves a single-line numbered-parameter block when expanding the conditional' do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          NewCops: enable
+          TargetRubyVersion: 3.3
+        Layout/LineLength:
+          Max: 45
+      YAML
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        values.map { _1 - 1 } if ready_to_process_items?
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        if ready_to_process_items?
+          values.map { _1 - 1 }
+        end
+      RUBY
+    end
+
     it 'preserves an indexed assignment when expanding the conditional' do
       create_file('example.rb', <<~RUBY)
         # frozen_string_literal: true
@@ -1639,6 +1687,62 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
 
         unless already_filled? && previously_valid?
           values[:name] = 'hello'
+        end
+      RUBY
+    end
+
+    it 'keeps the existing path when a trailing comment is present' do
+      source = <<~RUBY
+        # frozen_string_literal: true
+
+        values.map { |value| value - 1 } if ready_to_process? # note
+      RUBY
+      expected = <<~RUBY
+        # frozen_string_literal: true
+
+        # note
+        if ready_to_process?
+          values.map do |value|
+            value - 1
+          end
+        end
+      RUBY
+
+      create_file('example.rb', source)
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(expected)
+
+      create_file('example_unsafe.rb', source)
+      expect(cli.run(['-A', 'example_unsafe.rb'])).to eq(0)
+      expect(File.read('example_unsafe.rb')).to eq(expected)
+    end
+
+    it 'keeps wrapping long conditions on modifier guard clauses' do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          NewCops: enable
+        Layout/LineLength:
+          Max: 80
+      YAML
+      create_file('example.rb', <<~RUBY)
+        # frozen_string_literal: true
+
+        def check
+          return if range_between(a_long_arg, another_long_arg, third_long_arg).source == '()'
+
+          do_work
+        end
+      RUBY
+
+      expect(cli.run(['-a', 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        # frozen_string_literal: true
+
+        def check
+          return if range_between(a_long_arg, another_long_arg,
+                                  third_long_arg).source == '()'
+
+          do_work
         end
       RUBY
     end
@@ -1683,6 +1787,21 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
       expect(File.read('example.rb')).to eq(split_block)
     end
 
+    it 'still breaks the block when the modifier cop autocorrect is disabled' do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          NewCops: enable
+        Layout/LineLength:
+          Max: 45
+        Style/IfUnlessModifier:
+          AutoCorrect: false
+      YAML
+      create_file('example.rb', long_modifier)
+
+      expect(cli.run(['-a', '--only', modifier_cops, 'example.rb'])).to eq(0)
+      expect(File.read('example.rb')).to eq(split_block)
+    end
+
     it 'respects inline directives for the modifier cop' do
       create_file('example.rb', <<~RUBY)
         # rubocop:disable Style/IfUnlessModifier
@@ -1697,6 +1816,14 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
          value - 1 } if ready_to_process?
         # rubocop:enable Style/IfUnlessModifier
       RUBY
+    end
+
+    it 'does not add a line-length todo comment with `--disable-uncorrectable`' do
+      create_file('example.rb', long_modifier)
+
+      status = cli.run(['-a', '--disable-uncorrectable', '--only', modifier_cops, 'example.rb'])
+      expect(status).to eq(0)
+      expect(File.read('example.rb')).to eq(split_block)
     end
   end
 
