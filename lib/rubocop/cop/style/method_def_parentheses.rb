@@ -147,9 +147,10 @@ module RuboCop
           # 5. Argument lists containing an anonymous block forwarding (`&`)
           # 6. Argument lists that begin on a line below the method name
           # 7. Argument lists that begin with a destructuring parameter (`(a, b)`)
+          # 8. Argument lists with a trailing comma
           # Removing the parens would be a syntax error, or a change of the parameters, here.
           node.endless? || anonymous_arguments?(node) || arguments_on_own_line?(node) ||
-            destructuring_first_argument?(node)
+            destructuring_first_argument?(node) || trailing_comma?(node)
         end
 
         def require_parentheses?(args)
@@ -205,6 +206,15 @@ module RuboCop
 
         def destructuring_first_argument?(node)
           node.first_argument&.mlhs_type?
+        end
+
+        def trailing_comma?(node)
+          return false unless parentheses?(node.arguments)
+
+          token = processed_source.tokens_within(node.arguments)[0...-1].reverse_each.find do |t|
+            !t.comment?
+          end
+          token&.comma?
         end
       end
     end
