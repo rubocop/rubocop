@@ -53,12 +53,22 @@ module RuboCop
 
             message = format(offense_message, key: name_node.source)
             add_offense(node, message: message) do |corrector|
+              next if node.block_literal? || removes_comment_or_heredoc?(node, name_node)
+
               corrector.replace(node, new_code(node.receiver, name_node))
             end
           end
         end
 
         private
+
+        def removes_comment_or_heredoc?(node, key)
+          return false if node.single_line?
+
+          processed_source.tokens_within(node).any? do |token|
+            (token.comment? || token.type == :tSTRING_END) && !key.source_range.contains?(token.pos)
+          end
+        end
 
         def default_to_nil?
           cop_config.fetch('DefaultToNil', true)
