@@ -48,6 +48,22 @@ RSpec.describe RuboCop::Cop::Style::CommentedKeyword, :config do
     RUBY
   end
 
+  it 'moves a class comment above a continued method call' do
+    expect_offense(<<~'RUBY')
+      foo \
+        class X # comment
+                ^^^^^^^^^ Do not place comments on the same line as the `class` keyword.
+        end, bar
+    RUBY
+
+    expect_correction(<<~'RUBY')
+      # comment
+      foo \
+        class X
+        end, bar
+    RUBY
+  end
+
   it 'registers an offense and corrects when commenting on the same line as `module`' do
     expect_offense(<<~RUBY)
       module X # comment
