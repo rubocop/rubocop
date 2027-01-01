@@ -143,4 +143,27 @@ RSpec.describe RuboCop::Cop::Style::SingleLineBlockParams, :config do
       test.reduce(x) { |a| foo(a) }
     RUBY
   end
+
+  it 'keeps the keys of shorthand hash values when correcting', :ruby31 do
+    expect_offense(<<~RUBY)
+      test.reduce { |x, y| foo(x:, y:, z: x) }
+                    ^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      test.reduce { |a, e| foo(x: a, y: e, z: a) }
+    RUBY
+  end
+
+  it 'corrects shorthand hash values in nested blocks', :ruby31 do
+    expect_offense(<<~RUBY)
+      a.reduce { |x, y| y.reduce { |x, z| bar(x:, z:) } }
+                 ^^^^^^ Name `reduce` block params `|a, e|`.
+                                   ^^^^^^ Name `reduce` block params `|a, e|`.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a.reduce { |a, e| e.reduce { |a, e| bar(x: a, z: e) } }
+    RUBY
+  end
 end
