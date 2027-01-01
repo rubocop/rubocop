@@ -62,7 +62,7 @@ module RuboCop
         include RescueNode
         include RangeHelp
 
-        MSG = 'Do not shadow rescued Exceptions.'
+        MSG = 'Do not shadow rescued Exceptions. %<details>s.'
 
         def on_rescue(node)
           return if rescue_modifier?(node)
@@ -76,15 +76,68 @@ module RuboCop
 
           return if !rescue_group_rescues_multiple_levels && sorted?(rescued_groups)
 
-          add_offense(offense_range(rescues))
+          shadowing_rescue = find_shadowing_rescue(rescues)
+          add_offense(offense_range(shadowing_rescue), message: message(shadowing_rescue, rescues))
         end
 
         private
 
-        def offense_range(rescues)
-          shadowing_rescue = find_shadowing_rescue(rescues)
+        def offense_range(shadowing_rescue)
           expression = shadowing_rescue.source_range
           range_between(expression.begin_pos, expression.end_pos)
+        end
+
+        def message(shadowing_rescue, rescues)
+          details = shadowed_exceptions(shadowing_rescue, rescues).map do |shadowing, shadowed|
+            "`#{shadowing}` shadows #{shadowed.uniq.map { |name| "`#{name}`" }.join(', ')}"
+          end
+
+          format(MSG, details: details.join('; '))
+        end
+
+        # Maps the name of each shadowing exception to the names of the exceptions it shadows.
+        def shadowed_exceptions(shadowing_rescue, rescues)
+          following_rescues = rescues.drop_while { |group| !group.equal?(shadowing_rescue) }
+          entries = following_rescues.flat_map { |group| named_exceptions(group) }
+          shadowing_group = named_exceptions(shadowing_rescue)
+
+          entries.each_with_index.with_object({}) do |((name, exception), index), result|
+            shadowing_name, = find_shadowing_exception(shadowing_group, exception, index)
+            (result[shadowing_name] ||= []) << name if shadowing_name
+          end
+        end
+
+        def named_exceptions(group)
+          exception_names(group).zip(evaluate_exceptions(group))
+        end
+
+        def exception_names(group)
+          group.exceptions.any? ? group.exceptions.map(&:source) : ['StandardError']
+        end
+
+        # Returns the least specific exception of the group that shadows the given exception.
+        def find_shadowing_exception(group, exception, index)
+          candidates = group.select.with_index do |(_, other), other_index|
+            next if other_index == index
+            # The same error code is accepted within a group.
+            next if index < group.size && same_error_code?(other, exception)
+
+            shadows?(other, exception, earlier: other_index < index)
+          end
+
+          candidates.max { |(_, a), (_, b)| (a <=> b) || 0 }
+        end
+
+        def same_error_code?(exception, other_exception)
+          exception.is_a?(Class) && exception == other_exception && system_call_err?(exception)
+        end
+
+        def shadows?(exception, other_exception, earlier:)
+          return earlier if exception && exception == other_exception
+          # Always treat `Exception` as the highest level exception.
+          return true if exception == Exception
+
+          exception && other_exception && (exception <=> other_exception)&.positive?
         end
 
         def rescued_groups_for(rescues)
