@@ -220,6 +220,7 @@ module RuboCop
 
         def hoistable?(node)
           return false if node.if_type? && (node.ternary? || node.then?)
+          return false if declares_local_read_in_condition?(node.parent, processed_source)
 
           statement?(node.parent&.assignment? ? node.parent : node)
         end

@@ -71,6 +71,20 @@ module RuboCop
         false
       end
 
+      # Moving the first assignment past a read of the local turns the read into a method call.
+      def declares_local_read_in_condition?(node, processed_source)
+        return false unless node&.lvasgn_type?
+        return false unless node.expression&.type?(:if, :case, :case_match)
+
+        node.expression.condition&.each_node(:lvar) do |ref|
+          next unless ref.name == node.name
+
+          return !processed_source.variable_analysis.variable_visible?(node.name, node)
+        end
+
+        false
+      end
+
       def args_begin(node)
         loc = node.loc
         selector = if node.type?(:super, :yield)
