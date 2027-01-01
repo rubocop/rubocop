@@ -855,6 +855,27 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps closing indentation out of the collapsed signature with `Style/MultilineMethodSignature`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/MultilineMethodSignature:
+        Enabled: true
+    YAML
+    create_file('example.rb', <<~RUBY)
+      def foo(
+          a,
+          b
+      )
+      end
+    RUBY
+
+    cops = 'Layout/ClosingParenthesisIndentation,Style/MultilineMethodSignature'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      def foo(a, b)
+      end
+    RUBY
+  end
+
   it 'does not double the closing parenthesis when `Layout/MultilineMethodDefinitionBraceLayout` ' \
      'and `Style/MultilineMethodSignature` both move it' do
     create_file('.rubocop.yml', <<~YAML)

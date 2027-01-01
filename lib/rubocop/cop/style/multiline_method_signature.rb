@@ -24,6 +24,10 @@ module RuboCop
 
         MSG = 'Avoid multi-line method signatures.'
 
+        def self.autocorrect_incompatible_with
+          [Layout::ClosingParenthesisIndentation]
+        end
+
         def on_def(node)
           return unless node.arguments?
           return if opening_line(node) == closing_line(node)
