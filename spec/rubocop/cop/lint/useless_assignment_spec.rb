@@ -3093,6 +3093,102 @@ RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
     end
   end
 
+  context 'when an unreferenced named capture is referenced in the regexp' do
+    it 'registers an offense but does not correct for a backreference' do
+      expect_offense(<<~'RUBY')
+        def some_method(str)
+          if /(?<quote>['"])(?<value>.*?)\k<quote>/ =~ str
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Useless assignment to variable - `quote`.
+            value
+          end
+        end
+      RUBY
+
+      expect_no_corrections
+    end
+
+    it 'registers an offense but does not correct for a subexpression call' do
+      expect_offense(<<~'RUBY')
+        /(?<foo>\w+) \g'foo'/ =~ 'FOO BAR'
+        ^^^^^^^^^^^^^^^^^^^^^ Useless assignment to variable - `foo`.
+      RUBY
+
+      expect_no_corrections
+    end
+
+    ['(?(<quote>)")', %q{(?('quote')")}].each do |conditional|
+      it "registers an offense but does not correct for the conditional group `#{conditional}`" do
+        expect_offense(<<~RUBY, conditional: conditional)
+          /(?<quote>")?foo%{conditional}/ =~ str
+          ^^^^^^^^^^^^^^^^^{conditional}^ Useless assignment to variable - `quote`.
+        RUBY
+
+        expect_no_corrections
+      end
+    end
+  end
+
+  context 'when an unreferenced named capture is referenced through the match data' do
+    [
+      '$~[:year]', "$~['year']", '$~', '$1', 'Regexp.last_match(:year)', 'Regexp.last_match(1)',
+      '::Regexp.last_match[:year]', '$LAST_MATCH_INFO[:year]', '$+', '$LAST_PAREN_MATCH',
+      "$1['20']", "$+['20']", "$LAST_PAREN_MATCH['20']", "Regexp.last_match(1)['20']"
+    ].each do |reference|
+      it "registers an offense but does not correct for `#{reference}`" do
+        expect_offense(<<~'RUBY', reference: reference)
+          def some_method(str)
+            return unless /(?<year>\d+)/ =~ str
+                          ^^^^^^^^^^^^^^ Useless assignment to variable - `year`.
+
+            items.map { %{reference} }
+          end
+        RUBY
+
+        expect_no_corrections
+      end
+    end
+
+    it 'registers an offense and corrects when only another capture is referenced' do
+      expect_offense(<<~'RUBY')
+        def some_method(str)
+          /(?<Year>\d+)-(?<month>\d+)/ =~ str
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Useless assignment to variable - `month`.
+          Regexp.last_match('Year')
+        end
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        def some_method(str)
+          /(?<Year>\d+)-(?:\d+)/ =~ str
+          Regexp.last_match('Year')
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when the match data is referenced in another method' do
+      expect_offense(<<~'RUBY')
+        def some_method(str)
+          /(?<year>\d+)/ =~ str
+          ^^^^^^^^^^^^^^ Useless assignment to variable - `year`.
+        end
+
+        def another_method(str)
+          $1 if /(\d+)/ =~ str
+        end
+      RUBY
+
+      expect_correction(<<~'RUBY')
+        def some_method(str)
+          /(?:\d+)/ =~ str
+        end
+
+        def another_method(str)
+          $1 if /(\d+)/ =~ str
+        end
+      RUBY
+    end
+  end
+
   context 'when a named capture is referenced' do
     it 'accepts' do
       expect_no_offenses(<<~RUBY)
