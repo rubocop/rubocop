@@ -71,6 +71,36 @@ RSpec.describe RuboCop::Cop::Style::DataInheritance, :config do
       RUBY
     end
 
+    it 'separates `do` from the body of a brace block without inner spaces' do
+      expect_offense(<<~RUBY)
+        class Person < Data.define(:name) {def age = 42}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Don't extend an instance initialized by `Data.define`. Use a block to customize the class.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        Person = Data.define(:name) do def age = 42
+        end
+      RUBY
+    end
+
+    it 'does not add trailing space when the brace block body starts on the next line' do
+      expect_offense(<<~RUBY)
+        class Person < Data.define(:name) {
+                       ^^^^^^^^^^^^^^^^^^^^ Don't extend an instance initialized by `Data.define`. Use a block to customize the class.
+          def age = 42
+        }
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        Person = Data.define(:name) do
+          def age = 42
+
+        end
+      RUBY
+    end
+
     it 'registers an offense when extending instance of `Data.define` without `do` ... `end` and class body is empty' do
       expect_offense(<<~RUBY)
         class Person < Data.define(:first_name, :last_name)
