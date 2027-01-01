@@ -120,6 +120,15 @@ module RuboCop
       @signature ||= Digest::SHA1.hexdigest(to_s)
     end
 
+    # The signature of this configuration as it applies to `path`. Unlike `signature`, it
+    # leaves out the `Exclude` entries that are the path of a single file, and adds back
+    # only those that are the path of this file. Editing such an entry, as when a file is
+    # added to or removed from a todo file, then changes the signature of that file alone.
+    def signature_for(path)
+      base_signature, excluders = signature_parts
+      "#{base_signature}#{excluders[File.expand_path(path)]}"
+    end
+
     # True if this is a config file that is shipped with RuboCop
     def internal?
       base_config_path = File.expand_path(File.join(ConfigLoader::RUBOCOP_HOME, 'config'))
@@ -409,6 +418,29 @@ module RuboCop
     end
 
     private
+
+    def signature_parts
+      @signature_parts ||= begin
+        excluders = Hash.new('')
+        base = @hash.to_h do |key, options|
+          [key, split_literal_excludes(key, options, excluders)]
+        end
+        [Digest::SHA1.hexdigest(base.to_s), excluders.freeze]
+      end
+    end
+
+    def split_literal_excludes(key, options, excluders)
+      return options unless options.is_a?(Hash) && options['Exclude'].is_a?(Array)
+
+      literals, others = options['Exclude'].partition { |entry| literal_path?(entry) }
+      literals.each { |path| excluders[path] = "#{excluders[path]}#{key}," }
+      options.merge('Exclude' => others)
+    end
+
+    # Relative entries are not literal, since `make_excludes_absolute` has not run for them.
+    def literal_path?(entry)
+      entry.is_a?(String) && absolute?(entry) && !glob?(entry)
+    end
 
     # A file without an `AllCops` section needs one to hold the excludes.
     def own_excludes
