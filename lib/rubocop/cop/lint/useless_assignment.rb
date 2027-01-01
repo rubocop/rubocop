@@ -265,7 +265,15 @@ module RuboCop
         def parentheses_required?(node, expression)
           return !rescue_modifier_allowed?(node) if expression.rescue_type?
 
-          ambiguous_without_assignment?(node, expression)
+          inline_namespace_hash?(node, expression) ||
+            ambiguous_without_assignment?(node, expression)
+        end
+
+        def inline_namespace_hash?(node, expression)
+          return false unless expression.hash_type?
+
+          parent = node.parent
+          parent&.type?(:class, :module) && parent.body.equal?(node) && same_line?(parent, node)
         end
 
         def rescue_modifier_allowed?(node)
