@@ -368,6 +368,50 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLineAfterMultilineCondition, :config d
     RUBY
   end
 
+  it 'does not register an offense for multiline `rescue` exceptions without a body' do
+    expect_no_offenses(<<~RUBY)
+      begin
+        do_something
+      rescue FooError,
+        BarError
+      end
+    RUBY
+  end
+
+  it 'does not register an offense for an empty multiline `rescue` before `ensure`' do
+    expect_no_offenses(<<~RUBY)
+      begin
+        do_something
+      rescue FooError,
+        BarError
+      ensure
+        clean_up
+      end
+    RUBY
+  end
+
+  it 'registers an offense for a multiline `rescue` with only a comment in its body' do
+    expect_offense(<<~RUBY)
+      begin
+        do_something
+      rescue FooError,
+      ^^^^^^^^^^^^^^^^ Use empty line after multiline condition.
+        BarError
+        # ignore
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      begin
+        do_something
+      rescue FooError,
+        BarError
+
+        # ignore
+      end
+    RUBY
+  end
+
   it 'registers an offense when no new line after `rescue` with multiline exceptions' do
     expect_offense(<<~RUBY)
       begin

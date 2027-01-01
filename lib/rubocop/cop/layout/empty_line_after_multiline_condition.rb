@@ -96,11 +96,14 @@ module RuboCop
         def on_rescue(node)
           node.resbody_branches.each do |resbody|
             rescued_exceptions = resbody.exceptions
-            next if !multiline_rescue_exceptions?(rescued_exceptions) ||
-                    next_line_empty?(rescued_exceptions.last.last_line) ||
-                    body_on_line?(resbody.body, rescued_exceptions.last.last_line)
+            next unless multiline_rescue_exceptions?(rescued_exceptions)
 
-            add_offense(resbody, &autocorrect(rescued_exceptions.last))
+            last_exception = rescued_exceptions.last
+            next if next_line_empty?(last_exception.last_line) ||
+                    empty_rescue_body?(resbody.body, last_exception.last_line) ||
+                    body_on_line?(resbody.body, last_exception.last_line)
+
+            add_offense(resbody, &autocorrect(last_exception))
           end
         end
 
@@ -135,6 +138,10 @@ module RuboCop
 
           first, *_rest, last = *exception_nodes
           first.first_line != last.last_line
+        end
+
+        def empty_rescue_body?(body, line)
+          !body && !processed_source.line_with_comment?(line + 1)
         end
 
         def autocorrect(node)
