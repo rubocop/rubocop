@@ -570,6 +570,36 @@ RSpec.describe RuboCop::Cop::Style::RedundantCondition, :config do
         RUBY
       end
 
+      it 'groups a command call used as an array element' do
+        expect_offense(<<~RUBY)
+          [if foo
+           ^^^^^^ Use double pipes `||` instead.
+             bar foo
+           else
+             bar baz
+           end]
+        RUBY
+
+        expect_correction(<<~RUBY)
+          [(bar foo || baz)]
+        RUBY
+      end
+
+      it 'groups a command call used as a hash value' do
+        expect_offense(<<~RUBY)
+          { key: if foo
+                 ^^^^^^ Use double pipes `||` instead.
+                   bar foo
+                 else
+                   bar 1..2
+                 end }
+        RUBY
+
+        expect_correction(<<~RUBY)
+          { key: (bar foo || (1..2)) }
+        RUBY
+      end
+
       it 'registers an offense and corrects when the branches contains method call with braced hash' do
         expect_offense(<<~RUBY)
           if foo
