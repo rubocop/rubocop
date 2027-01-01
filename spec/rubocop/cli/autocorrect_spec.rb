@@ -652,6 +652,56 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  [
+    ['Style/TrailingCommaInArguments', 'foo(', ')', ''],
+    ['Style/TrailingCommaInArrayLiteral', '[', ']', ''],
+    ['Style/TrailingCommaInHashLiteral', '{', '}', 'key: ']
+  ].each do |cop, opening, closing, prefix|
+    it "keeps the comma off the heredoc terminator with `Lint/NonAtomicFileOperation` and `#{cop}`" do
+      create_file('.rubocop.yml', <<~YAML)
+        #{cop}:
+          EnforcedStyleForMultiline: consistent_comma
+      YAML
+      create_file('example.rb', <<~RUBY)
+        #{opening}
+          #{prefix}if FileTest.exist?(path)
+            FileUtils.remove(path, <<~TEXT)
+              text
+            TEXT
+          end
+        #{closing}
+      RUBY
+
+      expect(cli.run(['-A', '--only', "Lint/NonAtomicFileOperation,#{cop}"])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        #{opening}
+          #{prefix}
+            FileUtils.rm_f(path, <<~TEXT),
+              text
+            TEXT
+        #{closing}
+      RUBY
+    end
+  end
+
+  it 'keeps the trailing comma before a comment when correcting `Lint/NonAtomicFileOperation`' do
+    create_file('.rubocop.yml', <<~YAML)
+      Style/TrailingCommaInArguments:
+        EnforcedStyleForMultiline: consistent_comma
+    YAML
+    create_file('example.rb', <<~RUBY)
+      foo(
+        if FileTest.exist?(path)
+          FileUtils.remove(path) # why
+        end
+      )
+    RUBY
+
+    cops = 'Lint/NonAtomicFileOperation,Style/TrailingCommaInArguments'
+    expect(cli.run(['-A', '--only', cops])).to eq(0)
+    expect(File.read('example.rb')).to eq("foo(\n  \n    FileUtils.rm_f(path), # why\n  \n)\n")
+  end
+
   it 'corrects `Lint/LiteralInInterpolation` with `Style/RegexpLiteral` to slashes' do
     create_file('example.rb', <<~'RUBY')
       %r{foo#{'/'}bar}
