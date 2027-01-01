@@ -27,6 +27,7 @@ module RuboCop
           node.each_descendant(:if).select(&:ternary?).each do |nested_ternary|
             add_offense(nested_ternary) do |corrector|
               next if part_of_ignored_node?(node) || contains_heredoc?(node)
+              next if follows_heredoc_opener?(node)
 
               autocorrect(corrector, node)
               ignore_node(node)
@@ -38,6 +39,15 @@ module RuboCop
 
         def contains_heredoc?(node)
           node.each_descendant(:any_str).any?(&:heredoc?)
+        end
+
+        # The body of a heredoc opened earlier on the line starts on the next line,
+        # so it would take in the lines that the correction adds to the `if`.
+        def follows_heredoc_opener?(node)
+          processed_source.ast.each_descendant(:any_str).any? do |str|
+            str.heredoc? && same_line?(str, node) &&
+              str.source_range.begin_pos < node.source_range.begin_pos
+          end
         end
 
         def autocorrect(corrector, if_node)
