@@ -51,13 +51,24 @@ module RuboCop
         FileFinder.root_level = nil
       end
 
-      # rubocop:disable-next Metrics/AbcSize
       def load_file(file, check: true)
         path = file_path(file)
 
         hash = load_yaml_configuration(path)
+        root = resolver.resolve_root(path, hash)
         own_hash = hash.transform_values(&:dup)
+        base_configs = resolve_directives(path, hash, file)
 
+        config = Config.create(hash, path, check: check,
+                                           own_hash: qualify_cop_names(path, own_hash))
+        config.root = root
+        config.base_configs = base_configs
+        config
+      end
+
+      # Loads what the file asks for, merges what it inherits into `hash`, and
+      # returns the configurations it inherits from.
+      def resolve_directives(path, hash, file)
         rubocop_config = Config.create(hash, path, check: false)
         plugins = hash.delete('plugins')
         loaded_plugins = resolver.resolve_plugins(rubocop_config, plugins)
@@ -67,14 +78,14 @@ module RuboCop
         add_loaded_features(loaded_features)
 
         resolver.resolve_inheritance_from_gems(hash)
-        resolver.resolve_inheritance(path, hash, file, debug?)
+        base_configs = resolver.resolve_inheritance(path, hash, file, debug?)
         hash.delete('inherit_from')
 
         # Adding missing namespaces only after resolving requires & inheritance,
         # since both can introduce new cops that need to be considered here.
         add_missing_namespaces(path, hash)
 
-        Config.create(hash, path, check: check, own_hash: qualify_cop_names(path, own_hash))
+        base_configs
       end
 
       def load_yaml_configuration(absolute_path)
@@ -113,7 +124,7 @@ module RuboCop
       def qualify_cop_names(path, own_hash)
         obsoletion = ConfigObsoletion.new(own_hash)
 
-        directives = %w[plugins require inherit_gem inherit_from]
+        directives = %w[plugins require inherit_gem inherit_from root]
 
         own_hash.reject { |key, _| directives.include?(key) }.transform_keys do |key|
           next key if obsoletion.deprecated_cop_name?(key)
@@ -143,8 +154,9 @@ module RuboCop
 
         config = load_file(config_file, check: check)
         config.validate_after_resolution if check
+        config.warn_about_parent_file if check
 
-        if ignore_parent_exclusion?
+        if ignore_parent_exclusion? || config.root?
           print 'Ignoring AllCops/Exclude from parent folders' if debug?
         else
           add_excludes_from_files(config, config_file)
@@ -154,7 +166,8 @@ module RuboCop
       end
 
       def add_excludes_from_files(config, config_file)
-        exclusion_file = find_last_file_upwards(DOTFILE, config_file, ConfigFinder.project_root)
+        root = ConfigFinder.root_for(config_file)
+        exclusion_file = find_last_file_upwards(DOTFILE, config_file, root)
 
         return unless exclusion_file
         return if PathUtil.relative_path(exclusion_file) == PathUtil.relative_path(config_file)
@@ -206,9 +219,11 @@ module RuboCop
 
       # Merges the given configuration with the default one.
       def merge_with_default(config, config_file, unset_nil: true, resolve_preview: true)
-        resolver.merge_with_default(
+        merged = resolver.merge_with_default(
           config, config_file, unset_nil: unset_nil, resolve_preview: resolve_preview
         )
+        merged.sources = config.sources
+        merged
       end
 
       # Applies CLI overrides for `AllCops/EnabledByDefault` and

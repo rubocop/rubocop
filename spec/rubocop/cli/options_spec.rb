@@ -1525,7 +1525,7 @@ RSpec.describe 'RuboCop::CLI options', :isolated_environment do # rubocop:disabl
            '  Enabled: pending',
            /^  VersionAdded: '[0-9.]+'$/,
            /^  VersionChanged: ('[0-9.]+'|"<<next>>")$/,
-           '  DeprecatedConstants:',
+           '  DeprecatedConstants: # .rubocop.yml',
            '    NIL:',
            '      Alternative: nil',
            "      DeprecatedVersion: '2.4'",
@@ -1550,7 +1550,7 @@ RSpec.describe 'RuboCop::CLI options', :isolated_environment do # rubocop:disabl
            '    MY_CONST:',
            '      Alternative: MyConst',
            "      DeprecatedVersion: '2.7'",
-           '  inherit_mode:',
+           '  inherit_mode: # .rubocop.yml',
            '    merge:',
            '    - DeprecatedConstants'].join("\n")
         )
@@ -1735,6 +1735,54 @@ RSpec.describe 'RuboCop::CLI options', :isolated_environment do # rubocop:disabl
     it 'accepts a wildcard that matches nothing, since it is a pattern' do
       expect(cli.run(['--show-cops', 'Foo/*'])).to eq(0)
       expect(stderr).to be_empty
+    end
+  end
+
+  describe '--show-cops with settings from several files' do
+    before do
+      create_file('base.yml', <<~YAML)
+        Metrics/MethodLength:
+          Max: 15
+          CountAsOne:
+            - array
+        Style/BlockComments:
+          Description: >-
+            A description that is long enough to take more than a single line
+            of the output, which is where a comment after it would end up inside.
+      YAML
+      create_file('.rubocop.yml', <<~YAML)
+        inherit_from: base.yml
+        Metrics/MethodLength:
+          Max: 20
+      YAML
+    end
+
+    it 'says which file sets each parameter that is not at its default' do
+      cli.run(['--show-cops', 'Metrics/MethodLength'])
+
+      expect($stdout.string).to include(<<~YAML)
+        CountComments: false
+          Max: 20 # .rubocop.yml
+          CountAsOne: # base.yml
+          - array
+          AllowedMethods: []
+      YAML
+    end
+
+    it 'puts the file above a value that takes more than one line' do
+      cli.run(['--show-cops', 'Style/BlockComments'])
+
+      expect($stdout.string).to include(
+        "Style/BlockComments:\n  # base.yml\n  Description: A description that is long enough"
+      )
+    end
+
+    it 'still prints valid YAML' do
+      cli.run(['--show-cops', 'Metrics/MethodLength,Style/BlockComments'])
+      printed = YAML.safe_load($stdout.string)
+
+      expect(printed['Metrics/MethodLength']).to include('Max' => 20, 'CountAsOne' => ['array'])
+      expect(printed['Style/BlockComments']['Description']).to end_with('end up inside.')
     end
   end
 

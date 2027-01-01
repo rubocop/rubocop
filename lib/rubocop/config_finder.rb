@@ -27,6 +27,18 @@ module RuboCop
         @project_root ||= find_project_root
       end
 
+      # Returns the directory that the search for configuration files above
+      # the given one stops at: that of the nearest file that says `root: true`,
+      # or else the root of the project.
+      def root_for(config_file)
+        traverse_directories_upwards(File.dirname(config_file), project_root) do |dir|
+          file = dir + DOTFILE
+          return dir.to_s if file.exist? && ConfigLoader.load_yaml_configuration(file.to_s)['root']
+        end
+
+        project_root
+      end
+
       private
 
       def find_project_root
