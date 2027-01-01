@@ -125,12 +125,29 @@ module RuboCop
               return unless redundant_array_new_splat?(node, expanded_item)
             # An empty array/percent literal (`*[]`, `*%w()`, ...) expands to nothing, so
             # removing the splat would produce invalid or semantically different code.
-            elsif expanded_item.array_type? && expanded_item.children.empty?
-              return
+            elsif expanded_item.array_type?
+              return if expanded_item.children.empty? || unbraced_hash_kept?(node, expanded_item)
             end
 
             yield
           end
+        end
+
+        # Keep a trailing unbraced hash with only double splats when removing brackets, unless
+        # it stays last in an array literal. `*[**opts]` expands to nothing when `opts` is empty.
+        def unbraced_hash_kept?(node, array)
+          hash = array.children.last
+          return false unless hash.hash_type? && !hash.braces?
+
+          double_splats_only?(hash) && redundant_brackets?(node) && !last_array_element?(node)
+        end
+
+        def double_splats_only?(hash)
+          hash.children.all?(&:kwsplat_type?)
+        end
+
+        def last_array_element?(node)
+          part_of_an_array?(node) && node.equal?(node.parent.children.last)
         end
 
         # A splatted `Array.new` passed as a method argument provides the arguments,
@@ -198,8 +215,7 @@ module RuboCop
 
         def remove_brackets(array)
           array_start = array.loc.begin.source
-          elements = *array
-          elements = elements.map(&:source)
+          elements = splatted_elements(array)
 
           if array_start.start_with?(PERCENT_W)
             "'#{elements.join("', '")}'"
@@ -210,8 +226,32 @@ module RuboCop
           elsif array_start.start_with?(PERCENT_CAPITAL_I)
             %(:"#{elements.join('", :"')}")
           else
-            elements.join(', ')
+            group_leading_brace(array.parent, elements).join(', ')
           end
+        end
+
+        def splatted_elements(array)
+          array.children.map do |element|
+            next element.source if !element.hash_type? || element.braces? ||
+                                   double_splats_only?(element)
+
+            "{#{element.source}}"
+          end
+        end
+
+        def group_leading_brace(node, elements)
+          return elements unless elements.first.start_with?('{') && leading_command_argument?(node)
+
+          # A leading brace in a command call would open a block.
+          ["(#{elements.first})", *elements.drop(1)]
+        end
+
+        def leading_command_argument?(node)
+          call = node.parent
+          return false unless call.call_type? && !call.parenthesized?
+          return false if call.operator_method? && !call.loc?(:dot)
+
+          node.equal?(call.first_argument)
         end
 
         def use_percent_literal_array_argument?(node)
