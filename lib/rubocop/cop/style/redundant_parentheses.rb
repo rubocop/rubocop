@@ -20,8 +20,15 @@ module RuboCop
 
         ALLOWED_NODE_TYPES = %i[or send splat kwsplat].freeze
 
+        # Removing the closing parenthesis around a heredoc while adding a comma or
+        # moving the closing bracket after it leaves punctuation on the heredoc terminator.
         def self.autocorrect_incompatible_with
-          [Style::BlockDelimiters, Style::Lambda]
+          [
+            Layout::MultilineArrayBraceLayout,
+            Style::BlockDelimiters,
+            Style::Lambda,
+            Style::TrailingCommaInArrayLiteral
+          ]
         end
 
         # @!method square_brackets?(node)
