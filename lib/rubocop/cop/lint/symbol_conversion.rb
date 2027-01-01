@@ -186,6 +186,8 @@ module RuboCop
 
             next if requires_quotes?(key)
             next if key.parent.value_omission?
+            # `Style/SymbolLiteral` unquotes `:"a" =>`, and `"a" =>` would be a string key.
+            next unless key.parent.colon?
             next if properly_quoted?(key.source, %("#{key.value}"))
 
             correction = %("#{key.value}")
