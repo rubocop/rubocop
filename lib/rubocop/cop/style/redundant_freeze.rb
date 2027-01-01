@@ -19,21 +19,55 @@ module RuboCop
       class RedundantFreeze < Base
         extend AutoCorrector
         include FrozenStringLiteral
+        include RangeHelp
+        include ReparsedEquivalence
 
         MSG = 'Do not freeze immutable objects, as freezing them has no effect.'
         RESTRICT_ON_SEND = %i[freeze].freeze
 
         def on_send(node)
-          return unless node.receiver &&
-                        (immutable_literal?(node.receiver) ||
-                         operation_produces_immutable_object?(node.receiver))
+          return if node.arguments?
+          return unless (receiver = node.receiver)
+          return unless immutable_literal?(receiver) ||
+                        operation_produces_immutable_object?(receiver)
 
           add_offense(node) do |corrector|
-            corrector.remove(node.loc.dot.join(node.loc.selector))
+            next if node.block_literal?
+
+            range = freeze_removal_range(node)
+            corrector.remove(range) if range
           end
         end
 
         private
+
+        def freeze_removal_range(node)
+          range = node.receiver.source_range.end.join(node.source_range.end)
+          return range unless contains_comment_or_heredoc?(range)
+
+          range = node.loc.dot.join(node.source_range.end)
+          return if contains_comment_or_heredoc?(range)
+
+          return range_by_whole_lines(range, include_final_newline: true) if on_own_lines?(range)
+
+          range if correction_parses?(range)
+        end
+
+        def on_own_lines?(range)
+          begins_its_line?(range) && range.end.source_line[range.last_column..].strip.empty?
+        end
+
+        def apply_reparse_correction(corrector, range)
+          corrector.remove(range)
+        end
+
+        def contains_comment_or_heredoc?(range)
+          return false if range.single_line?
+
+          processed_source.tokens_within(range).any? do |token|
+            token.comment? || token.type == :tSTRING_END
+          end
+        end
 
         def immutable_literal?(node)
           node = strip_parenthesis(node)
