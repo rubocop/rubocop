@@ -34,14 +34,13 @@ module RuboCop
       #   # good
       #   num = 01234
       class NumericLiteralPrefix < Base
-        include IntegerNode
         extend AutoCorrector
 
-        OCTAL_ZERO_ONLY_REGEX = /^0[Oo][0-7]+$/.freeze
-        OCTAL_REGEX = /^0O?[0-7]+$/.freeze
-        HEX_REGEX = /^0X[0-9A-F]+$/.freeze
-        BINARY_REGEX = /^0B[01]+$/.freeze
-        DECIMAL_REGEX = /^0[dD][0-9]+$/.freeze
+        OCTAL_ZERO_ONLY_REGEX = /^0[Oo][0-7_]+$/.freeze
+        OCTAL_REGEX = /^0O?[0-7_]+$/.freeze
+        HEX_REGEX = /^0X[\h_]+$/.freeze
+        BINARY_REGEX = /^0B[01_]+$/.freeze
+        DECIMAL_REGEX = /^0[dD][0-9_]+$/.freeze
 
         OCTAL_ZERO_ONLY_MSG = 'Use 0 for octal literals.'
         OCTAL_MSG = 'Use 0o for octal literals.'
@@ -70,7 +69,7 @@ module RuboCop
         end
 
         def literal_type(node)
-          literal = integer_part(node)
+          literal = node.source.sub(/^[+-]/, '')
 
           octal_literal_type(literal) || hex_bin_dec_literal_type(literal)
         end
@@ -105,7 +104,7 @@ module RuboCop
         end
 
         def format_octal(source)
-          source.sub(/^0O?/, '0o')
+          source.sub(/^0O?_?/, '0o')
         end
 
         def format_octal_zero_only(source)
@@ -121,7 +120,8 @@ module RuboCop
         end
 
         def format_decimal(source)
-          source.sub(/^0[dD]/, '')
+          # A leading zero would turn the corrected literal into an octal one.
+          source.sub(/^0[dD][0_]*(?=\d)/, '')
         end
       end
     end
