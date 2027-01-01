@@ -102,7 +102,10 @@ module RuboCop
 
         # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
         def groupable_accessor?(node)
-          return true unless (previous_expression = node.left_siblings.last)
+          previous_expression = node.left_siblings.last
+          # The left sibling is not a node when the accessor is the whole body of a `numblock`
+          # or an `itblock`.
+          return true unless previous_expression.is_a?(AST::Node)
 
           # Accessors with Sorbet `sig { ... }` blocks shouldn't be groupable.
           if previous_expression.block_type?
@@ -126,12 +129,12 @@ module RuboCop
         def class_send_elements(class_node)
           class_def = class_node.body
 
-          if !class_def || class_def.def_type?
-            []
-          elsif class_def.send_type?
+          if class_def&.send_type?
             [class_def]
-          else
+          elsif class_def&.type?(:begin, :kwbegin, :any_block)
             class_def.each_child_node(:send).to_a
+          else
+            []
           end
         end
 
