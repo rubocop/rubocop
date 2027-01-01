@@ -153,6 +153,7 @@ module RuboCop
           # making autocorrection ping-pong between the two forms.
           return if style_for_kind(node.body.type) == :nested
           return unless compactible_namespace?(node)
+          return if comment_before_first_argument?(node)
           return if node.each_ancestor(:class, :module).any? { |ancestor| ignored_node?(ancestor) }
 
           ignore_node(node)
@@ -184,6 +185,12 @@ module RuboCop
           # A path that cannot be converted or compared cannot prove the
           # namespace is defined elsewhere; err on not correcting.
           false
+        end
+
+        def comment_before_first_argument?(node)
+          return false unless node.parent&.call_type? && node.parent.first_argument.equal?(node)
+
+          processed_source.ast_with_comments[node.body].any?
         end
 
         def compact_node(corrector, node)

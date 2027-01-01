@@ -339,6 +339,19 @@ RSpec.describe RuboCop::Cop::Style::ClassAndModuleChildren, :config do
       RUBY
     end
 
+    it 'does not move a child comment before the first argument of a method call' do
+      expect_offense(<<~RUBY)
+        foo module A
+                   ^ Use compact module/class definition instead of nested style.
+          # Child
+          module B
+          end
+        end, bar
+      RUBY
+
+      expect_no_corrections
+    end
+
     it 'correctly indents heavily nested children' do
       expect_offense(<<~RUBY)
         module FooModule
