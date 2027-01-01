@@ -29,6 +29,15 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
         RUBY
       end
 
+      it 'accepts a superclass block in a class passed as a command argument' do
+        expect_no_offenses(<<~RUBY)
+          foo bar, class Person < build(:name) {
+            work
+          }
+          end
+        RUBY
+      end
+
       it 'accepts a multi-line block in an argument of `yield` without parentheses' do
         expect_no_offenses(<<~RUBY)
           def foo
@@ -639,6 +648,25 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
 
     it_behaves_like 'always accepted'
     it_behaves_like 'syntactic styles'
+
+    it 'still converts a multi-line block in the class body of a command argument' do
+      expect_offense(<<~RUBY)
+        foo bar, class Person
+          each { |item|
+               ^ Avoid using `{...}` for multi-line blocks.
+            work(item)
+          }
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo bar, class Person
+          each do |item|
+            work(item)
+          end
+        end
+      RUBY
+    end
 
     it 'still converts a multi-line braces block in the body of a `for` loop' do
       expect_offense(<<~RUBY)
