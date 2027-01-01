@@ -29,6 +29,7 @@ module RuboCop
       #     c + d
       #   end
       class SingleLineBlockParams < Base
+        include Duplication
         extend AutoCorrector
 
         MSG = 'Name `%<method>s` block params `|%<params>s|`.'
@@ -42,37 +43,79 @@ module RuboCop
           method_name = node.method_name
           return if args_match?(method_name, node.arguments)
 
-          preferred_block_arguments = build_preferred_arguments_map(node, target_args(method_name))
-          joined_block_arguments = preferred_block_arguments.values.join(', ')
-
-          message = format(MSG, method: method_name, params: joined_block_arguments)
+          names = preferred_names(node)
+          message = format(MSG, method: method_name, params: names.join(', '))
 
           add_offense(node.arguments, message: message) do |corrector|
-            autocorrect(corrector, node, preferred_block_arguments, joined_block_arguments)
+            autocorrect(corrector, node, names)
           end
         end
 
         private
 
-        def build_preferred_arguments_map(node, preferred_arguments)
-          preferred_arguments_map = {}
-          node.arguments.each_with_index do |current_lvar, index|
-            preferred_argument = preferred_arguments[index]
-            current_argument = current_lvar.source
-            preferred_argument = "_#{preferred_argument}" if current_argument.start_with?('_')
-            preferred_arguments_map[current_argument] = preferred_argument
+        def preferred_names(node)
+          node.arguments.zip(target_args(node.method_name)).map do |arg, name|
+            arg.source.start_with?('_') ? :"_#{name}" : name.to_sym
           end
-
-          preferred_arguments_map
         end
 
-        def autocorrect(corrector, node, preferred_block_arguments, joined_block_arguments)
-          corrector.replace(node.arguments, "|#{joined_block_arguments}|")
+        def autocorrect(corrector, node, names)
+          return if part_of_ignored_node?(node)
+          return if duplicates?(names) || duplicates?(node.arguments.map(&:name))
 
-          node.each_descendant(:lvar) do |lvar|
-            if (preferred_lvar = preferred_block_arguments[lvar.source])
-              corrector.replace(lvar, preferred_lvar)
-            end
+          replacements = parameter_replacements(node, names)
+          return if conflicting_names?(node.body, replacements)
+
+          # A nested correction must check for capture against the new outer names on the next pass.
+          ignore_node(node)
+          replacements.each { |usage, name| replace_name(corrector, usage, name) }
+        end
+
+        def parameter_replacements(node, names)
+          variables = block_variables(node)
+          node.arguments.zip(names).each_with_object({}.compare_by_identity) do |(arg, name), edits|
+            next if arg.name == name
+
+            parameter_usages(variables.fetch(arg.name)).each { |usage| edits[usage] = name }
+          end
+        end
+
+        def block_variables(node)
+          scopes = processed_source.variable_analysis.scopes
+          scopes.find { |scope| scope.node.equal?(node) }.variables
+        end
+
+        def parameter_usages(variable)
+          reads = variable.references.map(&:node).select(&:lvar_type?)
+          writes = variable.assignments.map(&:node).select(&:lvasgn_type?)
+          [variable.declaration_node, *reads, *writes]
+        end
+
+        # @!method local_name(node)
+        def_node_matcher :local_name, <<~PATTERN
+          {(send nil? $_ ...) ({argument lvar lvasgn} $_ ...)}
+        PATTERN
+
+        # @!method indirect_binding?(node)
+        def_node_matcher :indirect_binding?, <<~PATTERN
+          {match_var match_with_lvasgn (send _ :binding)}
+        PATTERN
+
+        def conflicting_names?(body, replacements)
+          return false unless body
+
+          names = replacements.values.uniq
+          body.each_node.any? do |child|
+            indirect_binding?(child) ||
+              (!replacements.key?(child) && names.include?(local_name(child)))
+          end
+        end
+
+        def replace_name(corrector, usage, name)
+          if usage.parent.pair_type? && usage.parent.value_omission?
+            corrector.insert_after(usage.parent.loc.operator, " #{name}")
+          else
+            corrector.replace(usage.loc.name, name.to_s)
           end
         end
 
