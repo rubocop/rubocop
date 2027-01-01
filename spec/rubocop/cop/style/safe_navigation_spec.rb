@@ -1394,6 +1394,29 @@ RSpec.describe RuboCop::Cop::Style::SafeNavigation, :config do
           expect_no_offenses("!#{variable}.nil? && !#{variable}[0].nil?")
         end
 
+        it 'registers an offense for a non-nil object check followed by a parenthesized `&&` with a non-nil check of a method call' do
+          expect_offense(<<~RUBY, variable: variable)
+            !%{variable}.nil? && (!%{variable}.bar.nil? && baz)
+            ^^{variable}^^^^^^^^^^^^{variable}^^^^^^^^^ Use safe navigation (`&.`) instead [...]
+          RUBY
+
+          expect_correction(<<~RUBY)
+            (!#{variable}&.bar.nil? && baz)
+          RUBY
+        end
+
+        it 'allows a non-nil object check followed by an `||` with a non-nil check of a method call' do
+          expect_no_offenses(<<~RUBY)
+            !#{variable}.nil? && (bar(#{variable}) || (!#{variable}.baz.nil? && qux))
+          RUBY
+        end
+
+        it 'allows a non-nil object check followed by a ternary with a non-nil check of a method call' do
+          expect_no_offenses(<<~RUBY)
+            !#{variable}.nil? && (bar ? (!#{variable}.baz.nil? && qux) : quux)
+          RUBY
+        end
+
         it 'registers an offense for a non-nil object check followed by a non-nil check of an operator method call with dot' do
           expect_offense(<<~RUBY, variable: variable)
             !%{variable}.nil? && !%{variable}.+(1).nil?
