@@ -231,4 +231,28 @@ RSpec.describe RuboCop::Cop::Style::ExactRegexpMatch, :config do
 
     expect_no_corrections
   end
+
+  it 'does not register an offense when the regexp has content after `\z`' do
+    expect_no_offenses(<<~'RUBY')
+      string.match?(/\Astring\z\n/)
+    RUBY
+  end
+
+  it 'does not register an offense when the regexp has a literal after `\z`' do
+    expect_no_offenses(<<~'RUBY')
+      /\Astring\zfoo/ === string
+    RUBY
+  end
+
+  it 'does not register an offense when the subject is a symbol literal' do
+    expect_no_offenses(<<~'RUBY')
+      /\Astring\z/ === :string
+    RUBY
+  end
+
+  it 'does not register an offense when the receiver is a symbol literal' do
+    expect_no_offenses(<<~'RUBY')
+      :string.match?(/\Astring\z/)
+    RUBY
+  end
 end
