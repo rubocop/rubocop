@@ -556,6 +556,19 @@ RSpec.describe RuboCop::Cop::Style::RedundantFormat, :config do
                         'double quotes next to an interpolation that contains double quotes',
                         %q('"%s"', "#{foo("bar")}"), '"\"#{foo("bar")}\""'
 
+        it_behaves_like 'corrects to an equivalent string',
+                        'an instance variable interpolated without braces',
+                        %q('%s', "#@foo"), '"#{@foo}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a global variable interpolated without braces',
+                        %q('%s', "a#$bar"), '"a#{$bar}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'an interpolated symbol',
+                        %q('%s', :"a#{bar}"), '"a#{bar}"'
+        it_behaves_like 'corrects to an equivalent string',
+                        'a class variable in an interpolated symbol',
+                        %q('%s!', :"#@@foo-b"), '"#{@@foo}-b!"'
+
         it 'corrects a trailing backslash inside single quotes' do
           expect_offense(<<~'RUBY', method: method)
             %{method}('%s', 'foo\\')
