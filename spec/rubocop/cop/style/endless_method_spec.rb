@@ -1590,6 +1590,22 @@ RSpec.describe RuboCop::Cop::Style::EndlessMethod, :config do
       RUBY
     end
 
+    it 'accepts a command body assigned by a setter in a hash value', :ruby40 do
+      expect_no_offenses(<<~RUBY)
+        { key: obj.attr = def foo
+          bar baz
+        end }
+      RUBY
+    end
+
+    it 'accepts a command body assigned in a list of values', :ruby34 do
+      expect_no_offenses(<<~RUBY)
+        x = a, b = def foo
+          bar baz
+        end
+      RUBY
+    end
+
     it 'registers an offense for a command call in a method definition assigned by a setter', :ruby34 do
       expect_offense(<<~RUBY)
         obj.attr = def foo
