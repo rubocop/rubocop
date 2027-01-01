@@ -1055,6 +1055,22 @@ RSpec.describe RuboCop::Cop::Style::HashSyntax, :config do
         RUBY
       end
 
+      it 'adds parentheses consistently for shorthand in method calls without parentheses' do
+        expect_offense(<<~RUBY)
+          bar = 1
+          create :thing1, x: 42, bar: bar
+                                      ^^^ Omit the hash value.
+          create :thing2, x: 42, bar: bar
+                                      ^^^ Omit the hash value.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          bar = 1
+          create(:thing1, x: 42, bar:)
+          create(:thing2, x: 42, bar:)
+        RUBY
+      end
+
       it 'registers and corrects an offense when hash key and hash value (lvar) are the same' do
         expect_offense(<<~RUBY)
           foo = 'a'

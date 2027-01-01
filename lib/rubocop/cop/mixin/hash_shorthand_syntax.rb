@@ -148,7 +148,6 @@ module RuboCop
         return if dispatch_node.assignment_method?
         return if dispatch_node.parenthesized?
         return if dispatch_node.parent && parentheses?(dispatch_node.parent)
-        return if last_expression?(dispatch_node) && !requires_parentheses_context?(dispatch_node)
 
         def_node = node.each_ancestor(:call, :super, :yield).first
 
@@ -176,21 +175,6 @@ module RuboCop
         return false if ancestor.respond_to?(:parenthesized?) && ancestor.parenthesized?
 
         ancestor.ancestors.any? { |node| node.respond_to?(:modifier_form?) && node.modifier_form? }
-      end
-
-      def last_expression?(node)
-        return false if node.right_sibling
-        return true unless (assignment_node = node.each_ancestor.find(&:assignment?))
-        return last_expression?(assignment_node.parent) if assignment_node.parent&.assignment?
-
-        !assignment_node.right_sibling
-      end
-
-      def requires_parentheses_context?(node)
-        parent = node.parent
-        return false unless parent
-
-        parent.type?(:call, :if, :super, :until, :while, :yield)
       end
 
       def breakdown_value_types_of_hash(hash_node)
