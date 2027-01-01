@@ -75,6 +75,19 @@ RSpec.describe RuboCop::Cop::Lint::UselessAccessModifier, :config do
     end
   end
 
+  it 'preserves a module declaration on the same line as the modifier' do
+    expect_offense(<<~RUBY)
+      module Foo module_function
+                 ^^^^^^^^^^^^^^^ Useless `module_function` access modifier.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      module Foo#{trailing_whitespace}
+      end
+    RUBY
+  end
+
   context 'when an access modifier is followed by attr_*' do
     it 'does not register an offense' do
       expect_no_offenses(<<~RUBY)
