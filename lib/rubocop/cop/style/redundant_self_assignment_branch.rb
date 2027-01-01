@@ -29,7 +29,7 @@ module RuboCop
         MSG = 'Remove the self-assignment branch.'
 
         STATEMENT_BODY_TYPES = %i[
-          kwbegin def defs block numblock itblock class module sclass rescue ensure
+          kwbegin block numblock itblock class module sclass rescue ensure
         ].freeze
 
         def on_lvasgn(node)
@@ -68,6 +68,8 @@ module RuboCop
 
         def statement_branch?(node, parent)
           case parent.type
+          when :def, :defs
+            !parent.endless?
           when :if
             !parent.ternary? && !node.equal?(parent.condition)
           when :when, :in_pattern, :while, :until, :for

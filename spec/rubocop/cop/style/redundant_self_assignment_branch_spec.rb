@@ -162,6 +162,12 @@ RSpec.describe RuboCop::Cop::Style::RedundantSelfAssignmentBranch, :config do
     RUBY
   end
 
+  it 'does not move the condition outside an endless method', :ruby30 do
+    expect_no_offenses(<<~RUBY)
+      def example = value = condition ? value : other
+    RUBY
+  end
+
   it 'registers and corrects an offense when self-assigning in a method body' do
     expect_offense(<<~RUBY)
       def do_something

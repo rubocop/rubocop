@@ -1957,6 +1957,40 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  context 'when a method passed as an argument contains a self-assignment branch' do
+    before do
+      create_file('.rubocop.yml', <<~YAML)
+        AllCops:
+          TargetRubyVersion: 3.4
+        Style/EndlessMethod:
+          EnforcedStyle: require_single_line
+      YAML
+      create_file('example.rb', <<~RUBY)
+        foo(def example
+          value = condition ? value : other
+        end, bar)
+      RUBY
+    end
+
+    it 'keeps the ternary inside the endless method' do
+      cops = 'Style/EndlessMethod,Style/RedundantSelfAssignmentBranch'
+      expect(cli.run(['-A', '--only', cops])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        foo(def example = value = condition ? value : other, bar)
+      RUBY
+    end
+
+    it 'keeps the modifier inside the method when removing the assignment' do
+      cops = 'Lint/UselessAssignment,Style/EndlessMethod,Style/RedundantSelfAssignmentBranch'
+      expect(cli.run(['-A', '--only', cops])).to eq(0)
+      expect(File.read('example.rb')).to eq(<<~RUBY)
+        foo(def example
+          other unless condition
+        end, bar)
+      RUBY
+    end
+  end
+
   it 'does not loop between `Style/EndlessMethod`, `Style/MethodDefParentheses`, ' \
      '`Layout/SpaceInsideParens` and `Layout/LineLength`' do
     create_file('.rubocop.yml', <<~YAML)
