@@ -65,6 +65,27 @@ RSpec.describe RuboCop::Cop::Layout::HashAlignment, :config do
     end
   end
 
+  context 'with tab indentation' do
+    let(:cop_config) { { 'EnforcedHashRocketStyle' => 'separator' } }
+
+    let(:config) do
+      tabs = { 'EnforcedStyle' => 'tabs' }
+      RuboCop::Config.new(super().to_h.merge('Layout/IndentationStyle' => tabs))
+    end
+
+    it 'reports a key that would need less than a tab of indentation without correcting it' do
+      expect_offense(<<~RUBY)
+        values = {
+        :year => 1,
+        :day => 2
+        ^^^^^^^^^ Align the separators of a hash literal if they span more than one line.
+        }
+      RUBY
+
+      expect_no_corrections
+    end
+  end
+
   context 'always inspect last argument hash' do
     let(:cop_config) { { 'EnforcedLastArgumentHashStyle' => 'always_inspect' } }
 
