@@ -301,8 +301,11 @@ module RuboCop
         end
 
         def excess_trailing_space?(right_operand, with_space)
-          with_space.source.end_with?(EXCESSIVE_SPACE) &&
-            (!allow_for_alignment? || !aligned_with_something?(right_operand))
+          return false unless with_space.source.end_with?(EXCESSIVE_SPACE)
+          return true unless allow_for_alignment?
+
+          !aligned_with_something?(right_operand) &&
+            !right_aligned_number?(processed_source.first_token_of(with_space.end))
         end
 
         def align_hash_cop_config

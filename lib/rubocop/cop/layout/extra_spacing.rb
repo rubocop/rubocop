@@ -107,6 +107,8 @@ module RuboCop
         end
 
         def aligned_tok?(previous_token, token)
+          return true if right_aligned_number?(token)
+
           if token.comment?
             @aligned_comments.include?(token.line)
           else
@@ -212,10 +214,6 @@ module RuboCop
           @group_profiles = {}.compare_by_identity
           @alignment_verdicts = {}.compare_by_identity
           @tokens_by_line = nil # grouped on demand, when an extra space is found
-        end
-
-        def tokens_by_line
-          @tokens_by_line ||= processed_source.tokens.group_by(&:line)
         end
 
         def ignored_range?(ast, start_pos)

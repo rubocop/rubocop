@@ -146,6 +146,16 @@ RSpec.describe RuboCop::Cop::Layout::ExtraSpacing, :config do
   end
 
   sources = {
+    'right-aligning numeric operands of different widths' =>
+      <<~RUBY,
+        a =  1
+           ^ Unnecessary spacing detected.
+        b =  3
+           ^ Unnecessary spacing detected.
+        # Wider value
+        c = 20
+      RUBY
+
     'lining up assignments' =>
       <<~RUBY,
         website = "example.org"
@@ -253,6 +263,14 @@ RSpec.describe RuboCop::Cop::Layout::ExtraSpacing, :config do
   }.freeze
 
   corrections = {
+    'right-aligning numeric operands of different widths' =>
+      <<~RUBY,
+        a = 1
+        b = 3
+        # Wider value
+        c = 20
+      RUBY
+
     'lining up assignments' =>
       <<~RUBY,
         website = "example.org"
@@ -364,6 +382,34 @@ RSpec.describe RuboCop::Cop::Layout::ExtraSpacing, :config do
         d_is_vertically_aligned do
           _______________________d
         end
+      RUBY
+    end
+
+    it 'corrects extra spacing before numeric command arguments' do
+      expect_offense(<<~RUBY)
+        puts  1
+            ^ Unnecessary spacing detected.
+        puts 20
+      RUBY
+
+      expect_correction(<<~RUBY)
+        puts 1
+        puts 20
+      RUBY
+    end
+
+    it 'corrects padding when a statement interrupts the numeric column' do
+      expect_offense(<<~RUBY)
+        a =  1
+           ^ Unnecessary spacing detected.
+        log_something
+        b = 20
+      RUBY
+
+      expect_correction(<<~RUBY)
+        a = 1
+        log_something
+        b = 20
       RUBY
     end
 

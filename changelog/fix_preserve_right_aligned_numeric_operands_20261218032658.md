@@ -1,0 +1,1 @@
+* [#15286](https://github.com/rubocop/rubocop/issues/15286): Preserve right-aligned numeric operands in `Layout/SpaceAroundOperators` and `Layout/ExtraSpacing` when `AllowForAlignment` is enabled. ([@shahdevansh][])

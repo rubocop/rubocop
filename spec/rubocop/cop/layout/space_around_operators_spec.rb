@@ -176,6 +176,71 @@ RSpec.describe RuboCop::Cop::Layout::SpaceAroundOperators, :config do
     RUBY
   end
 
+  it 'accepts right-aligned numbers at the start of compound expressions' do
+    expect_no_offenses(<<~RUBY)
+      if    a <  1 then 2
+      elsif a <  3 then a <  4 + 20
+      elsif a < 10 then a < 10 +  5
+      end
+    RUBY
+  end
+
+  it 'accepts right-aligned floats, rationals and imaginary numbers' do
+    expect_no_offenses(<<~RUBY)
+      a =  1.2
+      b = 20.3
+      c =  4r
+      d = 50r
+      e =  6i
+      f = 70i
+    RUBY
+  end
+
+  it 'corrects padding when the right edge lines up with an identifier' do
+    expect_offense(<<~RUBY)
+      a <  1
+        ^ Operator `<` should be surrounded by a single space.
+      b < x2
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a < 1
+      b < x2
+    RUBY
+  end
+
+  it 'corrects padding when a different right edge interrupts the column' do
+    expect_offense(<<~RUBY)
+      a +  1
+        ^ Operator `+` should be surrounded by a single space.
+      b + 2345
+      c + 30
+    RUBY
+
+    expect_correction(<<~RUBY)
+      a + 1
+      b + 2345
+      c + 30
+    RUBY
+  end
+
+  context 'when AllowForAlignment is false' do
+    let(:allow_for_alignment) { false }
+
+    it 'corrects padding before a right-aligned number' do
+      expect_offense(<<~RUBY)
+        a <  1
+          ^ Operator `<` should be surrounded by a single space.
+        b < 20
+      RUBY
+
+      expect_correction(<<~RUBY)
+        a < 1
+        b < 20
+      RUBY
+    end
+  end
+
   it 'accepts vertical alignment with different operators that end with `=`' do
     expect_no_offenses(<<~RUBY)
       var.foo       = a
