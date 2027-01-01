@@ -26,6 +26,7 @@ module RuboCop
           @assignments = []
           @references = []
           @captured_by_block = false
+          @referenced_in_block = false
         end
 
         def assign(node)
@@ -37,10 +38,27 @@ module RuboCop
         end
 
         def mark_last_as_reassigned!(assignment)
-          return if captured_by_block?
+          return if captured_by_block? && !reassignment_trackable?(assignment)
           return unless assignment.branch == @assignments.last&.branch
 
           @assignments.last&.reassigned!
+        end
+
+        # A block may run at any time, any number of times, so once a variable is captured
+        # by one, a reassignment usually can't show that the previous value goes unread.
+        # It still can when both assignments run in the variable's own scope and no block
+        # has read the variable before them: a block that only assigns the variable
+        # can't read the value in between.
+        def reassignment_trackable?(assignment)
+          return false if @referenced_in_block
+
+          last_assignment = @assignments.last
+          !last_assignment || (!in_block?(assignment.node) && !in_block?(last_assignment.node))
+        end
+
+        def in_block?(node)
+          node.each_ancestor.take_while { |ancestor| !ancestor.equal?(@scope.node) }
+              .any?(&:any_block_type?)
         end
 
         def referenced?
@@ -137,6 +155,10 @@ module RuboCop
 
         def capture_with_block!
           @captured_by_block = true
+        end
+
+        def reference_in_block!
+          @referenced_in_block = true
         end
 
         # This is a convenient way to check whether the variable is used

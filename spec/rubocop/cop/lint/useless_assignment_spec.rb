@@ -1492,6 +1492,115 @@ RSpec.describe RuboCop::Cop::Lint::UselessAssignment, :config do
     end
   end
 
+  context 'when a variable assigned in a block is reassigned twice after it' do
+    it 'registers an offense for the first reassignment' do
+      expect_offense(<<~RUBY)
+        def some_method(items)
+          found = false
+          items.each { |item| found = true if item.ok? }
+          found = cached_result
+          ^^^^^ Useless assignment to variable - `found`.
+          found = false
+          found
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def some_method(items)
+          found = false
+          items.each { |item| found = true if item.ok? }
+          cached_result
+          found = false
+          found
+        end
+      RUBY
+    end
+
+    it 'registers an offense when the block is a numblock', :ruby27 do
+      expect_offense(<<~RUBY)
+        def some_method(items)
+          found = false
+          items.each { found = true if _1.ok? }
+          found = cached_result
+          ^^^^^ Useless assignment to variable - `found`.
+          found = false
+          found
+        end
+      RUBY
+    end
+
+    it 'registers an offense when the block is an itblock', :ruby34 do
+      expect_offense(<<~RUBY)
+        def some_method(items)
+          found = false
+          items.each { found = true if it.ok? }
+          found = cached_result
+          ^^^^^ Useless assignment to variable - `found`.
+          found = false
+          found
+        end
+      RUBY
+    end
+
+    it 'accepts when a block reads the variable before the reassignments' do
+      expect_no_offenses(<<~RUBY)
+        def some_method(callbacks)
+          value = 0
+          callbacks.register { puts value }
+          value = 1
+          callbacks.run
+          value = 2
+          value
+        end
+      RUBY
+    end
+
+    it 'accepts when a stored block assigns the variable between the reassignments' do
+      expect_no_offenses(<<~RUBY)
+        def some_method
+          value = 1
+          handler = proc { value = 2 }
+          value = 3
+          handler.call
+          value
+        end
+      RUBY
+    end
+
+    it 'accepts when the variable is reassigned in a second block' do
+      expect_no_offenses(<<~RUBY)
+        def some_method(first, second)
+          prev = nil
+          first.each { |item| prev = item }
+          second.each { |item| prev = item }
+          prev
+        end
+      RUBY
+    end
+
+    it 'accepts when the reassignment reads the value assigned in the block' do
+      expect_no_offenses(<<~RUBY)
+        def some_method(items)
+          last = nil
+          items.each { |item| last = item }
+          last ||= :none
+          last
+        end
+      RUBY
+    end
+
+    it 'accepts when the reassignment is conditional' do
+      expect_no_offenses(<<~RUBY)
+        def some_method(items, flag)
+          value = nil
+          items.each { |item| value = item }
+          value = 1 if flag
+          value
+        end
+      RUBY
+    end
+  end
+
   context 'when a variable is reassigned in another branch before a block' do
     it 'accepts' do
       expect_no_offenses(<<~RUBY)
