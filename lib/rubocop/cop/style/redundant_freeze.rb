@@ -7,6 +7,9 @@ module RuboCop
       #
       # NOTE: `Regexp` and `Range` literals are frozen objects since Ruby 3.0.
       #
+      # NOTE: All `Regexp` instances, including those created by `Regexp.new`
+      # and `Regexp.compile`, are frozen objects since Ruby 4.1.
+      #
       # NOTE: From Ruby 3.0, this cop allows explicit freezing of interpolated
       # string literals when `# frozen-string-literal: true` is used.
       #
@@ -16,6 +19,12 @@ module RuboCop
       #
       #   # good
       #   CONST = 1
+      #
+      #   # bad (from Ruby 4.1)
+      #   CONST = Regexp.new('abc').freeze
+      #
+      #   # good
+      #   CONST = Regexp.new('abc')
       class RedundantFreeze < Base
         extend AutoCorrector
         include FrozenStringLiteral
@@ -41,7 +50,9 @@ module RuboCop
           return true if node.immutable_literal?
           return true if frozen_string_literal?(node)
 
-          target_ruby_version >= 3.0 && node.type?(:regexp, :range)
+          return true if target_ruby_version >= 3.0 && node.type?(:regexp, :range)
+
+          target_ruby_version >= 4.1 && regexp_constructor?(node)
         end
 
         def strip_parenthesis(node)
@@ -51,6 +62,11 @@ module RuboCop
             node
           end
         end
+
+        # @!method regexp_constructor?(node)
+        def_node_matcher :regexp_constructor?, <<~PATTERN
+          (send (const {nil? cbase} :Regexp) {:new :compile} ...)
+        PATTERN
 
         # @!method operation_produces_immutable_object?(node)
         def_node_matcher :operation_produces_immutable_object?, <<~PATTERN
