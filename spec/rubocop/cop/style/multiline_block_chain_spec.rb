@@ -93,6 +93,16 @@ RSpec.describe RuboCop::Cop::Style::MultilineBlockChain, :config do
     end
   end
 
+  it 'ignores a block inside an interpolated heredoc used as a receiver' do
+    expect_no_offenses(<<~'RUBY')
+      <<~TEXT.lines.map { |line| line.strip }
+        #{items.map do |item|
+          item.name
+        end.join}
+      TEXT
+    RUBY
+  end
+
   it 'accepts a chain of blocks spanning one line' do
     expect_no_offenses(<<~RUBY)
       a { b }.c { d }
