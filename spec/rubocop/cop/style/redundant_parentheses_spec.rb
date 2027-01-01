@@ -326,6 +326,32 @@ RSpec.describe RuboCop::Cop::Style::RedundantParentheses, :config do
     RUBY
   end
 
+  [
+    'baz :qux do end',
+    'baz :qux do end.foo',
+    'a.baz :qux do end',
+    'a&.baz :qux do end',
+    'super :qux do end',
+    'puts 1 do end.then { 2 }',
+    'baz :qux do end.foo do end',
+    'baz :qux do end::Foo'
+  ].each do |command|
+    it "keeps grouping around `#{command}` even when Prism accepts the ungrouped argument" do
+      expect_no_offenses("bar((#{command}))")
+    end
+  end
+
+  it 'removes grouping when the call with a do-end block has parenthesized arguments' do
+    expect_offense(<<~RUBY)
+      bar((baz(:qux) do end))
+          ^^^^^^^^^^^^^^^^^^ Don't use parentheses around a method argument.
+    RUBY
+
+    expect_correction(<<~RUBY)
+      bar(baz(:qux) do end)
+    RUBY
+  end
+
   it 'does not register an offense for parens around unparenthesized method call as the second argument of a parenthesized method call' do
     expect_no_offenses(<<~RUBY)
       x(1, (y arg))
