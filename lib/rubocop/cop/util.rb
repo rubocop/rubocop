@@ -73,7 +73,7 @@ module RuboCop
 
       def args_begin(node)
         loc = node.loc
-        selector = if node.type?(:super, :yield)
+        selector = if node.type?(:super, :yield, :defined?)
                      loc.keyword
                    elsif node.any_def_type?
                      loc.name

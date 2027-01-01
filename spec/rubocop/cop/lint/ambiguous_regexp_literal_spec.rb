@@ -121,6 +121,173 @@ RSpec.describe RuboCop::Cop::Lint::AmbiguousRegexpLiteral, :config do
         RUBY
       end
 
+      it 'registers an offense and corrects when using `defined?`' do
+        expect_offense(<<~RUBY)
+          x = defined? /pattern/
+                       ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          x = defined?(/pattern/)
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in `defined?`' do
+        expect_offense(<<~RUBY)
+          x = defined? /pattern/.match(foo)
+                       ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          x = defined?(/pattern/.match(foo))
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method with a block to regexp in `defined?`' do
+        expect_offense(<<~RUBY)
+          defined? /pattern/.match(foo) { bar }
+                   ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          defined?(/pattern/.match(foo) { bar })
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method with a numbered parameter block to regexp in `defined?`' do
+        expect_offense(<<~RUBY)
+          defined? /pattern/.match(foo) { _1 }
+                   ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          defined?(/pattern/.match(foo) { _1 })
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in a ternary condition in `defined?`' do
+        expect_offense(<<~RUBY)
+          defined? /pattern/.source ? 1 : 2
+                   ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          defined?(/pattern/.source ? 1 : 2)
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in an `||` operand in `defined?`' do
+        expect_offense(<<~RUBY)
+          defined? /pattern/.source || foo
+                   ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          defined?(/pattern/.source || foo)
+        RUBY
+      end
+
+      it 'registers an offense and corrects when assigning `defined?` with `+=`' do
+        expect_offense(<<~RUBY)
+          x += defined? /pattern/.source
+                        ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          x += defined?(/pattern/.source)
+        RUBY
+      end
+
+      it 'registers an offense and corrects when using `defined?` as a hash value' do
+        expect_offense(<<~RUBY)
+          { foo: (defined? /pattern/.source) }
+                           ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+        RUBY
+
+        expect_correction(<<~RUBY)
+          { foo: (defined?(/pattern/.source)) }
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in `yield`' do
+        expect_offense(<<~RUBY)
+          def foo
+            yield /pattern/.source, bar
+                  ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          def foo
+            yield(/pattern/.source, bar)
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method with a block to regexp in `yield`' do
+        expect_offense(<<~RUBY)
+          def foo
+            yield /pattern/.match(bar) { baz }
+                  ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          def foo
+            yield(/pattern/.match(bar) { baz })
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in `super`' do
+        expect_offense(<<~RUBY)
+          def foo
+            super /pattern/.source, bar
+                  ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          def foo
+            super(/pattern/.source, bar)
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method with a block to regexp in `super`' do
+        expect_offense(<<~RUBY)
+          def foo
+            super /pattern/.match(bar) { baz }
+                  ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          def foo
+            super(/pattern/.match(bar) { baz })
+          end
+        RUBY
+      end
+
+      it 'registers an offense and corrects when sending method to regexp in `super` with a block' do
+        expect_offense(<<~RUBY)
+          def foo
+            super /pattern/.source do
+                  ^ Ambiguous regexp literal. Parenthesize the method arguments if it's surely a regexp literal, or add a whitespace to the right of the `/` if it should be a division.
+              bar
+            end
+          end
+        RUBY
+
+        expect_correction(<<~RUBY)
+          def foo
+            super(/pattern/.source) do
+              bar
+            end
+          end
+        RUBY
+      end
+
       it 'registers an offense and corrects when using block argument' do
         expect_offense(<<~RUBY)
           p /pattern/, foo do |arg|
