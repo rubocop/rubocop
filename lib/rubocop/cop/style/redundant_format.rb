@@ -51,7 +51,7 @@ module RuboCop
       #   # good
       #   'foo bar'
       #
-      class RedundantFormat < Base
+      class RedundantFormat < Base # rubocop:disable Metrics/ClassLength
         extend AutoCorrector
 
         MSG = 'Use `%<prefer>s` directly instead of `%<method_name>s`.'
@@ -164,7 +164,7 @@ module RuboCop
             hash = arguments.detect(&:hash_type?)
             next unless (argument = find_argument(sequence, arguments, hash))
             next unless matching_argument?(sequence, argument)
-            next if (sequence.width || sequence.precision) && argument.dstr_type?
+            next if (sequence.width || sequence.precision) && argument.type?(:dstr, :dsym)
 
             count += 1
           end
@@ -249,7 +249,16 @@ module RuboCop
         end
 
         def interpolation_sources(node)
-          node.each_node(:dstr, :dsym).flat_map { |str| str.each_child_node(:begin).map(&:source) }
+          node.each_node(:dstr, :dsym).flat_map do |str|
+            str.child_nodes.reject { |child| child.type?(:str, :dstr) }
+               .map { |child| interpolation_source(child) }
+          end
+        end
+
+        # Variables can be interpolated without braces (`"#@foo"`), in which case
+        # the source of the node has neither the `#` nor the braces.
+        def interpolation_source(node)
+          node.begin_type? ? node.source : "\#{#{node.source}}"
         end
 
         def with_existing_quotes(string, node)
@@ -302,8 +311,8 @@ module RuboCop
         end
 
         def typed_argument_value(argument)
-          if argument.dsym_type?
-            dsym_value(argument)
+          if argument.type?(:dstr, :dsym)
+            interpolated_value(argument)
           elsif argument.hash_type?
             hash_value(argument)
           elsif rational_number?(argument)
@@ -317,8 +326,15 @@ module RuboCop
           end
         end
 
-        def dsym_value(dsym_node)
-          dsym_node.children.first.source
+        # Like `argument.value`, but interpolations stay interpolations.
+        def interpolated_value(node)
+          node.children.map do |child|
+            case child.type
+            when :str then child.value
+            when :dstr then interpolated_value(child)
+            else interpolation_source(child)
+            end
+          end.join
         end
 
         def hash_value(hash_node)
