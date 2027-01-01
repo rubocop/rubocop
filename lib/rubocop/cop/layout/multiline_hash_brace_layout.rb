@@ -115,6 +115,7 @@ module RuboCop
         # after the brace in the same pass places the parenthesis after the comment.
         def self.autocorrect_incompatible_with
           [
+            Layout::HeredocArgumentClosingParenthesis,
             Layout::MultilineMethodCallBraceLayout,
             Style::HashAsLastArrayItem,
             Style::RedundantDoubleSplatHashBraces,

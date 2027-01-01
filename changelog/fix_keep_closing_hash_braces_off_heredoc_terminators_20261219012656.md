@@ -1,0 +1,1 @@
+* [#16689](https://github.com/rubocop/rubocop/pull/16689): Keep closing hash braces off heredoc terminators when correcting `Layout/HeredocArgumentClosingParenthesis` and `Layout/MultilineHashBraceLayout` together. ([@Starlexxx][])
