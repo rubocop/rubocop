@@ -149,4 +149,63 @@ RSpec.describe RuboCop::Cop::Lint::ImplicitStringConcatenation, :config do
       RUBY
     end
   end
+
+  context 'when `+` would bind looser than the implicit concatenation' do
+    it 'adds parentheses when calling a method on the strings' do
+      expect_offense(<<~RUBY)
+        "abc" "def".upcase
+        ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+        "%d" "%d" % [1, 2]
+        ^^^^^^^^^ Combine "%d" and "%d" into a single string literal, [...]
+        "abc" "def"[0]
+        ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+        "abc" "def".+(foo).upcase
+        ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        ("abc" + "def").upcase
+        ("%d" + "%d") % [1, 2]
+        ("abc" + "def")[0]
+        ("abc" + "def").+(foo).upcase
+      RUBY
+    end
+
+    it 'adds parentheses only once when there are more than two strings' do
+      expect_offense(<<~RUBY)
+        "abc" "def" "ghi".upcase
+              ^^^^^^^^^^^ Combine "def" and "ghi" into a single string literal, [...]
+        ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        ("abc" + "def" + "ghi").upcase
+      RUBY
+    end
+
+    it 'adds parentheses when the strings are the right operand of an operator' do
+      expect_offense(<<~RUBY)
+        foo % "abc" "def"
+              ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+        foo / "abc" "def"
+              ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo % ("abc" + "def")
+        foo / ("abc" + "def")
+      RUBY
+    end
+  end
+
+  it 'does not add parentheses when the strings are followed by `+`' do
+    expect_offense(<<~RUBY)
+      "abc" "def" + foo
+      ^^^^^^^^^^^ Combine "abc" and "def" into a single string literal, [...]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      "abc" + "def" + foo
+    RUBY
+  end
 end
