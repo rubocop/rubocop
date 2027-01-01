@@ -1057,6 +1057,201 @@ RSpec.describe RuboCop::Cop::Layout::HashAlignment, :config do
       expect_no_offenses('h = {}')
     end
 
+    it 'registers an offense and corrects an implicit last argument hash with a continued line' do
+      expect_offense(<<~RUBY)
+        def foo
+          puts('test', a: 1, b: 2,
+        c: 3)
+        ^^^^ Align the keys of a hash literal if they span more than one line.
+        end
+      RUBY
+
+      expect_correction(<<~RUBY)
+        def foo
+          puts('test', a: 1, b: 2,
+                       c: 3)
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects when a continued line has multiple pairs' do
+      expect_offense(<<~RUBY)
+        foo(a: 1, bb: 2,
+        c: 3, dddd: 4)
+        ^^^^ Align the keys of a hash literal if they span more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo(a: 1, bb: 2,
+            c: 3, dddd: 4)
+      RUBY
+    end
+
+    it 'registers offenses and corrects multiple continued lines' do
+      expect_offense(<<~RUBY)
+        foo(a: 1, bb: 2,
+        c: 3,
+        ^^^^ Align the keys of a hash literal if they span more than one line.
+        dddd: 4)
+        ^^^^^^^ Align the keys of a hash literal if they span more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        foo(a: 1, bb: 2,
+            c: 3,
+            dddd: 4)
+      RUBY
+    end
+
+    it 'registers an offense and corrects hash rocket syntax with continued line under table style' do
+      expect_offense(<<~RUBY)
+        puts('test', :a => 1, :b => 2,
+        :c => 3)
+        ^^^^^^^ Align the keys of a hash literal if they span more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        puts('test', :a => 1, :b => 2,
+                     :c => 3)
+      RUBY
+    end
+
+    it 'registers an offense for unparenthesized method call with multi-pair first line' do
+      expect_offense(<<~RUBY)
+        some_method a: 1, b: 2,
+        c: 3
+        ^^^^ Align the keys of a hash literal if they span more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        some_method a: 1, b: 2,
+                    c: 3
+      RUBY
+    end
+
+    it 'accepts an implicit last argument hash with a continued line aligned with the first key' do
+      expect_no_offenses(<<~RUBY)
+        def foo
+          puts('test', a: 1, b: 2,
+                       c: 3)
+        end
+      RUBY
+    end
+
+    it 'registers an offense and corrects a hash literal with several pairs on each line' do
+      expect_offense(<<~RUBY)
+        h = {
+          a: 1, b: 2,
+            c: 3, d: 4
+            ^^^^ Align the keys of a hash literal if they span more than one line.
+        }
+      RUBY
+
+      expect_correction(<<~RUBY)
+        h = {
+          a: 1, b: 2,
+          c: 3, d: 4
+        }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a hash literal with several pairs on the opening brace line' do
+      expect_offense(<<~RUBY)
+        h = { a: 1, b: 2,
+          c: 3, d: 4 }
+          ^^^^ Align the keys of a hash literal if they span more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        h = { a: 1, b: 2,
+              c: 3, d: 4 }
+      RUBY
+    end
+
+    it 'accepts a hash literal with several pairs on each line aligned with the first key' do
+      expect_no_offenses(<<~RUBY)
+        h = {
+          a: 1, b: 2,
+          c: 3, d: 4
+        }
+      RUBY
+    end
+
+    it 'registers an offense and corrects a keyword splat on a continued line' do
+      expect_offense(<<~RUBY)
+        baz(a: 1, b: 2,
+          **opts)
+          ^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz(a: 1, b: 2,
+            **opts)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a keyword splat followed by a pair on a continued line' do
+      expect_offense(<<~RUBY)
+        baz(a: 1, b: 2,
+          **opts, c: 3)
+          ^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz(a: 1, b: 2,
+            **opts, c: 3)
+      RUBY
+    end
+
+    it 'registers offenses and corrects multiple keyword splats on continued lines' do
+      expect_offense(<<~RUBY)
+        baz(a: 1, b: 2,
+          **opts,
+          ^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+             **other)
+             ^^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz(a: 1, b: 2,
+            **opts,
+            **other)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a keyword splat on a continued line after a leading keyword splat' do
+      expect_offense(<<~RUBY)
+        baz(**opts, a: 1, b: 2,
+          **other)
+          ^^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz(**opts, a: 1, b: 2,
+                    **other)
+      RUBY
+    end
+
+    it 'registers an offense and corrects a keyword splat on a continued line with hash rockets' do
+      expect_offense(<<~RUBY)
+        baz :a => 1, :b => 2,
+          **opts
+          ^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz :a => 1, :b => 2,
+            **opts
+      RUBY
+    end
+
+    it 'accepts a keyword splat on a continued line aligned with the first key' do
+      expect_no_offenses(<<~RUBY)
+        baz(a: 1, b: 2,
+            **opts)
+      RUBY
+    end
+
     context 'when using hash value omission', :ruby31 do
       it 'accepts aligned hash keys and values' do
         expect_no_offenses(<<~RUBY)
@@ -1345,6 +1540,26 @@ RSpec.describe RuboCop::Cop::Layout::HashAlignment, :config do
         'EnforcedHashRocketStyle' => 'separator',
         'EnforcedColonStyle' => 'separator'
       }
+    end
+
+    it 'registers an offense and corrects a keyword splat on a continued line of an implicit hash' do
+      expect_offense(<<~RUBY)
+        baz(a: 1, b: 2,
+          **opts)
+          ^^^^^^ Align keyword splats with the rest of the hash if it spans more than one line.
+      RUBY
+
+      expect_correction(<<~RUBY)
+        baz(a: 1, b: 2,
+            **opts)
+      RUBY
+    end
+
+    it 'accepts a pair on a continued line of an implicit hash with several pairs on the first line' do
+      expect_no_offenses(<<~RUBY)
+        baz(a: 1, b: 2,
+          c: 3)
+      RUBY
     end
 
     it 'accepts aligned hash keys' do
