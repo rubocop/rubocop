@@ -310,6 +310,25 @@ RSpec.describe RuboCop::Cop::Lint::UnescapedBracketInRegexp, :config do
         end
       end
 
+      context 'character class with a bare `]` as the first element' do
+        it 'does not register an offense' do
+          expect_no_offenses(<<~RUBY)
+            Regexp.#{method}('[]a]')
+          RUBY
+        end
+
+        it 'registers an offense only for the unescaped bracket after the class' do
+          expect_offense(<<~RUBY, method: method)
+            Regexp.#{method}('[]a]]')
+                   _{method}      ^ Regular expression has `]` without escape.
+          RUBY
+
+          expect_correction(<<~RUBY)
+            Regexp.#{method}('[]a]\\]')
+          RUBY
+        end
+      end
+
       context 'character class' do
         it 'does not register an offense' do
           expect_no_offenses(<<~RUBY)

@@ -69,8 +69,8 @@ module RuboCop
           node.loc.begin.end.join(node.loc.end.begin).source == node.value
         end
 
-        # When a character class opens with a bare `]` (e.g. `[^]]`), `regexp_parser` parses
-        # `[^]` / `[]` as an empty set and reports the closing `]` as a separate literal.
+        # When a character class opens with a bare `]` (e.g. `[^]]`), `regexp_parser` <= 2.14.2
+        # parses `[^]` / `[]` as an empty set and reports the closing `]` as a separate literal.
         # Ruby treats that `]` as the end of the class, not as an unescaped bracket,
         # so the first `]` following an empty set must be skipped.
         def detect_offenses_in_tree(node, tree)
@@ -78,6 +78,8 @@ module RuboCop
 
           skip_class_closer = false
           tree.each_expression do |expr|
+            next unless expr.set_level.zero?
+
             if empty_character_set?(expr)
               skip_class_closer = true
             elsif expr.type?(:literal)
