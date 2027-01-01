@@ -94,7 +94,12 @@ module RuboCop
         def next_line_node(node)
           return if node.parent.type?(:if, :rescue, :ensure, :and, :or)
 
-          node.right_sibling
+          node.right_siblings.each do |sibling|
+            return sibling if sibling.first_line > node.last_line
+            break if sibling.multiline? || allowed_method?(sibling)
+          end
+
+          nil
         end
       end
     end
