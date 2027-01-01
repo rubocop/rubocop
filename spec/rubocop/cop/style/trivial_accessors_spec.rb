@@ -75,6 +75,192 @@ RSpec.describe RuboCop::Cop::Style::TrivialAccessors, :config do
     RUBY
   end
 
+  it 'leaves an assigned reader definition alone but corrects the next reader' do
+    expect_offense(<<~RUBY)
+      class Row
+        name = def label; @label; end
+               ^^^ Use `attr_reader` to define trivial reader methods.
+        register(name)
+
+        def title; @title; end
+        ^^^ Use `attr_reader` to define trivial reader methods.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      class Row
+        name = def label; @label; end
+        register(name)
+
+        attr_reader :title
+      end
+    RUBY
+  end
+
+  it 'does not correct a definition used as an operand, element, or receiver' do
+    expect_offense(<<~RUBY)
+      class Row
+        [def a; @a; end]
+         ^^^ Use `attr_reader` to define trivial reader methods.
+        cond && def b; @b; end
+                ^^^ Use `attr_reader` to define trivial reader methods.
+        cond ? def c; @c; end : nil
+               ^^^ Use `attr_reader` to define trivial reader methods.
+        def d; @d; end&.to_s
+        ^^^ Use `attr_reader` to define trivial reader methods.
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects the last definition in a class_eval block only when its result is discarded' do
+    expect_offense(<<~RUBY)
+      name = Row.class_eval do
+        def label; @label; end
+        ^^^ Use `attr_reader` to define trivial reader methods.
+      end
+
+      Row.class_eval do
+        def title; @title; end
+        ^^^ Use `attr_reader` to define trivial reader methods.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      name = Row.class_eval do
+        def label; @label; end
+      end
+
+      Row.class_eval do
+        attr_reader :title
+      end
+    RUBY
+  end
+
+  it 'corrects discarded definitions in a loop and its rescue and ensure clauses' do
+    expect_offense(<<~RUBY)
+      class Row
+        while pending?
+          begin
+            def label; @label; end
+            ^^^ Use `attr_reader` to define trivial reader methods.
+          rescue
+            def title; @title; end
+            ^^^ Use `attr_reader` to define trivial reader methods.
+          ensure
+            def id; @id; end
+            ^^^ Use `attr_reader` to define trivial reader methods.
+          end
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      class Row
+        while pending?
+          begin
+            attr_reader :label
+          rescue
+            attr_reader :title
+          ensure
+            attr_reader :id
+          end
+        end
+      end
+    RUBY
+  end
+
+  it 'discards only the ensure value when the result of a rescue is assigned' do
+    expect_offense(<<~RUBY)
+      class Row
+        name = begin
+          def label; @label; end
+          ^^^ Use `attr_reader` to define trivial reader methods.
+        rescue
+          def title; @title; end
+          ^^^ Use `attr_reader` to define trivial reader methods.
+        ensure
+          def id; @id; end
+          ^^^ Use `attr_reader` to define trivial reader methods.
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      class Row
+        name = begin
+          def label; @label; end
+        rescue
+          def title; @title; end
+        ensure
+          attr_reader :id
+        end
+      end
+    RUBY
+  end
+
+  it 'does not correct a writer returned from a block' do
+    expect_offense(<<~RUBY)
+      class Row
+        register { def self.label=(value); @label = value; end }
+                   ^^^ Use `attr_writer` to define trivial writer methods.
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not correct the last definition when the class body supplies the result' do
+    expect_offense(<<~RUBY)
+      name = class Row
+        if editable?
+          def label=(value); @label = value; end
+          ^^^ Use `attr_writer` to define trivial writer methods.
+        end
+      end
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects a standalone case branch but not the definition it matches against' do
+    expect_offense(<<~RUBY)
+      class Row
+        case name
+        when def label; @label; end
+             ^^^ Use `attr_reader` to define trivial reader methods.
+          def title; @title; end
+          ^^^ Use `attr_reader` to define trivial reader methods.
+        end
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      class Row
+        case name
+        when def label; @label; end
+          attr_reader :title
+        end
+      end
+    RUBY
+  end
+
+  it 'corrects the last definition in a class constructor block' do
+    expect_offense(<<~RUBY)
+      Row = Class.new do
+        def label; @label; end
+        ^^^ Use `attr_reader` to define trivial reader methods.
+      end
+    RUBY
+
+    expect_correction(<<~RUBY)
+      Row = Class.new do
+        attr_reader :label
+      end
+    RUBY
+  end
+
   it 'registers an offense on reader with braces' do
     expect_offense(<<~RUBY)
       class Foo
