@@ -57,6 +57,16 @@ RSpec.describe RuboCop::Cop::Style::BlockDelimiters, :config do
         RUBY
       end
 
+      it 'accepts a multi-line block in a conditional argument without parentheses' do
+        expect_no_offenses(<<~RUBY)
+          foo bar, if condition
+            items.each { |item|
+              use(item)
+            }
+          end
+        RUBY
+      end
+
       it 'accepts a multi-line block followed by another argument' do
         expect_no_offenses(<<~RUBY)
           puts [1, 2, 3].map { |n|
