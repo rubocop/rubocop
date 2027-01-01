@@ -142,6 +142,10 @@ module RuboCop
         include TrailingComma
         extend AutoCorrector
 
+        def self.autocorrect_incompatible_with
+          [Style::RedundantParentheses]
+        end
+
         def on_send(node)
           return unless node.arguments? && (node.parenthesized? || node.method?(:[]))
 
