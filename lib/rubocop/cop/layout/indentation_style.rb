@@ -43,6 +43,7 @@ module RuboCop
         MSG = '%<type>s detected in indentation.'
 
         def on_new_investigation
+          @hash_element_positions = nil
           literal_ranges = nil
 
           processed_source.lines.each.with_index(1) do |line, lineno|
@@ -61,9 +62,29 @@ module RuboCop
         def autocorrect(corrector, range)
           if range.source.include?("\t")
             autocorrect_lambda_for_tabs(corrector, range)
-          else
+          elsif !aligned_hash_element?(range)
             autocorrect_lambda_for_spaces(corrector, range)
           end
+        end
+
+        def aligned_hash_element?(range)
+          return false unless range.size < configured_indentation_width
+
+          (@hash_element_positions ||= hash_element_positions).include?(range.end_pos)
+        end
+
+        def hash_element_positions
+          positions = Set.new
+          processed_source.ast&.each_node(:hash) do |hash|
+            first, *rest = hash.children
+            next if rest.empty?
+
+            first_range = first.source_range
+            next unless first_range.source_line[0...first_range.column].include?("\t")
+
+            rest.each { |element| positions << element.source_range.begin_pos }
+          end
+          positions
         end
 
         def find_offense(line, lineno)
