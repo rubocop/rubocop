@@ -310,11 +310,66 @@ RSpec.describe RuboCop::Cop::Style::FormatStringToken, :config do
     expect_no_corrections
   end
 
-  it 'does not autocorrect a bare string outside of format context' do
-    expect_offense(<<~RUBY)
+  it 'ignores template placeholders in a bare URL' do
+    expect_no_offenses(<<~RUBY)
       'https://gitlab.com/%{project_path}/-/blob/%{default_branch}/file'
-                          ^^^^^^^^^^^^^^^ Prefer annotated tokens (like `%<foo>s`) over template tokens (like `%{foo}`).
-                                                 ^^^^^^^^^^^^^^^^^ Prefer annotated tokens (like `%<foo>s`) over template tokens (like `%{foo}`).
+    RUBY
+  end
+
+  it 'ignores URL templates passed to a non-format method' do
+    expect_no_offenses(<<~RUBY)
+      project.create_badge(
+        'base-image',
+        'https://gitlab.com/%{project_path}/-/blob/%{default_branch}/Dockerfile#L1',
+        'http://example.org/%{project_path}/badge.svg?branch=%{default_branch}'
+      )
+    RUBY
+  end
+
+  it 'still autocorrects URLs used as format strings' do
+    expect_offense(<<~RUBY)
+      format('https://example.org/%{foo}', foo: 'bar')
+                                  ^^^^^^ Prefer annotated tokens [...]
+      'https://example.org/%{foo}' % { foo: 'bar' }
+                           ^^^^^^ Prefer annotated tokens [...]
+    RUBY
+
+    expect_correction(<<~RUBY)
+      format('https://example.org/%<foo>s', foo: 'bar')
+      'https://example.org/%<foo>s' % { foo: 'bar' }
+    RUBY
+  end
+
+  it 'still reports URLs in formatting calls that cannot be autocorrected' do
+    expect_offense(<<~RUBY)
+      printf($stdout, 'https://example.org/%{foo}', foo: 'bar')
+                                           ^^^^^^ Prefer annotated tokens [...]
+      io&.printf('https://example.org/%{foo}', foo: 'bar')
+                                      ^^^^^^ Prefer annotated tokens [...]
+      'https://example.org/%{foo}'.freeze % { foo: 'bar' }
+                           ^^^^^^ Prefer annotated tokens [...]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'still checks relative paths, prose and interpolated URL fragments' do
+    expect_offense(<<~'RUBY')
+      '/%{foo}'
+        ^^^^^^ Prefer annotated tokens [...]
+      'https://example.org/ saved as %{foo}'
+                                     ^^^^^^ Prefer annotated tokens [...]
+      "https://example.org/%{foo}/#{path}"
+                           ^^^^^^ Prefer annotated tokens [...]
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'still checks URLs with a format width' do
+    expect_offense(<<~RUBY)
+      'https://example.org/%10{foo}'
+                           ^^^^^^^^ Prefer annotated tokens [...]
     RUBY
 
     expect_no_corrections

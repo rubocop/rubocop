@@ -18,10 +18,10 @@ module RuboCop
       # of `EnforcedStyle`) are only considered if used in the format string argument to the
       # methods `printf`, `sprintf`, `format` and `%`.
       #
-      # NOTE: In `aggressive` mode, offenses are registered for all strings containing tokens,
-      # but autocorrection is only applied when the string appears in a known formatting context
-      # (`format`, `sprintf`, `printf`, or `%`). This is done in order to prevent false
-      # autocorrections for strings that are not actually format strings.
+      # NOTE: In `aggressive` mode, the cop also checks strings outside known formatting
+      # contexts (`format`, `sprintf`, `printf`, or `%`), but never autocorrects them.
+      # It ignores static HTTP and HTTPS URLs with plain `%{name}` placeholders outside
+      # these contexts because another application may expand them.
       #
       # NOTE: Tokens in the `unannotated` style (eg. `%s`) are always treated as if
       # configured with `Conservative: true`. This is done in order to prevent false positives,
@@ -137,12 +137,14 @@ module RuboCop
         include AllowedPattern
         extend AutoCorrector
 
+        FORMAT_METHODS = %i[format sprintf printf %].freeze
+
         def on_str(node)
           return if format_string_token?(node) || use_allowed_method?(node)
 
           detections = collect_detections(node)
           return if detections.empty?
-          return if allowed_unannotated?(detections)
+          return if allowed_unannotated?(detections) || url_template?(node, detections)
 
           detections.each do |detected_sequence, token_range|
             check_sequence(node, detected_sequence, token_range)
@@ -168,6 +170,19 @@ module RuboCop
           send_parent &&
             (allowed_method?(send_parent.method_name) ||
             matches_allowed_pattern?(send_parent.method_name))
+        end
+
+        def url_template?(node, detections)
+          return false unless static_url?(node)
+          return false unless detections.all? { |_, range| range.source.start_with?('%{') }
+
+          node.each_ancestor(:call).none? { |call| FORMAT_METHODS.include?(call.method_name) }
+        end
+
+        def static_url?(node)
+          return false if node.parent&.type?(:dstr, :dsym)
+
+          node.value.valid_encoding? && %r{\Ahttps?://[^\s/?#]\S*\z}i.match?(node.value)
         end
 
         def check_sequence(node, detected_sequence, token_range)
