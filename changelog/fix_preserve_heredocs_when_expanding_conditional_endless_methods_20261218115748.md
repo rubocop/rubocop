@@ -1,0 +1,1 @@
+* [#16683](https://github.com/rubocop/rubocop/pull/16683): Preserve heredocs in default arguments and preceding statements when autocorrecting `Style/AmbiguousEndlessMethodDefinition` and `Style/MultilineIfModifier`. ([@Starlexxx][])

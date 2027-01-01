@@ -134,12 +134,12 @@ module RuboCop
         include LineLengthHelp
         include EndlessMethodRewriter
         include EndlessMethodBodyHelp
+        include RangeHelp
         extend TargetRubyVersion
         extend AutoCorrector
 
         minimum_target_ruby_version 3.0
 
-        STRING_BEGIN_TYPES = %i[tSTRING_BEG tXSTRING_BEG].freeze
         CORRECTION_STYLES = %w[multiline single_line].freeze
         MSG = 'Avoid endless method definitions.'
         MSG_MULTI_LINE = 'Avoid endless method definitions with multiple lines.'
@@ -262,20 +262,7 @@ module RuboCop
           return true if body.each_node(:any_str).any?(&:heredoc?)
           return false if !node.endless? && node.single_line?
 
-          heredoc_before_signature_end?(signature_end(node))
-        end
-
-        def signature_end(node)
-          node.arguments.any? ? node.arguments.source_range.end : node.loc.name.end
-        end
-
-        def heredoc_before_signature_end?(signature_end)
-          return false unless signature_end.source_line.include?('<<')
-
-          range = signature_end.adjust(begin_pos: -signature_end.column)
-          processed_source.tokens_within(range).any? do |token|
-            STRING_BEGIN_TYPES.include?(token.type) && token.text.start_with?('<<')
-          end
+          heredoc_opener_before?(signature_end(node))
         end
 
         def correct_to_endless(corrector, node)

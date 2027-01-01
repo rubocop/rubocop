@@ -16,6 +16,10 @@ module RuboCop
 
       private
 
+      def signature_end(node)
+        node.arguments.any? ? node.arguments.source_range.end : node.loc.name.end
+      end
+
       def receiver(node)
         node.receiver ? node.loc.keyword.end.join(node.loc.name.begin).source.lstrip : ''
       end
