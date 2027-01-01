@@ -230,4 +230,15 @@ RSpec.describe RuboCop::Cop::Style::NestedTernaryOperator, :config do
 
     expect_no_corrections
   end
+
+  it 'registers an offense but does not correct when a heredoc opens before the ternary' do
+    expect_offense(<<~RUBY)
+      foo(<<~A, x ? (y ? 1 : 2) : 3)
+                     ^^^^^^^^^ Ternary operators must not be nested. Prefer `if` or `else` constructs instead.
+        a
+      A
+    RUBY
+
+    expect_no_corrections
+  end
 end
