@@ -95,13 +95,7 @@ module RuboCop
         reset
         @ready = true
         @registry = Registry.new(cops, options.dup)
-        # What a cop class answers for every file is asked once, not once per file.
-        @file_independent_relevance = {}.compare_by_identity
-        @enabled_and_supported = {}.compare_by_identity
-        @correcting = {}.compare_by_identity
-        # What depends on the file is asked once per file, not once per fragment.
-        @excluded_file = {}.compare_by_identity
-        @config_relevance = {}.compare_by_identity
+        initialize_caches
 
         validate_config
       end
@@ -166,6 +160,17 @@ module RuboCop
       end
 
       private
+
+      def initialize_caches
+        # What a cop class answers for every file is asked once, not once per file.
+        @file_independent_relevance = {}.compare_by_identity
+        @enabled_and_supported = {}.compare_by_identity
+        @correcting = {}.compare_by_identity
+        # What depends on the file is asked once per file, not once per fragment.
+        @excluded_file_path = nil
+        @excluded_file = {}.compare_by_identity
+        @config_relevance = {}.compare_by_identity
+      end
 
       def autocorrect(processed_source, corrector)
         @updated_source_file = false
