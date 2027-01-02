@@ -169,6 +169,7 @@ module RuboCop
       register_cop :RedundantSelfAssignmentBranch, "#{__dir__}/style/redundant_self_assignment_branch"
       register_cop :RedundantStructKeywordInit, "#{__dir__}/style/redundant_struct_keyword_init"
       register_cop :RequireOrder, "#{__dir__}/style/require_order"
+      register_cop :RequireRelative, "#{__dir__}/style/require_relative"
       register_cop :ReverseFind, "#{__dir__}/style/reverse_find"
       register_cop :SafeNavigationChainLength, "#{__dir__}/style/safe_navigation_chain_length"
       register_cop :SingleLineDoEndBlock, "#{__dir__}/style/single_line_do_end_block"
