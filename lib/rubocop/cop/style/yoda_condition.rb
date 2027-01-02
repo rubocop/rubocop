@@ -139,6 +139,8 @@ module RuboCop
         end
 
         def autocorrect(corrector, node)
+          return if unsafe_swap?(node)
+
           if constant_portion?(node.first_argument)
             move_argument_to_front(corrector, node)
           else
@@ -148,6 +150,27 @@ module RuboCop
 
         def constant_portion?(node)
           node.recursive_literal? || node.const_type?
+        end
+
+        def unsafe_swap?(node)
+          operands = [node.receiver, node.first_argument]
+          return operands.all? { |operand| detached_heredoc?(operand) } if node.single_line?
+
+          operands.any? { |operand| detached_heredoc?(operand) } || drops_intervening_token?(node)
+        end
+
+        def detached_heredoc?(operand)
+          operand.each_node.any? do |child|
+            child.loc?(:heredoc_end) && !operand.source_range.contains?(child.loc.heredoc_end)
+          end
+        end
+
+        def drops_intervening_token?(node)
+          operands = [node.receiver.source_range, node.first_argument.source_range]
+          processed_source.tokens_within(node).any? do |token|
+            (token.comment? || token.type == :tSTRING_END) &&
+              operands.none? { |range| range.contains?(token.pos) }
+          end
         end
 
         def move_argument_to_front(corrector, node)
