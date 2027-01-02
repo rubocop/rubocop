@@ -49,6 +49,27 @@ module RuboCop
           begin kwbegin any_block any_def class module sclass when in_pattern for resbody ensure
         ].freeze
 
+        MATCH_DATA_VARIABLES = %i[$~ $LAST_MATCH_INFO].to_set.freeze
+        LAST_GROUP_VARIABLES = %i[$+ $LAST_PAREN_MATCH].to_set.freeze
+
+        # @!method match_data_references(node)
+        def_node_search :match_data_references, <<~PATTERN
+          {
+            (gvar %MATCH_DATA_VARIABLES)
+            ({gvar back_ref} %LAST_GROUP_VARIABLES)
+            (nth_ref _)
+            (send (const {nil? cbase} :Regexp) :last_match ...)
+          }
+        PATTERN
+
+        # @!method referenced_group_name(node)
+        def_node_matcher :referenced_group_name, <<~PATTERN
+          {
+            (send _ :last_match ({sym str} $_))
+            (send {(gvar %MATCH_DATA_VARIABLES) (send _ :last_match)} :[] ({sym str} $_))
+          }
+        PATTERN
+
         def self.autocorrect_incompatible_with
           [Style::MethodCallWithArgsParentheses, Style::RescueModifier]
         end
@@ -77,6 +98,7 @@ module RuboCop
 
           add_offense(range, message: message) do |corrector|
             next if uncorrectable_assignment?(assignment_node)
+            next if assignment.regexp_named_capture? && named_group_used?(assignment)
 
             autocorrect(corrector, assignment)
           end
@@ -91,6 +113,26 @@ module RuboCop
           sequential_assignment?(assignment_node) ||
             assignment_node.parent&.or_asgn_type? ||
             assignment_node.parent&.and_asgn_type?
+        end
+
+        # The group can be used without the variable: by a reference to it in the regexp or
+        # through the match data.
+        def named_group_used?(assignment)
+          regexp = assignment.node.children.first
+          name = assignment.variable.name
+
+          regexp.source.match?(/(?:\\[kg]|\(\?\()[<']#{name}\b/) ||
+            match_data_group_used?(regexp, name)
+        end
+
+        def match_data_group_used?(regexp, name)
+          scope_node = regexp.each_ancestor(:any_def, :class, :module, :sclass).first
+
+          match_data_references(scope_node || processed_source.ast).any? do |reference|
+            group_name = referenced_group_name(reference) || referenced_group_name(reference.parent)
+            # Removing the name changes the numbers of the other groups too.
+            group_name.nil? || group_name.to_sym == name
+          end
         end
 
         def ignored_assignment?(variable, assignment_node, assignment)
