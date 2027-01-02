@@ -29,6 +29,45 @@ RSpec.describe RuboCop::Cop::Layout::MultilineBlockLayout, :config do
     RUBY
   end
 
+  it 'does not move the block body into a heredoc argument' do
+    expect_offense(<<~RUBY)
+      messages.fetch(<<~KEY) { missing
+                               ^^^^^^^ Block body expression is on the same line as the block start.
+        greeting
+      KEY
+      }
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'does not collapse block arguments across a heredoc body' do
+    expect_offense(<<~RUBY)
+      run(<<~KEY) { |a,
+                    ^^^ Block argument expression is not on the same line as the block start.
+        k
+      KEY
+        b| a + b
+      }
+    RUBY
+
+    expect_no_corrections
+  end
+
+  it 'corrects the block body after a left shift operator' do
+    expect_offense(<<~RUBY)
+      run(a << b) { work
+                    ^^^^ Block body expression is on the same line as the block start.
+      }
+    RUBY
+
+    expect_correction(<<~RUBY)
+      run(a << b) {#{trailing_whitespace}
+        work
+      }
+    RUBY
+  end
+
   it 'registers an offense and corrects for missing newline in do/end block with params' do
     expect_offense(<<~RUBY)
       test do |x| foo
