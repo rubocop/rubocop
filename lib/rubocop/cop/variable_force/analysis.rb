@@ -43,14 +43,26 @@ module RuboCop
         # @param name [Symbol]
         # @param node [RuboCop::AST::Node]
         def variable_visible?(name, node)
+          !visible_variable(name, node).nil?
+        end
+
+        # The local variable which the code at the node sees under the given name.
+        #
+        # @param name [Symbol]
+        # @param node [RuboCop::AST::Node]
+        # @return [Variable, nil]
+        def visible_variable(name, node)
           scope_node = node
           while (scope_node = scope_node.parent)
             next unless (scope = scopes_by_node[scope_node])
-            return declared_before?(scope.variables[name], node) if scope.variables.key?(name)
-            return false unless scope_node.any_block_type?
-          end
 
-          false
+            if (variable = scope.variables[name])
+              return variable if declared_before?(variable, node)
+
+              return
+            end
+            return unless scope_node.any_block_type?
+          end
         end
 
         # @api private
