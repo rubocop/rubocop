@@ -83,7 +83,7 @@ module RuboCop
         end
 
         def modified_single_statement?(node, parent)
-          return false unless node.block_type? && node.body && !node.body.begin_type?
+          return false unless node.any_block_type? && node.body && !node.body.begin_type?
 
           modifier_body?(node, parent)
         end
@@ -122,7 +122,7 @@ module RuboCop
             remove_node(corrector, node)
           elsif !proc_name.empty?
             autocorrect_block_pass(corrector, node, proc_name)
-          elsif node.block_type?
+          elsif node.any_block_type?
             autocorrect_block(corrector, node)
           end
         end
@@ -148,7 +148,7 @@ module RuboCop
         end
 
         def autocorrect_block(corrector, node)
-          block_arg = block_arg(node)
+          block_arg = node.block_type? ? block_arg(node) : node.argument_list.first.name
           return unless reducible_to_body?(node, block_arg)
 
           source = block_arg ? substituted_body(node.body, block_arg) : node.body.source
@@ -179,20 +179,24 @@ module RuboCop
           # A block with multiple arguments can't be reduced to its body (the extra arguments
           # would become undefined references), and `next`/`break`/`redo` bound to the block
           # become orphaned (a syntax error) once the block is removed.
-          return false if node.arguments.size > 1 || orphans_loop_control_keyword?(node)
+          return false if node.argument_list.size > 1 || orphans_loop_control_keyword?(node)
 
           # A lone non-simple argument (destructuring `|(a, b)|` or a splat `|*a|`) can't be
           # substituted either, so reducing to the body would leave it referencing an
           # undefined variable.
           return false if node.arguments.one? && block_arg.nil?
-          return false if needs_enclosing_block?(node.body)
+          return false if needs_enclosing_block?(node)
 
           !block_arg || !writes_argument?(node.body, block_arg)
         end
 
         # A `rescue` or `ensure` clause is only valid inside the block, and the source of
-        # the body doesn't cover the body of a heredoc that ends it.
-        def needs_enclosing_block?(body)
+        # the body doesn't cover the body of a heredoc that ends it. An inner `it` block has
+        # its own `it`, which the substitution would replace too.
+        def needs_enclosing_block?(node)
+          body = node.body
+          return true if node.itblock_type? && body.each_node(:itblock).any?
+
           body.type?(:rescue, :ensure) || body.each_node(:any_str, :xstr).any?(&:heredoc?)
         end
 
