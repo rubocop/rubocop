@@ -12,6 +12,7 @@ bundle exec rake spec         # Run specs (Parser)
 bundle exec rake prism_spec   # Run specs (Prism parser)
 bundle exec rake internal_investigation  # RuboCop linting itself
 bundle exec rubocop --only Department/CopName  # Lint with a single cop
+bundle exec rake benchmark    # Benchmarks in benchmark/ (benchmark-ips); `rake 'benchmark[parse]'` runs matching files
 ```
 
 Always run `bundle exec rake` before opening a PR.

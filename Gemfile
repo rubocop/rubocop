@@ -5,6 +5,7 @@ source 'https://rubygems.org'
 gemspec
 
 gem 'asciidoctor'
+gem 'benchmark-ips', require: false
 gem 'bump', require: false
 gem 'fiddle', platform: :windows if RUBY_VERSION >= '3.4'
 gem 'irb'

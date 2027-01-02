@@ -1,0 +1,11 @@
+Metrics/AbcSize:
+  Exclude:
+    - 'app/models/order.rb'
+    - 'app/models/user.rb'
+
+Style/FrozenStringLiteralComment:
+  Enabled: false
+
+Lint/UselessAssignment:
+  Exclude:
+    - 'lib/legacy.rb'
