@@ -24,6 +24,15 @@ RSpec.describe RuboCop::Cop::Layout::EmptyLinesAroundBlockBody, :config do
         RUBY
       end
 
+      it 'accepts a blank line inside a class starting on the block opening line' do
+        expect_no_offenses(<<~RUBY)
+          some_method #{open} class One
+
+            do_something
+          end #{close}
+        RUBY
+      end
+
       it 'registers an offense for block body ending with a blank' do
         expect_offense(<<~RUBY)
           some_method #{open}

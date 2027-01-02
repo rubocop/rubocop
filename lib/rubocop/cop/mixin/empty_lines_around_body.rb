@@ -117,11 +117,17 @@ module RuboCop
         def check_beginning(style, body, first_line)
           if body
             return if body.first_line < first_line
-            return if style == :no_empty_lines && body.last_line <= first_line
+            return if body.last_line <= first_line
             return if style == :empty_lines && body.first_line == first_line
+            return if nested_definition_on_opening_line?(body, first_line)
           end
 
           check_source(style, first_line, 'beginning')
+        end
+
+        def nested_definition_on_opening_line?(body, first_line)
+          first = body.begin_type? ? body.children.first : body
+          constant_definition?(first) && first.first_line == first_line && first.multiline?
         end
 
         def check_ending(style, body, last_line)

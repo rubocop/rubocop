@@ -1,0 +1,1 @@
+* [#16850](https://github.com/rubocop/rubocop/pull/16850): Fix an autocorrection loop between `Layout/EmptyLinesAroundBlockBody` and `Layout/EmptyLinesAroundClassBody` when a class starts on the block opening line. ([@Starlexxx][])
