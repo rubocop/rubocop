@@ -1,0 +1,1 @@
+* [#16852](https://github.com/rubocop/rubocop/pull/16852): Fix invalid autocorrection of chained calls with heredoc arguments by `Layout/HeredocArgumentClosingParenthesis` and `Style/RedundantParentheses`. ([@Starlexxx][])
