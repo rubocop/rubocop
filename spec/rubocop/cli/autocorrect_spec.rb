@@ -2287,6 +2287,36 @@ RSpec.describe 'RuboCop::CLI --autocorrect', :isolated_environment do # rubocop:
     RUBY
   end
 
+  it 'keeps a chained call after moving a heredoc argument parenthesis and removing grouping' do
+    create_file('.rubocop.yml', <<~YAML)
+      Layout/HeredocArgumentClosingParenthesis:
+        Enabled: true
+    YAML
+    create_file('example.rb', <<~RUBY)
+      (data.fetch(
+        <<~KEY
+          name
+        KEY
+      )).to_s
+    RUBY
+
+    expect(
+      cli.run(
+        [
+          '--autocorrect-all', '--only',
+          'Layout/HeredocArgumentClosingParenthesis,Style/RedundantParentheses'
+        ]
+      )
+    ).to eq(0)
+    expect(File.read('example.rb')).to eq(<<~RUBY)
+      data.fetch(
+        <<~KEY)
+          name
+        KEY
+      .to_s
+    RUBY
+  end
+
   it 'corrects `Style/RaiseArgs` with `Layout/HeredocArgumentClosingParenthesis`' do
     create_file('.rubocop.yml', <<~YAML)
       Layout/HeredocArgumentClosingParenthesis:

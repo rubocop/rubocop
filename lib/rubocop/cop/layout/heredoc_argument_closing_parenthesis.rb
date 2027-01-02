@@ -67,6 +67,7 @@ module RuboCop
           [
             Layout::MultilineMethodCallBraceLayout,
             Style::RaiseArgs,
+            Style::RedundantParentheses,
             Style::TrailingCommaInArguments,
             Style::TrailingCommaInArrayLiteral,
             Style::TrailingCommaInHashLiteral
