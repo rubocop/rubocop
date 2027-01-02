@@ -745,6 +745,15 @@ RSpec.describe RuboCop::Cop::Lint::UselessTimes, :config do
         expect_no_corrections
       end
 
+      it 'does not correct an `it` block with a nested `it` block', :ruby34 do
+        expect_offense(<<~RUBY)
+          1.times { p it; [5].each { p it } }
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Useless call to `1.times` detected.
+        RUBY
+
+        expect_no_corrections
+      end
+
       it 'does not correct a block with a single destructured argument' do
         expect_offense(<<~RUBY)
           1.times { |(a, b)| do_something(a, b) }

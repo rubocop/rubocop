@@ -180,14 +180,18 @@ module RuboCop
           # substituted either, so reducing to the body would leave it referencing an
           # undefined variable.
           return false if node.arguments.one? && block_arg.nil?
-          return false if needs_enclosing_block?(node.body)
+          return false if needs_enclosing_block?(node)
 
           !block_arg || !writes_argument?(node.body, block_arg)
         end
 
         # A `rescue` or `ensure` clause is only valid inside the block, and the source of
-        # the body doesn't cover the body of a heredoc that ends it.
-        def needs_enclosing_block?(body)
+        # the body doesn't cover the body of a heredoc that ends it. An inner `it` block has
+        # its own `it`, which the substitution would replace too.
+        def needs_enclosing_block?(node)
+          body = node.body
+          return true if node.itblock_type? && body.each_node(:itblock).any?
+
           body.type?(:rescue, :ensure) || body.each_node(:any_str, :xstr).any?(&:heredoc?)
         end
 
