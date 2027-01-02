@@ -353,6 +353,21 @@ You can also abbreviate offense messages with `[...]`.
 end
 ----
 
+=== Testing non-Ruby input
+
+If a custom cop implements `on_other_file`, pass `allow_invalid_ruby: true` to
+`expect_offense` or `expect_no_offenses` to test it with non-Ruby input.
+RuboCop still parses the example and calls `on_other_file` when it cannot parse
+it as Ruby. Without the option, invalid Ruby in an example remains an error.
+
+[source,ruby]
+----
+expect_offense(<<~XML, 'settings.xml', allow_invalid_ruby: true)
+  <legacy />
+  ^^^^^^^ Replace the legacy element.
+XML
+----
+
 [[autocorrect]]
 === Autocorrect
 
