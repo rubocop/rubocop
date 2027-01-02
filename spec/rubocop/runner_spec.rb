@@ -951,5 +951,132 @@ RSpec.describe RuboCop::Runner, :isolated_environment do
         'Lint/ConstantReassignment', 'Lint/DuplicateMethods', 'Lint/NameTypo'
       )
     end
+
+    context 'with the result cache' do
+      let(:inspections) { [] }
+      let(:cache_root) { File.join(Dir.pwd, '.cache') }
+
+      before do
+        allow(described_class).to receive(:new).and_wrap_original do |method, *args|
+          method.call(*args).tap { |runner| record_inspections(runner) }
+        end
+        create_file('a.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          LIMIT = 1
+
+          def foo
+            x = 1 # rubocop:disable Lint/UselessAssignment
+            bar # rubocop:disable Style/For
+          end
+        RUBY
+        create_file('b.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          OTHER = 1
+        RUBY
+        write_rubocop_config(
+          Dir.pwd,
+          'AllCops' => { 'UseProjectIndex' => true },
+          'Lint/ConstantReassignment' => { 'Enabled' => true }
+        )
+      end
+
+      def offenses(cache_root: nil)
+        project_index_offenses(Dir.pwd, cache_root: cache_root, paths: %w[a.rb b.rb])
+      end
+
+      def record_inspections(runner)
+        allow(runner).to receive(:inspect_file).and_wrap_original do |method, source, team|
+          inspections << [File.basename(source.path), team.cops.map(&:cop_name)]
+          method.call(source, team)
+        end
+      end
+
+      def index_cop?(cop_name)
+        RuboCop::Cop::Registry.global.find_by_cop_name(cop_name) < RuboCop::Cop::ProjectIndexHelp
+      end
+
+      it 're-inspects only the cops that read the index when another indexed file changes' do
+        offenses(cache_root: cache_root)
+        create_file('b.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          LIMIT = 2
+        RUBY
+        inspections.clear
+
+        cached = offenses(cache_root: cache_root)
+        teams = inspections.filter_map { |file, cop_names| cop_names if file == 'a.rb' }
+
+        expect(cached).to eq(offenses)
+        expect(cached.select { |o| o['path'] == 'a.rb' }.map { |o| o['cop_name'] })
+          .to include('Lint/ConstantReassignment')
+        expect(teams.size).to eq(2)
+        expect(teams.first).to include('Lint/ConstantReassignment')
+        expect(teams.first).to all(satisfy { |name| index_cop?(name) })
+        expect(teams.last).to eq(['Lint/RedundantCopDisableDirective'])
+      end
+
+      it 'keeps reporting the redundant directives among the cached offenses' do
+        offenses(cache_root: cache_root)
+        create_file('b.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          OTHER = 2
+        RUBY
+        inspections.clear
+
+        redundant = offenses(cache_root: cache_root).select do |offense|
+          offense['path'] == 'a.rb' && offense['cop_name'] == 'Lint/RedundantCopDisableDirective'
+        end
+
+        expect(redundant.map { |offense| offense['message'] })
+          .to eq(['Lint/RedundantCopDisableDirective: Unnecessary disabling of `Style/For`.'])
+        expect(inspections.filter_map { |file, cop_names| cop_names if file == 'a.rb' }.first)
+          .to all(satisfy { |name| index_cop?(name) })
+      end
+
+      context 'with a cop that depends on another file and that a directive enables',
+              :restore_registry do
+        before do
+          %w[Custom::DependsOnFile Custom::AlsoDependsOnFile].each do |name|
+            stub_cop_class(name) do
+              def external_dependency_checksum
+                File.read('dependency.txt')
+              end
+
+              def on_casgn(node)
+                return unless File.read('dependency.txt').start_with?('on')
+
+                add_offense(node, message: 'Reported.')
+              end
+            end
+          end
+          create_file('dependency.txt', 'on')
+          create_file('a.rb', <<~RUBY)
+            # frozen_string_literal: true
+
+            # rubocop:enable Custom/DependsOnFile
+            LIMIT = 1
+          RUBY
+          write_rubocop_config(
+            Dir.pwd,
+            'AllCops' => { 'UseProjectIndex' => true },
+            'Lint/ConstantReassignment' => { 'Enabled' => true },
+            'Custom/DependsOnFile' => { 'Enabled' => false },
+            'Custom/AlsoDependsOnFile' => { 'Enabled' => true, 'Include' => ['b.rb'] }
+          )
+        end
+
+        it 'does not keep its offenses once the file changes' do
+          expect(offenses(cache_root: cache_root).map { |offense| offense['cop_name'] })
+            .to include('Custom/DependsOnFile')
+          create_file('dependency.txt', 'off')
+
+          expect(offenses(cache_root: cache_root)).to eq(offenses)
+        end
+      end
+    end
   end
 end
