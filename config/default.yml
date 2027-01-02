@@ -274,6 +274,14 @@ Bundler/InsecureProtocolSource:
     - '**/Gemfile'
     - '**/gems.rb'
 
+Bundler/MissingLockfileChecksums:
+  Description: 'Checks that a lockfile written by Bundler 2.6 or later has a `CHECKSUMS` section.'
+  Enabled: pending
+  VersionAdded: '<<next>>'
+  Include:
+    - '**/Gemfile'
+    - '**/gems.rb'
+
 Bundler/OrderedGems:
   Description: >-
                  Gems within groups in the Gemfile should be alphabetically sorted.

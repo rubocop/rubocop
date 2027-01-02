@@ -830,6 +830,8 @@ RSpec.describe 'RuboCop::CLI options', :isolated_environment do # rubocop:disabl
                 Enabled: false
               Metrics:
                 Enabled: false
+              Bundler:
+                Enabled: false
 
               Style/SomeCop:
                 Description: Something
