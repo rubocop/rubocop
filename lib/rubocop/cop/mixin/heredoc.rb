@@ -15,7 +15,7 @@ module RuboCop
       alias on_xstr on_str
 
       def on_heredoc(_node)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       private

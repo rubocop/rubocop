@@ -63,22 +63,22 @@ module RuboCop
 
       # @abstract Implemented with `def_node_matcher`
       def on_bad_each_with_object(_node)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       # @abstract Implemented with `def_node_matcher`
       def on_bad_hash_brackets_map(_node)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       # @abstract Implemented with `def_node_matcher`
       def on_bad_map_to_h(_node)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       # @abstract Implemented with `def_node_matcher`
       def on_bad_to_h(_node)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       def handle_possible_offense(node, match, match_desc)
@@ -109,14 +109,14 @@ module RuboCop
       #
       # @return [Captures]
       def extract_captures(_match)
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       # @abstract
       #
       # @return [String]
       def new_method_name
-        raise NotImplementedError
+        raise AbstractMethodError
       end
 
       def prepare_correction(node)

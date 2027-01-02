@@ -90,7 +90,7 @@ module RuboCop
           end
 
           def always_run?
-            raise NotImplementedError
+            raise AbstractMethodError
           end
 
           def may_jump_to_other_branch?
@@ -155,7 +155,7 @@ module RuboCop
         # Mix-in module for simple conditional control structures.
         module SimpleConditional
           def conditional_clause?
-            raise NotImplementedError
+            raise AbstractMethodError
           end
 
           def always_run?
