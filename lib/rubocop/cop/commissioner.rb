@@ -32,6 +32,10 @@ module RuboCop
           @offenses ||= offenses_per_cop.flatten(1)
         end
 
+        def deferred_investigations
+          @deferred_investigations ||= cop_reports.filter_map(&:deferred_investigations).flatten(1)
+        end
+
         def merge(investigation)
           InvestigationReport.new(processed_source,
                                   cop_reports + investigation.cop_reports,

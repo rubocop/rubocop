@@ -53,7 +53,7 @@ module RuboCop
       Lint/RedundantCopDisableDirective RedundantCopDisableDirective Lint
     ].freeze
 
-    attr_reader :errors, :warnings
+    attr_reader :errors, :warnings, :project_index
     attr_writer :aborting
 
     def initialize(options, config_store)
@@ -171,12 +171,8 @@ module RuboCop
     def inspect_files(files) # rubocop:disable Metrics/AbcSize
       formatter_set.started(files)
       formatters_started = true
-      file_iterator(files) do |file|
-        offenses, problems = collect_problems { process_file(file) }
-        succeeded = offenses.none? { |o| considered_failure?(o) && offense_displayed?(o) }
-
-        [offenses, succeeded, problems]
-      end
+      deferred_cops = active_deferred_cop_names(files)
+      deferred_cops.empty? ? stream_inspect_files(files) : run_deferred_files(files, deferred_cops)
     ensure
       # OPTIMIZE: Calling `ResultCache.cleanup` takes time. This optimization
       # mainly targets editors that integrates RuboCop. When RuboCop is run
@@ -184,9 +180,25 @@ module RuboCop
       if files.size > 1 && cached_run?
         ResultCache.cleanup(@config_store, @options[:debug], @options[:cache_root])
       end
+      @deferred_investigation_active = false
       formatter_set.finished(@inspected_files.freeze) if formatters_started
       formatter_set.close_output_files
       warn_about_elided_offenses
+    end
+
+    def stream_inspect_files(files)
+      file_iterator(files) do |file|
+        offenses, problems = collect_problems { process_file(file) }
+        succeeded = offenses.none? { |o| considered_failure?(o) && offense_displayed?(o) }
+
+        [offenses, succeeded, problems]
+      end
+    end
+
+    def run_deferred_files(files, deferred_cops)
+      @deferred_investigation_active = true
+      DeferredInvestigationRunner.new(self, @config_store, @options, deferred_cops)
+                                 .inspect_files(files)
     end
 
     def file_iterator(files, &block)
@@ -198,15 +210,18 @@ module RuboCop
         finished_report(file, index, offenses, problems)
       end
 
+      run_file_iterator(files, on_start, on_finish, &block)
+      process_remaining_report_queue
+
+      all_passed
+    end
+
+    def run_file_iterator(files, on_start, on_finish, &block)
       if run_in_parallel?(files)
         parallel_file_iterator(files, on_start, on_finish, &block)
       else
         serial_file_iterator(files, on_start, on_finish, &block)
       end
-
-      process_remaining_report_queue
-
-      all_passed
     end
 
     def finished_report(file, index, offenses, problems)
@@ -219,11 +234,8 @@ module RuboCop
     end
 
     def process_report_queue_entry(index)
-      file, offenses, (errors, warnings) = @report_queue.delete(index)
-      @errors.concat(errors)
-      @warnings.concat(warnings)
-      file_problems(file, errors, warnings) unless errors.empty? && warnings.empty?
-      file_finished(file, offenses)
+      file, offenses, problems = @report_queue.delete(index)
+      report_deferred_file(file, offenses, problems)
     end
 
     def process_remaining_report_queue
@@ -430,6 +442,8 @@ module RuboCop
     end
 
     def cached_run?
+      return false if @deferred_investigation_active
+
       @cached_run ||=
         (@options[:cache] == 'true' ||
          (@options[:cache] != 'false' && @config_store.for_pwd.for_all_cops['UseCache'])) &&
@@ -496,6 +510,7 @@ module RuboCop
       # only keep the corrected ones in order to avoid duplicate reporting.
       !offenses_by_iteration.empty? && offenses_by_iteration.last.select!(&:corrected?)
       team, new_offenses, updated_source_file = inspect_iteration(processed_source)
+      @last_deferred_investigations = team.deferred_investigations
       offenses_by_iteration.push(new_offenses)
 
       [team, updated_source_file]
@@ -790,6 +805,75 @@ module RuboCop
       end
 
       team
+    end
+
+    def active_deferred_cop_names(files)
+      return [] unless Cop::Registry.global.deferred_cops?
+
+      names = Set.new
+      unique_target_configs(files).each do |config|
+        mobilized_cop_classes(config).enabled(config).each do |cop_class|
+          names << cop_class.cop_name if cop_class.support_deferred_investigation?
+        end
+      end
+      names.to_a
+    end
+
+    def unique_target_configs(files)
+      return [@config_store.for_pwd] if files.empty?
+
+      seen_dirs = Set.new
+      seen_configs = {}.compare_by_identity
+      files.each do |file|
+        next unless seen_dirs.add?(File.dirname(file))
+
+        seen_configs[@config_store.for_file(file)] = true
+      end
+      seen_configs.keys
+    end
+
+    def collect_phase_one_file(file)
+      (offenses, deferred_items, needs_redundant), problems = collect_problems do
+        process_phase_one_file(file)
+      end
+      succeeded = offenses.none? { |o| considered_failure?(o) && offense_displayed?(o) }
+      [offenses, succeeded, problems, deferred_items, needs_redundant]
+    end
+
+    def process_phase_one_file(file)
+      @last_deferred_investigations = []
+      source, offenses = do_inspection_loop(file)
+      [offenses.compact.sort, @last_deferred_investigations, check_for_redundant_disables?(source)]
+    rescue InfiniteCorrectionLoop => e
+      raise e if @options[:raise_cop_error]
+
+      errors << e
+      warn Rainbow(e.message).red
+      [e.offenses.compact.sort, [], false]
+    end
+
+    def report_deferred_file(file, offenses, problems)
+      errors, warnings = problems
+      @errors.concat(errors)
+      @warnings.concat(warnings)
+      file_problems(file, errors, warnings) unless errors.empty? && warnings.empty?
+      file_finished(file, offenses)
+    end
+
+    def finalize_deferred_redundant_disables(file, offenses, deferred_offenses = [])
+      source = get_processed_source(file, nil, source: current_diff_target(file))
+      updated = add_redundant_disables(file, offenses, source)
+      deferred_offenses.empty? ? updated : (updated | deferred_offenses)
+    end
+
+    def current_diff_target(file)
+      @options[:diff] ? @diff_sources.dig(file, 1) : nil
+    end
+
+    def current_source_for_deferred(file)
+      return @options[:stdin] if @options[:stdin]
+
+      current_diff_target(file) || File.read(file, encoding: Encoding::UTF_8)
     end
   end
 end

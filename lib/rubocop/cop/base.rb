@@ -39,6 +39,7 @@ module RuboCop
       include Util
       include IgnoredNode
       include AutocorrectLogic
+      include DeferredInvestigation
 
       attr_reader :config, :processed_source
       attr_accessor :project_index
@@ -46,7 +47,9 @@ module RuboCop
       # Reports of an investigation.
       # Immutable
       # Consider creation API private
-      InvestigationReport = Struct.new(:cop, :processed_source, :offenses, :corrector)
+      InvestigationReport = Struct.new(
+        :cop, :processed_source, :offenses, :corrector, :deferred_investigations
+      )
 
       # List of methods names to restrict calls for `on_send` / `on_csend`
       RESTRICT_ON_SEND = Set[].freeze # rubocop:disable InternalAffairs/UselessRestrictOnSend -- the base class default, which cops override
@@ -136,6 +139,14 @@ module RuboCop
       # instances, so state persists only within a worker's share of the files.
       def self.support_multiple_source?
         false
+      end
+
+      # Override if your cop defers investigations across multiple files to run
+      # in a single batch via {#investigate_deferred}. Defining {#investigate_deferred}
+      # opts the cop in automatically.
+      def self.support_deferred_investigation?
+        owner = instance_method(:investigate_deferred).owner
+        owner != Base && owner != DeferredInvestigation
       end
 
       ## Gem requirements
@@ -466,11 +477,13 @@ module RuboCop
       end
 
       EMPTY_OFFENSES = [].freeze
-      private_constant :EMPTY_OFFENSES
+      EMPTY_DEFERRED = [].freeze
+      private_constant :EMPTY_OFFENSES, :EMPTY_DEFERRED
       # Called to complete an investigation
       def complete_investigation
         InvestigationReport.new(
-          self, processed_source, @current_offenses || EMPTY_OFFENSES, @current_corrector
+          self, processed_source, @current_offenses || EMPTY_OFFENSES, @current_corrector,
+          @current_deferred_investigations || EMPTY_DEFERRED
         )
       ensure
         reset_investigation
@@ -481,6 +494,8 @@ module RuboCop
       def reset_investigation
         @currently_disabled_lines = nil
         @current_offenses = nil
+        @current_deferred_investigations = nil
+        @deferred_reporter = nil
         @processed_source = nil
         @current_corrector = nil
       end
