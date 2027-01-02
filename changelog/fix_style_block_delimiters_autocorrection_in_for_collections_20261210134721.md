@@ -1,0 +1,1 @@
+* [#16619](https://github.com/rubocop/rubocop/pull/16619): Fix `Style/BlockDelimiters` autocorrection in loop headers and check nested blocks when the outer block cannot be corrected. ([@Starlexxx][])
